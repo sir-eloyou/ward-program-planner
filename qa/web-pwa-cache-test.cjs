@@ -19,6 +19,7 @@ const server=http.createServer((req,res)=>{
  const oldVersion="ward-rn-download-3ffe56383d5e";
  const click=async(p,label)=>p.getByRole("button",{name:label,exact:true}).first().click();
  let p=await ctx.newPage();
+ const assertRetained=async(page)=>{await page.locator(".entry").filter({hasText:"QA PWA Retained"}).first().waitFor({state:"visible",timeout:15000});const records=await page.locator(".entry").evaluateAll(entries=>entries.map(e=>e.innerText.split(/\n/).map(x=>x.trim())));const correct=records.filter(lines=>lines.includes("QA PWA Retained")&&lines.includes("Attendance: 10"));assert.equal(correct.length,1,JSON.stringify(records));};
  try{
   await p.goto(url,{waitUntil:"domcontentloaded"});
   await click(p,"Got it");
@@ -47,16 +48,14 @@ const server=http.createServer((req,res)=>{
   const scripts=await p.evaluate(()=>[...document.scripts].map(s=>s.src));
   assert.ok(scripts.some(s=>s.includes("index-hymn-edition-43b2ffdf4036.js")));
   await click(p,"Programs");
-  assert.ok(await p.getByText("QA PWA Retained",{exact:true}).count());
-  assert.ok((await p.locator("body").innerText()).includes("Attendance: 10"));
+  await assertRetained(p);
   await p.screenshot({path:path.join(out,"new-record-retained.png")});
   console.log("New cached app retained synthetic program and attendance before offline check");
   await ctx.setOffline(true);await p.reload({waitUntil:"domcontentloaded"});
   await p.getByRole("button",{name:"Programs",exact:true}).first().waitFor({state:"visible",timeout:15000});
   if(await p.getByRole("button",{name:"Got it",exact:true}).isVisible())await click(p,"Got it");
   await click(p,"Programs");
-  assert.ok(await p.getByText("QA PWA Retained",{exact:true}).count());
-  assert.ok((await p.locator("body").innerText()).includes("Attendance: 10"));
+  await assertRetained(p);
   await p.screenshot({path:path.join(out,"offline-record-retained.png")});
   const evidence=await p.evaluate(async()=>({online:navigator.onLine,cacheNames:await caches.keys(),scriptCached:!!(await caches.match("/assets/index-hymn-edition-43b2ffdf4036.js")),indexCached:!!(await caches.match("/index.html"))}));
   assert.equal(evidence.online,false);assert.equal(evidence.scriptCached,true);assert.equal(evidence.indexCached,true);
