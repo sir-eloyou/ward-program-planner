@@ -1,0 +1,1 @@
+{"name":"ward-program-planner-attendance-preview","version":"2.1.0","private":true,"type":"module","scripts":{"build":"node build.mjs"}}

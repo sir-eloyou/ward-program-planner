@@ -2,36 +2,59 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'model.dart';
 import 'store.dart';
 const navy=Color(0xff153650), ink=Color(0xff173651), gold=Color(0xffe9c588), paper=Color(0xfff7f9fa), border=Color(0xffc5d2da);
 const unofficialAdvisory = 'This is an independent, unofficial planning tool. It is not affiliated with, endorsed by, or an official app of The Church of Jesus Christ of Latter-day Saints.';
 const creatorCredit = 'Vibecoded by Angelo Caringal';
 const supportContact = 'For issues, problems, or suggestions, please email angelobcaringal@gmail.com';
+const githubRepository = 'https://github.com/sir-eloyou/ward-program-planner';
 void main()=>runApp(const WardPlannerApp());
 class PlannerFooter extends StatelessWidget {
   const PlannerFooter({super.key});
+  Future<void> _openExternal(BuildContext context, Uri uri) async {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // A device might not have a compatible email app or browser.
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Could not open ${uri.scheme == 'mailto' ? 'email app' : 'browser'}.')));
+    }
+  }
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 22, horizontal: 12),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Divider(color: border),
-        SizedBox(height: 12),
-        Text(creatorCredit, textAlign: TextAlign.center,
+        const Divider(color: border),
+        const SizedBox(height: 12),
+        const Text(creatorCredit, textAlign: TextAlign.center,
           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-        SizedBox(height: 6),
-        SelectableText(supportContact, textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13)),
+        const SizedBox(height: 6),
+        TextButton(
+          onPressed: () => _openExternal(context,
+            Uri(scheme: 'mailto', path: 'angelobcaringal@gmail.com')),
+          child: const Text(supportContact, textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13)),
+        ),
+        TextButton.icon(
+          onPressed: () => _openExternal(context, Uri.parse(githubRepository)),
+          icon: const Icon(Icons.code, size: 16),
+          label: const Text('GitHub repository', textAlign: TextAlign.center),
+        ),
+        const SelectableText(githubRepository, textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12)),
       ],
     ),
   );
 }
-
 class WardPlannerApp extends StatelessWidget {
   const WardPlannerApp({super.key, this.store});
-  final PlannerStore? store;
+  final ProgramStore? store;
   @override Widget build(BuildContext context)=>MaterialApp(
     title:'Ward Program Planner', debugShowCheckedModeBanner:false,
     theme:ThemeData(useMaterial3:true, colorScheme:ColorScheme.fromSeed(seedColor:navy,primary:navy,surface:Colors.white,onSurface:ink), scaffoldBackgroundColor:paper,
@@ -42,7 +65,7 @@ class WardPlannerApp extends StatelessWidget {
       ), home:PlannerHome(store:store??PlannerStore()));
 }
 class PlannerHome extends StatefulWidget {
-  const PlannerHome({super.key,required this.store});final PlannerStore store;
+  const PlannerHome({super.key,required this.store});final ProgramStore store;
   @override State<PlannerHome> createState()=>_PlannerHomeState();
 }
 class _PlannerHomeState extends State<PlannerHome>{

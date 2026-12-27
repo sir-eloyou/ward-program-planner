@@ -1,0 +1,56 @@
+from playwright.sync_api import sync_playwright, expect
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from functools import partial
+from threading import Thread
+from pathlib import Path
+import re, os
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory='public'))
+Thread(target=server.serve_forever,daemon=True).start()
+errors=[]
+with sync_playwright() as p:
+ browser=p.chromium.launch(headless=True,args=['--no-sandbox'],**({'executable_path':os.environ['CHROME_PATH']} if 'CHROME_PATH' in os.environ else {}))
+ for width,height in [(390,844),(1366,768)]:
+  ctx=browser.new_context(viewport={'width':width,'height':height},service_workers='block')
+  page=ctx.new_page();page.on('pageerror',lambda e: errors.append(str(e)))
+  page.goto(f'http://127.0.0.1:{server.server_port}/')
+  expect(page.get_by_role('dialog')).to_be_visible()
+  expect(page.get_by_role('dialog')).to_contain_text('The Church of Jesus Christ of Latter-day Saints')
+  page.get_by_role('button',name='Got it').click()
+  expect(page.get_by_role('dialog')).to_have_count(0)
+  expect(page.get_by_text('Vibecoded by Angelo Caringal')).to_be_visible()
+  expect(page.get_by_role('link',name='angelobcaringal@gmail.com')).to_have_attribute('href','mailto:angelobcaringal@gmail.com')
+  expect(page.get_by_role('link',name='GitHub project repository')).to_have_attribute('href','https://github.com/sir-eloyou/ward-program-planner')
+  expect(page.get_by_text('Attendance: not recorded',exact=True)).to_be_visible()
+  expect(page.get_by_text('0/1 programs recorded')).to_be_visible()
+  page.get_by_role('button',name='Edit',exact=True).click()
+  field=page.get_by_role('textbox',name=re.compile(r'Attendance \(actual headcount\)'))
+  expect(field).to_be_visible()
+  field.fill('10'); expect(field).to_have_value('10')
+  page.get_by_role('button',name='Back',exact=True).click()
+  expect(page.get_by_text('Attendance: 10',exact=True)).to_be_visible()
+  expect(page.get_by_text('Total attendances: 10')).to_be_visible()
+  page.reload()
+  expect(page.get_by_role('dialog')).to_have_count(0)
+  expect(page.get_by_text('Attendance: 10',exact=True)).to_be_visible()
+  page.get_by_role('button',name='Edit',exact=True).click()
+  field.fill('0'); expect(field).to_have_value('0')
+  page.get_by_role('button',name='Back',exact=True).click()
+  expect(page.get_by_text('Attendance: 0',exact=True)).to_be_visible()
+  expect(page.get_by_text('1/1 programs recorded')).to_be_visible()
+  page.get_by_role('button',name='Edit',exact=True).click()
+  field.fill('24');expect(field).to_have_value('24')
+  page.get_by_role('button',name='Back',exact=True).click()
+  page.get_by_role('button',name='Menu',exact=True).click()
+  page.get_by_role('button',name='Duplicate').click()
+  expect(field).to_have_value('')
+  page.get_by_role('button',name='Back',exact=True).click()
+  expect(page.get_by_text('Attendance: 24',exact=True)).to_be_visible()
+  expect(page.get_by_text('Attendance: not recorded',exact=True)).to_be_visible()
+  expect(page.get_by_text('1/2 programs recorded')).to_be_visible()
+  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  page.screenshot(path=f'preview-{width}.png',full_page=True)
+  ctx.close()
+  print(f'PASS {width}px: unrecorded, 10, persistence, 0, edit, duplicate reset, summary, no overflow')
+ browser.close()
+assert not errors,errors
+server.shutdown()

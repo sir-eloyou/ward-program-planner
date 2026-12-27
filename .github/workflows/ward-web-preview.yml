@@ -1,0 +1,29 @@
+name: Ward Planner web attendance verification
+on:
+  push:
+    paths: ['web-preview/**', '.github/workflows/ward-web-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web-preview:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python prepare_web.py
+      - run: python patch_attendance.py
+      - run: node --check public/assets/index-3JL4o8XR.js
+      - run: python test_attendance.py
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Ward-Planner-web-tested-screenshots
+          path: web-preview/preview-*.png
