@@ -25,3 +25,8 @@ The 0.2.1 screenshots showed additional genuine layout faults, including upper-b
 - Per hymn, persist the explicitly selected catalogue edition independent of program script/print/share language. Existing items lacking preference retain auto-match-program behavior; user can reset to that setting.
 - Same verified catalogue, no generated translations. The number and title remain a matching pair. If an edition is absent, display actual fallback edition and warning rather than fabricating a translation.
 - Regression verifies all three hymn slots, all nine language pairings, legacy fallback, JSON round-trip, and native catalogue/preview/handout/copied share. Android emulator and actual PDF mixed-language capture still required.
+
+## 0.2.4 owner-marked responsive refinement
+- Native compact editor and preview actions use explicit balanced rows: Back compact, Share/Preview or Print equal halves, full-width Conduct at measured first-row height; no orphan button, consistent 8dp gaps.
+- Calendar/Members actions fill equal available halves. Week title centered, equal previous/next arrow slots, centered date. Seven days are explicit equal card slots; 3+3+1 centered at phone/large text, seven across on wide tablet. All days remain pressable.
+- Local exact mock-component suite passed all five profiles plus 3654 hymn ranking, 27 mixed-language cases and actual component preview/handout/copied share; actual emulator matched screenshots still pending. No Bikol bundled, no release. Existing v0.2.3 actual PDF/upgrade/hymn results remain separate exact-artifact evidence.

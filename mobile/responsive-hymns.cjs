@@ -129,11 +129,31 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  assert.ok(allText().some(t=>t==="0/1 programs recorded"),"missing separate completion count");
  assert.ok(!allText().some(t=>t.includes("Total attendances: 00/1")||t.includes("Sacrament MeetingDraft")||t==="Dec27"),"merged semantic badges");
  tap("Calendar");
- assertCentered("Calendar");
+ assertCentered("Calendar");assertCentered("Members");
+ const pickNode=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);
+ const equalActions=pickNode("ward-program-list-actions");assert.ok(equalActions,"missing equal Calendar/Members row");
+ assert.equal(equalActions.findAllByType("Pressable").length,2);
+ const weeks=tree.root.findAllByType("View").filter(n=>n.props.testID==="ward-calendar-row");
+ assert.equal(weeks.length,width>=720&&fontScale<=1.25?1:3);
+ assert.equal(tree.root.findAllByType("View").filter(n=>n.props.testID==="ward-calendar-card").length,7);
+ if(weeks.length===3){
+  assert.equal(weeks.at(-1).findAllByType("View").filter(n=>n.props.testID==="ward-calendar-spacer").length,2,"Saturday must stay same width");
+  assert.equal(weeks.at(-1).findAllByType("View").filter(n=>n.props.testID==="ward-calendar-card").length,1);
+ }
+ assert.equal(pickNode("ward-week-prev").props.style.width,pickNode("ward-week-next").props.style.width,"week arrows must be symmetric");
+ assert.equal(pickNode("ward-week-date").props.style.flex,1);
  assert.ok(tree.root.findAllByType("Pressable").some(n=>/ · [1·]$/.test(n.props.accessibilityLabel||"")),"week count not separated");
  tap("Dashboard");
  tap("Sacrament Meeting");
  for(const label of ["Share","Preview & print","Conduct"])assertCentered(label);
+ if(width<=550||fontScale>1.25){
+  const pair=pickNode("ward-toolbar-pair"),full=pickNode("ward-toolbar-conduct");assert.ok(pair&&full,"compact toolbar not found");
+  assert.equal(pair.findAllByType("Pressable").length,2);assert.equal(full.findAllByType("Pressable").length,1);
+  assert.equal(full.props.style.width,"100%");
+  const controls=pair.findAllByType("View").filter(n=>n.props.style?.flex===1);
+  assert.equal(controls.length,2,"Share and Preview wrappers must be equal flex");
+  tap("Preview & print");assert.ok(pickNode("ward-toolbar-pair"));assertCentered("Print / PDF");assertCentered("Conduct");tap("Back");
+ }
  if(width>=720)assert.ok(tree.root.findAllByType("View").some(n=>n.props.testID==="ward-field-grid"),"explicit tablet grid rows unavailable");
  assert.ok(allText().some(t=>/^7 incomplete · 0 min$/.test(t)), "fragmented program count: "+allText().filter(t=>t.includes("incomplete")));
  const acc=search("Opening hymn");assert.ok(acc);tapNode(acc);

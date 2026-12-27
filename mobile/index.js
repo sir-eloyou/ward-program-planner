@@ -620,6 +620,54 @@ function Picker({
   );
 }
 Picker.Item = () => null;
+// Explicit responsive action rows keep all controls aligned; no orphaned
+// Conduct button or percentage-basis Yoga wrapping. A measured first row
+// gives the full-width second action the same natural height.
+function CompactProgramToolbar({items,txt}) {
+  const {fontScale=1}=useWindowDimensions();
+  const [firstHeight,setFirstHeight]=useState(48);
+  const actions=children(items[1]?.props?.children);
+  const minHeight=Math.max(firstHeight,fontScale>1.25?56:48);
+  return <View testID="ward-compact-program-toolbar" style={{width:"100%",gap:8,marginTop:0}}>
+    <View testID="ward-toolbar-back" style={{alignSelf:"flex-start"}}>{mix(items.slice(0,1),txt,"compact-toolbar-back")}</View>
+    <View testID="ward-toolbar-pair" onLayout={({nativeEvent:{layout}})=>setFirstHeight(old=>Math.abs(old-layout.height)>1?layout.height:old)} style={{flexDirection:"row",gap:8,alignItems:"stretch"}}>
+      {actions.slice(0,2).map((a,index)=><View key={index} style={{flex:1,minWidth:0,minHeight:fontScale>1.25?56:48}}>{mix([a],txt,"compact-toolbar-action")}</View>)}
+    </View>
+    {actions[2]&&<View testID="ward-toolbar-conduct" style={{width:"100%",minHeight}}>{mix(actions.slice(2),txt,"compact-toolbar-action")}</View>}
+  </View>
+}
+function CalendarWeekGrid({items,txt}) {
+  const {width,fontScale=1}=useWindowDimensions();
+  const columns=width>=720&&fontScale<=1.25?7:3;
+  const rows=[];
+  for(let i=0;i<items.length;i+=columns)rows.push(items.slice(i,i+columns));
+  const minHeight=fontScale>1.25?100:84;
+  return <View testID="ward-calendar-grid" style={{width:"100%",gap:8}}>
+    {rows.map((r,index)=>{
+      const leading=r.length<columns?Math.floor((columns-r.length)/2):0;
+      const slots=Array.from({length:columns},(_,j)=>r[j-leading]||null);
+      return <View key={index} testID="ward-calendar-row" style={{flexDirection:"row",alignItems:"stretch",justifyContent:"center",gap:8}}>
+        {slots.map((item,j)=><View key={j} testID={item?"ward-calendar-card":"ward-calendar-spacer"} accessibilityElementsHidden={!item} importantForAccessibility={item?"auto":"no-hide-descendants"} style={{flex:1,minWidth:0,minHeight}}>{item&&mix([item],txt,"week")}</View>)}
+      </View>
+    })}
+  </View>
+}
+function WeekNavigation({items,txt}) {
+  return <View testID="ward-week-navigation" style={{width:"100%",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8}}>
+    <View testID="ward-week-prev" style={{width:48,flexShrink:0}}>{mix(items.slice(0,1),txt,"week-arrow")}</View>
+    <View testID="ward-week-date" style={{flex:1,minWidth:0}}>{mix(items.slice(1,2),txt,"week-date")}</View>
+    <View testID="ward-week-next" style={{width:48,flexShrink:0}}>{mix(items.slice(2,3),txt,"week-arrow")}</View>
+  </View>
+}
+function ProgramListToolbar({items,txt}) {
+  const controls=children(items[1]?.props?.children);
+  return <View testID="ward-program-list-toolbar" style={{width:"100%",gap:8,marginTop:6}}>
+    {mix(items.slice(0,1),txt,"program-list-heading")}
+    <View testID="ward-program-list-actions" style={{flexDirection:"row",alignItems:"stretch",gap:8}}>
+      {controls.map((a,index)=><View key={index} style={{flex:1,minWidth:0}}>{mix([a],txt,"compact-toolbar-action")}</View>)}
+    </View>
+  </View>
+}
 function Host(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
@@ -635,6 +683,11 @@ function Host(p) {
     return <Header items={children(items[0].props.children)} />;
   if (c === "hero") return <Hero items={items} />;
   if (c === "cards") return <Tiles items={items} />;
+  if(cls.includes("program-toolbar") && (width<=550 || fontScale>1.25))return <CompactProgramToolbar items={items} txt={txt}/>;
+  if(cls.includes("program-list-toolbar"))return <ProgramListToolbar items={items} txt={txt}/>;
+  if(cls.includes("week-heading"))return <View testID="ward-week-heading" style={{width:"100%",gap:8,alignItems:"center"}}>{mix(items,txt,"week-heading")}</View>;
+  if(cls.includes("week-nav"))return <WeekNavigation items={items} txt={txt}/>;
+  if(c==="week")return <CalendarWeekGrid items={items} txt={txt}/>;
   // Date and state are distinct semantic badges, not a flat string.
   if(c==="day") return <View style={{backgroundColor:"#e7f1fb",borderRadius:9,minWidth:62,minHeight:68,padding:8,alignItems:"center",justifyContent:"center",gap:1}}>
     <Text style={[base,{fontFamily:"SourceBold",fontSize:12,color:blue,letterSpacing:1,textAlign:"center"}]}>{textOf(items[0]).toUpperCase()}</Text>
@@ -797,7 +850,7 @@ function Host(p) {
             backgroundColor: solid ? "#173f60" : night ? "#36526b" : "white",
           },
           c === "outline" && { borderWidth: 1, borderColor: border },
-          parent === "week" && { flexGrow: 1, flexBasis: width>=720?"12%":width>=390?"28%":"45%", minHeight:68, borderWidth:1, borderColor: p["aria-pressed"]?blue:border, backgroundColor:p["aria-pressed"]?"#e7f1fb":"white", paddingHorizontal:8 },
+          parent === "week" && { flexGrow:1,width:"100%",minWidth:0,minHeight:fontScale>1.25?100:84,alignSelf:"stretch",borderWidth:1,borderColor:p["aria-pressed"]?blue:border,backgroundColor:p["aria-pressed"]?"#e7f1fb":"white",paddingHorizontal:4 },
           parent === "desc" && {justifyContent:"flex-start",paddingHorizontal:0},
           c === "hymnResult" && { flexDirection:"column",alignItems:"flex-start",borderWidth:1,borderColor:border,padding:12,marginVertical:2, width:"100%"},
           c === "event" && { justifyContent:"flex-start",backgroundColor:"#e7f1fb",width:"100%" },
@@ -808,10 +861,13 @@ function Host(p) {
             borderBottomColor: active ? gold : "transparent",
           },
           solid && { paddingHorizontal: 12, minHeight: 48 },
+          parent==="compact-toolbar-action"&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:6},
+          parent==="compact-toolbar-back"&&{alignSelf:"flex-start",paddingHorizontal:4,minHeight:44,justifyContent:"flex-start"},
+          parent==="week-arrow"&&{width:"100%",minWidth:0,minHeight:48,paddingHorizontal:4},
         ]}
       >
         {parent==="week" ? <View style={{alignItems:"center",justifyContent:"center",gap:3}}>
-          <Text style={[base,{fontFamily:"SourceSemibold",lineHeight:20,textAlign:"center"}]}>{textOf(items[0])}</Text>
+          <Text style={[base,{fontFamily:"SourceSemibold",fontSize:14,lineHeight:19,textAlign:"center"}]}>{textOf(items[0])}</Text>
           <Text style={[base,{fontSize:13,color:blue,lineHeight:17,textAlign:"center",fontFamily:"SourceBold"}]}>{textOf(items[1])}</Text>
         </View> : mix(
           displayed,

@@ -459,13 +459,13 @@ module.exports = function planner(runtime) {
       className: `panel`,
       children: [
         W.jsxs(`div`, {
-          className: `bar`,
+          className: `bar week-heading`,
           children: [
             W.jsx(`h2`, {
               children: t(`Week planner|Lingguhang plano|Plano sa semana`),
             }),
             W.jsxs(`div`, {
-              className: `buttons`,
+              className: `buttons week-nav`,
               children: [
                 W.jsx(`button`, {
                   "aria-label": `Previous week`,
@@ -2091,7 +2091,7 @@ module.exports = function planner(runtime) {
                 n.jsxs(n.Fragment, {
                   children: [
                     n.jsxs(`div`, {
-                      className: `bar heading`,
+                      className: `bar heading program-list-toolbar`,
                       children: [
                         n.jsx(`h2`, {
                           children: F(
@@ -2421,7 +2421,7 @@ module.exports = function planner(runtime) {
                 }),
               (_t || ye) &&
                 n.jsxs(`div`, {
-                  className: `bar heading controls`,
+                  className: `bar heading controls program-toolbar`,
                   children: [
                     n.jsxs(`button`, {
                       onClick: () => nt(ye ? `edit` : `home`),
