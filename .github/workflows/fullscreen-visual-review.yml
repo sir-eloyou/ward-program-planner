@@ -1,0 +1,77 @@
+name: Ward fullscreen visual proof (QA only)
+on:
+  push:
+    branches: ['qa/ward-fullscreen-observation']
+    paths: ['qa/fullscreen-review-visual.py','.github/workflows/fullscreen-visual-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { phase: before, width: 390, height: 844 }
+          - { phase: after, width: 320, height: 740 }
+          - { phase: after, width: 390, height: 844 }
+          - { phase: after, width: 768, height: 1024 }
+          - { phase: after, width: 844, height: 390 }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHARE_PHASE: ${{ matrix.phase }}
+      AUDIT_WIDTH: ${{ matrix.width }}
+      AUDIT_HEIGHT: ${{ matrix.height }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for exact final review APK (no rebuild)
+        if: matrix.phase == 'after'
+        run: |
+          test "$(gh run view 52094978256 --json headSha --jq .headSha)" = "5b42d60303b7648284170ecc63dc5347318e525f"
+          for i in $(seq 1 75); do
+            STATE=$(gh run view 52094978256 --json jobs --jq '.jobs[]|select(.name=="build")|.status')
+            CONCLUSION=$(gh run view 52094978256 --json jobs --jq '.jobs[]|select(.name=="build")|.conclusion')
+            if [ "$STATE" = completed ]; then test "$CONCLUSION" = success && exit 0; exit 1; fi
+            sleep 15
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        if: matrix.phase == 'after'
+        with:
+          run-id: 52094978256
+          github-token: ${{ github.token }}
+          name: ward-share-review-test-apk
+          path: out
+      - if: matrix.phase == 'after'
+        run: cd out && sha256sum -c SHA256SUMS.txt
+      - uses: actions/download-artifact@v4
+        if: matrix.phase == 'before'
+        with:
+          run-id: 52089144370
+          github-token: ${{ github.token }}
+          name: ward-native
+          path: out
+      - if: matrix.phase == 'before'
+        run: |
+          cd out
+          echo 'd3c274c3b815f2e0e77e6bc87891cbc2402fe847087a55c0f1c47b0efc8a7600  Ward-Planner-React-Native.apk' | sha256sum -c -
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0' opencv-python-headless
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: python qa/fullscreen-review-visual.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-fullscreen-visual-${{ matrix.phase }}-${{ matrix.width }}
+          path: screens/
