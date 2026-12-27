@@ -1,0 +1,44 @@
+name: Bikol website review prototype (no deployment)
+on:
+  push:
+    branches: [bikol-web-review]
+    paths: ['qa/bikol/**', '.github/workflows/bikol-web-review.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch exact authorised public website snapshot
+        run: python qa/bikol/fetch.py
+      - name: Create isolated review and verify JavaScript
+        run: |
+          node qa/bikol/patch.cjs bikol-input bikol-output
+          node --check bikol-output/assets/index-bikol-review-*.js
+          cat bikol-output/review-manifest.json
+      - name: Install browser QA tools
+        run: |
+          pip install 'playwright==1.51.0'
+          python -m playwright install --with-deps chromium webkit
+          sudo apt-get install -y poppler-utils
+      - name: Test actual isolated website, no external shares
+        run: |
+          python -m http.server 8769 --bind 127.0.0.1 --directory bikol-output > server.log 2>&1 &
+          sleep 2
+          python qa/bikol/web-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bikol-web-review-evidence
+          path: |
+            evidence/
+            server.log
+            bikol-output/
