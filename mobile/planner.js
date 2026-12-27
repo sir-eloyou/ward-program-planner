@@ -1962,6 +1962,10 @@ module.exports = function planner(runtime) {
             n.jsx(`header`, {
               children: n.jsxs(`div`, {
                 className: `wrap bar`,
+                "data-native-current-route": B>=0?B:(E==="edit"||E==="preview"?1:-1),
+                "data-native-menu-label": F(`Navigation menu|Menu ng nabigasyon|Menu sa nabigasyon`),
+                "data-native-nav-label": F(`Go to|Pumunta sa|Adto sa`),
+                "data-native-close-label": F(`Close menu|Isara ang menu|Sirado ang menu`),
                 children: [
                   n.jsxs(`button`, {
                     className: `brand`,
@@ -3091,6 +3095,7 @@ module.exports = function planner(runtime) {
           }),
           !L &&
             n.jsxs(`footer`, {
+              "data-native-feedback": F(`Questions or suggestions?|May isyu o mungkahi?|Mga pangutana o sugyot?`),
               children: [
                 n.jsx(tn, {}),
                 n.jsxs(`div`, {

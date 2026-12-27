@@ -108,7 +108,27 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
 (async()=>{
  try{
  await act(async()=>{tree=test.create(React.createElement(App));});
- await tap("Got it");await tap("Sacrament Meeting");await tap("Preview & print");await tap("Share");
+ await tap("Got it");
+ const menuToggle=()=>tree.root.findAllByType("Pressable").find(x=>x.props.testID==="ward-menu-toggle");
+ const menuOptions=()=>tree.root.findAllByType("Pressable").filter(x=>x.props.testID?.startsWith("ward-menu-option-"));
+ const openNav=async()=>{await act(async()=>menuToggle().props.onPress());assert.deepEqual(menuOptions().map(x=>x.props.accessibilityLabel),["Dashboard","Programs","Templates","Settings"]);};
+ for(const [width,height,fontScale] of [[320,740,1],[390,844,1],[768,1024,1],[390,844,1.4]]){
+  dims={width,height,fontScale};await act(async()=>tree.update(React.createElement(App)));
+  assert(tree.root.findByProps({testID:"ward-native-header-top"}));assert(menuToggle());assert.equal(menuOptions().length,0);
+  assert.equal(tree.root.findAllByProps({testID:"ward-native-header-secondary"}).length,width<360||fontScale>1.2?1:0);
+  const footer=tree.root.findByProps({testID:"ward-native-footer-card"});assert(footer.findByProps({testID:"ward-footer-credit"}));
+  const creditStyle=footer.findByProps({testID:"ward-footer-credit"}).props.style;assert.equal(creditStyle.justifyContent,"center");
+  assert(footer.findByProps({testID:"ward-footer-privacy"}));assert.deepEqual(footer.findAllByType("Pressable").map(x=>x.props.accessibilityLabel),["angelobcaringal@gmail.com","GitHub project repository"]);
+  await openNav();assert.equal(menuOptions()[0].props.accessibilityState.selected,true);
+  assert.equal(menuOptions().filter(x=>x.props.accessibilityState.selected).length,1);
+  const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-native-menu-modal");assert(modal);await act(async()=>modal.props.onRequestClose());assert.equal(menuOptions().length,0);
+  console.log("PASS native header/menu/footer responsive component",width,height,fontScale);
+ }
+ dims={width:390,height:844,fontScale:1};await act(async()=>tree.update(React.createElement(App)));
+ for(const n of [1,2,3,0]){await openNav();await act(async()=>menuOptions()[n].props.onPress());assert.equal(menuOptions().length,0);await openNav();assert.equal(menuOptions()[n].props.accessibilityState.selected,true);const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-native-menu-modal");await act(async()=>modal.props.onRequestClose());}
+ const langTrigger=()=>tree.root.findAllByType("Pressable").find(x=>/Language — English/.test(x.props.accessibilityLabel||""));assert(langTrigger());await act(async()=>langTrigger().props.onPress());await tap("Cancel");assert(langTrigger());
+ console.log("PASS native right-side menu all four existing routes, active state, system Back, language selector Cancel and preserved footer links");
+ await tap("Sacrament Meeting");await tap("Preview & print");await tap("Share");
  await tap("Copy link");
  assert.match(clipboard,/^https:\/\/ward-program-planner\.vercel\.app\/#s[A-Za-z0-9_-]{22}$/);
  assert(allText().includes("Secure link copied"));

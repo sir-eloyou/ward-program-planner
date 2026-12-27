@@ -191,7 +191,8 @@ function Lang({ value, label, onSelect }) {
           row,
           {
             borderWidth: 1,
-            borderColor: "#678092",
+            borderColor: "#36566d",
+            backgroundColor:"#244b63",
             paddingHorizontal: 9,
             paddingVertical: 8,
             minHeight: 48,
@@ -201,25 +202,27 @@ function Lang({ value, label, onSelect }) {
           },
         ]}
         accessibilityLabel={label + " — " + langs[value]}
+        accessibilityRole="button"
+        accessibilityState={{expanded:show}}
         onPress={() => set(true)}
       >
-        <Glyph name="globe" color="white" size={17} />
         <Text style={[base, { color: "white", fontSize: compact?13:14, lineHeight:20, textAlign:"center", textAlignVertical:"center" }]}>{compact?["EN","TL","CEB"][value]:langs[value]}</Text>
-        <Glyph name="chevron-down" color={gold} size={14} />
       </Pressable>
       {show && (
-        <Dialog close={() => set(false)}>
+        <Dialog close={() => set(false)} accessibilityLabel={label}>
           {langs.map((l, i) => (
             <Action
               key={i}
               label={l}
               outline={i !== value}
+              selected={i===value}
               onPress={() => {
                 onSelect(i);
                 set(false);
               }}
             />
           ))}
+          <Action label={["Cancel","Kanselahin","Kanselahon"][value]||"Cancel"} outline onPress={()=>set(false)}/>
         </Dialog>
       )}
     </>
@@ -434,19 +437,84 @@ function mix(items, style, parent, extra = {}) {
   flush();
   return output;
 }
-function Header({ items }) {
-  const [brand, nav, tools] = items;
-  const {width,height}=useWindowDimensions();
-  const compactLandscape=width>=700 && height<500;
-  const shell={backgroundColor:navy,paddingHorizontal:width<360?8:12,paddingTop:4,gap:2};
-  if(compactLandscape) return <View style={[shell,row,{flexWrap:"nowrap",justifyContent:"space-between",alignItems:"center"}]}>
-    <View style={{maxWidth:220,flexShrink:1}}>{brand}</View>
-    <View style={{flex:1,minWidth:0}}>{nav}</View>
-    {tools}
+// Native-only navigation shell. The original planner still owns route
+// callbacks and language state; the compact menu merely exposes them.
+function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",closeLabel="Close menu"}) {
+  const [brand,nav,tools]=items;
+  const {width,height,fontScale=1}=useWindowDimensions();
+  const compact=width<360||fontScale>1.2;
+  const [open,setOpen]=useState(false);
+  const entries=children(nav?.props?.children),toolEntries=children(tools?.props?.children);
+  const settings=toolEntries[1], options=settings?[...entries,settings]:entries;
+  const txt={...base,color:"white"};
+  const current=Number.isInteger(activeIndex)?activeIndex:entries.findIndex(a=>a?.props?.className==="on");
+  const menuIcon='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>';
+  const hamburger=<Pressable testID="ward-menu-toggle" accessibilityRole="button" accessibilityLabel={menuLabel} accessibilityState={{expanded:open}} onPress={()=>setOpen(true)}
+    style={({pressed})=>({width:48,minHeight:48,flexShrink:0,alignItems:"center",justifyContent:"center",borderRadius:8,opacity:pressed ? 0.72 : 1})}>
+    <SvgXml width={25} height={25} xml={menuIcon}/>
+  </Pressable>;
+  const languageAndGear=<View testID="ward-header-language-settings" style={{flexDirection:"row",alignItems:"center",flexShrink:0,gap:3}}>
+    {toolEntries[0]}{settings&&mix([settings],txt,"tools")}
   </View>;
-  return <View style={shell}>
-    <View style={[row,{flexWrap:"nowrap",justifyContent:"space-between"}]}>{brand}{tools}</View>
-    {nav}
+  const close=()=>setOpen(false);
+  const choose=entry=>{close();try{Promise.resolve(entry?.props?.onClick?.({stopPropagation(){}})).catch(onError)}catch(error){onError(error)}};
+  return <View testID="ward-native-header" style={{backgroundColor:navy,paddingHorizontal:width<360?8:12,paddingVertical:4,gap:2}}>
+    <View testID="ward-native-header-top" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:4,minHeight:48}}>
+      <View style={{flex:1,minWidth:0,flexShrink:1}}>{brand}</View>
+      {!compact&&languageAndGear}
+      {hamburger}
+    </View>
+    {compact&&<View testID="ward-native-header-secondary" style={{alignItems:"flex-end"}}>{languageAndGear}</View>}
+    {open&&<Modal testID="ward-native-menu-modal" visible transparent animationType="none" onRequestClose={close} accessibilityLabel={navLabel}>
+      <View style={{flex:1,backgroundColor:"#102c4577"}}>
+        <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={close} style={{position:"absolute",left:0,right:0,top:0,bottom:0}} />
+        <View testID="ward-native-menu-panel" accessibilityViewIsModal style={{alignSelf:"flex-end",marginTop:compact?112:62,marginRight:12,width:Math.min(310,width-24),maxHeight:Math.max(140,height-(compact?140:90)),backgroundColor:"white",borderWidth:1,borderColor:border,borderRadius:14,padding:10,shadowColor:"#102c45",shadowOpacity:.13,shadowRadius:8,elevation:5}}>
+          <ScrollView style={{flexGrow:0}} contentContainerStyle={{gap:4}} keyboardShouldPersistTaps="handled">
+            <Text style={[base,{color:"#526b7d",fontFamily:"SourceSemibold",fontSize:14,paddingHorizontal:7,paddingVertical:4}]}>{navLabel}</Text>
+            {options.map((entry,i)=>{
+              const active=current===i,label=entry?.props?.["aria-label"]||textOf(children(entry?.props?.children)).trim();
+              return <View key={i} style={i===3?{borderTopWidth:1,borderTopColor:"#d8e2e8",marginTop:5,paddingTop:5}:undefined}>
+                <Pressable testID={"ward-menu-option-"+i} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected:active}} onPress={()=>choose(entry)}
+                  style={({pressed})=>({minHeight:48,flexDirection:"row",alignItems:"center",paddingHorizontal:9,paddingVertical:8,gap:9,borderRadius:10,backgroundColor:active?"#dceaf1":pressed?"#edf3f7":"white"})}>
+                  <View style={{width:4,minHeight:25,borderRadius:3,backgroundColor:active?"#195176":"transparent"}}/>
+                  <Text style={[base,{flex:1,minWidth:0,fontSize:17,lineHeight:23,color:ink,fontFamily:active?"SourceBold":"Source"}]}>{label}</Text>
+                  {active&&<Glyph name="check" size={20} color={blue}/>}
+                </Pressable>
+              </View>
+            })}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>}
+  </View>;
+}
+function FooterGlyph({name,color=blue,size=18}){
+  const paths=name==="code"?'<path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/>':name==="mail"?'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/>':'<path d="M13 5h6v6M19 5l-9 9"/><path d="M10 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>';
+  return <View accessible={false} importantForAccessibility="no-hide-descendants"><SvgXml width={size} height={size} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>'}/></View>
+}
+function NativeFooter({items,feedbackLabel="Questions or suggestions?"}){
+  const {width}=useWindowDimensions(),night=useContext(Night);
+  const contact=items.find(x=>x?.props?.className==="planner-footer-contact"),parts=children(contact?.props?.children);
+  const privacy=textOf(parts[0]),credit=textOf(parts[1]),mail=children(parts[2]?.props?.children).find(x=>x?.props?.href?.startsWith("mailto:"));
+  const repository=parts.find(x=>x?.props?.href?.startsWith("https://github.com/"));
+  const color=night?"#f4f7fa":ink,muted=night?"#c4d4df":"#526b7d",edge=night?"#3e5a70":border,pill=night?"#2a4154":"#e9f1f5";
+  const activate=item=>()=>Promise.resolve(link(item.props)).catch(onError);
+  return <View testID="ward-native-footer" style={{width:"100%",paddingHorizontal:width<=360?12:16,marginTop:20,paddingBottom:6}}>
+    <View testID="ward-native-footer-card" style={{width:"100%",maxWidth:540,alignSelf:"center",borderWidth:1,borderColor:edge,borderRadius:14,backgroundColor:night?"#192f42":"white",padding:12,gap:11}}>
+      <View testID="ward-footer-privacy" style={{backgroundColor:pill,borderRadius:9,paddingHorizontal:9,paddingVertical:9,minHeight:40,justifyContent:"center"}}>
+        <Text style={[base,{fontFamily:"SourceSemibold",fontSize:13,lineHeight:18,color,textAlign:"center"}]}>{privacy}</Text>
+      </View>
+      <View testID="ward-footer-credit" style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7,paddingHorizontal:3}}>
+        <FooterGlyph name="code" color={night?gold:blue}/><Text style={[base,{fontFamily:"SourceBold",fontSize:15,lineHeight:22,color,textAlign:"center",flexShrink:1,minWidth:0}]}>{credit}</Text>
+      </View>
+      <Text style={[base,{fontSize:14,lineHeight:20,color:muted,textAlign:"center"}]}>{feedbackLabel}</Text>
+      {mail&&<Pressable accessibilityRole="link" accessibilityLabel={textOf(mail)} onPress={activate(mail)} style={({pressed})=>({minHeight:48,borderRadius:9,backgroundColor:pill,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7,paddingHorizontal:8,paddingVertical:8,opacity:pressed ? 0.72 : 1})}>
+        <FooterGlyph name="mail" color={night?gold:blue}/><Text style={[base,{fontFamily:"SourceSemibold",fontSize:14,lineHeight:20,color:night?"#f4f7fa":blue,flexShrink:1,minWidth:0,textAlign:"center"}]}>{textOf(mail)}</Text>
+      </Pressable>}
+      {repository&&<Pressable accessibilityRole="link" accessibilityLabel={textOf(repository)} onPress={activate(repository)} style={{minHeight:44,alignItems:"center",justifyContent:"center",flexDirection:"row",gap:5,paddingHorizontal:6}}>
+        <FooterGlyph name="external" size={14} color={muted}/><Text style={[base,{fontSize:13,color:muted,textAlign:"center"}]}>{textOf(repository)}</Text>
+      </Pressable>}
+    </View>
   </View>;
 }
 function Hero({ items }) {
@@ -786,7 +854,8 @@ function Host(p) {
     dark = parent === "tools" || parent === "nav" || c === "brand";
   if (tag === "option" || tag === "style" || tag === "datalist" || p.id === "android-download") return null;
   if (tag === "header")
-    return <Header items={children(items[0].props.children)} />;
+    return <Header items={children(items[0].props.children)} activeIndex={items[0].props["data-native-current-route"]} menuLabel={items[0].props["data-native-menu-label"]} navLabel={items[0].props["data-native-nav-label"]} closeLabel={items[0].props["data-native-close-label"]}/>;
+  if(tag==="footer")return <NativeFooter items={items} feedbackLabel={p["data-native-feedback"]}/>;
   if (c === "hero") return <Hero items={items} />;
   if (c === "cards") return <Tiles items={items} />;
   if(c==="live-toolbar")return <LiveConductToolbar items={items} txt={txt}/>;
