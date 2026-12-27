@@ -24,7 +24,7 @@ void main() {
     await tester.tap(find.text('Acknowledge'));
     await tester.pumpAndSettle();
     expect(find.text(unofficialAdvisory), findsNothing);
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     final settingsList = find.byType(ListView).first;
     if (find.text(creatorCredit).evaluate().isEmpty) {

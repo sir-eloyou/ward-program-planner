@@ -17,4 +17,10 @@ void main() {
     final data=p(10).toJson()..remove('attendance');
     expect(Program.fromJson(data).attendance,isNull);
   });
+  test('archive defaults false and preserves attendance',(){
+    expect(Program.fromJson(p(10).toJson()).archived,false);
+    final archived=p(10).withArchived(true);
+    expect(Program.fromJson(archived.toJson()).archived,true);
+    expect(archived.attendance,10);
+  });
 }

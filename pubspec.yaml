@@ -1,7 +1,7 @@
 name: ward_program_planner
 description: Native Flutter companion for Ward Program Planner.
 publish_to: none
-version: 0.1.0+1
+version: 0.1.1+2
 environment:
   sdk: ">=3.8.0 <4.0.0"
 dependencies:
@@ -21,3 +21,13 @@ flutter:
     - assets/church-symbol.png
     - assets/icon.svg
     - assets/valley.webp
+    - assets/fonts/Lora-OFL.txt
+    - assets/fonts/SourceSans3-OFL.txt
+  fonts:
+    - family: Lora
+      fonts:
+        - asset: assets/fonts/lora.ttf
+          weight: 500
+    - family: Source Sans 3
+      fonts:
+        - asset: assets/fonts/source-sans.ttf

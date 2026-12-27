@@ -7,15 +7,16 @@ abstract interface class ProgramStore {
 }
 class PlannerStore implements ProgramStore {
   static const key='ward_planner_programs_v1';
-  final SharedPreferencesAsync _prefs;
-  PlannerStore({SharedPreferencesAsync? prefs}): _prefs=prefs??SharedPreferencesAsync();
+  SharedPreferencesAsync? _prefs;
+  SharedPreferencesAsync get _storage => _prefs ??= SharedPreferencesAsync();
+  PlannerStore({SharedPreferencesAsync? prefs}): _prefs=prefs;
   @override
   Future<List<Program>> load() async {
-    final raw=await _prefs.getString(key);
+    final raw=await _storage.getString(key);
     if(raw==null) return [];
     final decoded=jsonDecode(raw) as List<dynamic>;
     return decoded.map((value)=>Program.fromJson(Map<String,dynamic>.from(value as Map))).toList();
   }
   @override
-  Future<void> save(List<Program> programs) => _prefs.setString(key,jsonEncode(programs.map((p)=>p.toJson()).toList()));
+  Future<void> save(List<Program> programs) => _storage.setString(key,jsonEncode(programs.map((p)=>p.toJson()).toList()));
 }
