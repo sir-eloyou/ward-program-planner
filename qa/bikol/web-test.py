@@ -90,7 +90,7 @@ def run(engine,browser_name,width,height):
   with page.expect_download(timeout=20000) as d:button("PDF").click()
   pdf=out/(prefix+"-Bikol-script.pdf");d.value.save_as(str(pdf))
   pdf_text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)
-  assert "An Paratubos Nagadan" in pdf_text and "Bikol wording draft" in pdf_text,pdf_text
+  assert "An Paratubos Nagadan" in " ".join(pdf_text.split()) and "Bikol wording draft" in " ".join(pdf_text.split()),pdf_text
   (out/(prefix+"-Bikol-script.txt")).write_text(pdf_text)
   snap("Bikol-script-share")
   button("Close").click()
@@ -113,7 +113,7 @@ def run(engine,browser_name,width,height):
   with page.expect_download(timeout=20000) as d:button("PDF").click()
   pdf=out/(prefix+"-mixed-Bikol-hymn.pdf");d.value.save_as(str(pdf))
   pdf_text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)
-  assert "An Paratubos Nagadan" in pdf_text and "Attendance: 10" in pdf_text,pdf_text
+  assert "An Paratubos Nagadan" in " ".join(pdf_text.split()) and "Attendance: 10" in " ".join(pdf_text.split()),pdf_text
   (out/(prefix+"-mixed-Bikol-hymn.txt")).write_text(pdf_text)
  button("Close").click()
  # Existing Tagalog and Cebuano output languages still generate actual PDF
@@ -125,7 +125,7 @@ def run(engine,browser_name,width,height):
    with page.expect_download(timeout=20000) as d:button("PDF").click()
    pdf=out/(prefix+f"-legacy-{language}-mixed-hymn.pdf");d.value.save_as(str(pdf))
    pdf_text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)
-   assert "An Paratubos Nagadan" in pdf_text and word in pdf_text,pdf_text
+   assert "An Paratubos Nagadan" in " ".join(pdf_text.split()) and word in " ".join(pdf_text.split()),pdf_text
    (out/(prefix+f"-legacy-{language}-mixed-hymn.txt")).write_text(pdf_text)
    button("Close").click()
  # Retain the selected Bikol identity when switching to the legacy English catalogue.
@@ -171,11 +171,14 @@ def migration(engine):
  # Exact accepted old PWA is running, and the record belongs only to this
  # synthetic local browser storage. Observe old cache/controller.
  page.wait_for_function("navigator.serviceWorker.controller !== null",timeout=30000)
- old=page.evaluate("caches.keys()");assert any(x.startswith("ward-") for x in old),old
+ old=page.evaluate("caches.keys()");assert any(x.startswith("ward-") for x in old) and not any(x.startswith("ward-bikol-review-") for x in old),old
+ print("OLD CACHE",old,flush=True)
  page.screenshot(path=str(out/"migration-old-record.png"))
  # Swap only the LOCAL test server's directory to the new review bundle.
  temporary=pathlib.Path("bikol-serve-new");temporary.symlink_to(pathlib.Path("bikol-output").resolve(),target_is_directory=True)
  os.replace(temporary,pathlib.Path("bikol-serve"))
+ assert "ward-bikol-review-" in pathlib.Path("bikol-serve/sw.js").read_text()
+ assert "ward-bikol-review-" in page.evaluate("fetch('/sw.js',{cache:'reload'}).then(r=>r.text())")
  page.evaluate("async()=>{const reg=await navigator.serviceWorker.getRegistration(); await reg.update()}")
  page.wait_for_function("caches.keys().then(a=>a.some(k=>k.startsWith('ward-bikol-review-')))",timeout=30000)
  page.wait_for_function("navigator.serviceWorker.getRegistration().then(async r=>!!r.waiting||!(await caches.keys()).some(k=>k.startsWith('ward-')&&!k.startsWith('ward-bikol-review-')))",timeout=30000)
@@ -185,6 +188,9 @@ def migration(engine):
  page=context.new_page();page.goto(ORIGIN,wait_until="networkidle")
  page.reload(wait_until="networkidle")
  page.wait_for_function("caches.keys().then(a=>a.some(k=>k.startsWith('ward-bikol-review-'))&&!a.some(k=>k.startsWith('ward-')&&!k.startsWith('ward-bikol-review-')))",timeout=30000)
+ html=page.evaluate("async()=>{const name=(await caches.keys()).find(k=>k.startsWith('ward-bikol-review-'));const cache=await caches.open(name);return Promise.all([cache.match('/'),cache.match('/index.html')].map(async p=>(await p).text()))}")
+ assert all("index-bikol-review-" in h for h in html),"review cache still contains old HTML"
+ page.reload(wait_until="networkidle")
  if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
  page.get_by_role("button",name="Programs",exact=True).first.click()
  expect(page.get_by_role("button",name=re.compile("QA Existing English Record")).first).to_be_visible()

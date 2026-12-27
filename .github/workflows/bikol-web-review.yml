@@ -40,7 +40,7 @@ jobs:
       - name: Test actual isolated website, no external shares
         run: |
           if [ "$SCENARIO" = migration ]; then root=bikol-serve; else root=bikol-output; fi
-          python -m http.server 8769 --bind 127.0.0.1 --directory "$root" > server.log 2>&1 &
+          python qa/bikol/serve.py "$root" > server.log 2>&1 &
           sleep 2
           python qa/bikol/web-test.py
       - uses: actions/upload-artifact@v4
