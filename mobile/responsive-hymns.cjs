@@ -156,6 +156,8 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  }
  if(width>=720)assert.ok(tree.root.findAllByType("View").some(n=>n.props.testID==="ward-field-grid"),"explicit tablet grid rows unavailable");
  assert.ok(allText().some(t=>/^7 incomplete · 0 min$/.test(t)), "fragmented program count: "+allText().filter(t=>t.includes("incomplete")));
+ tap("+ Add item"); const modalScroll=tree.root.findAllByType("ScrollView").find(n=>n.props.testID==="ward-dialog-scroll");assert.ok(modalScroll,"long native picker missing");assert.equal(modalScroll.props.style.flexShrink,1);assert.ok(modalScroll.props.style.maxHeight<=viewport.height-60,"unbounded modal scroll");
+ tap("Custom item");assert.ok(JSON.parse(saved).list[0].items.some(i=>i.k===15),"last custom option not saved");
  const acc=search("Opening hymn");assert.ok(acc);tapNode(acc);
  const label="Search hymns by number or title";
  type(label,"a");

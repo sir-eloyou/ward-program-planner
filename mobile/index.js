@@ -129,6 +129,10 @@ function Action({ label, onPress, disabled = false, outline = false }) {
   );
 }
 function Dialog({ children, close }) {
+  const {height}=useWindowDimensions();
+  // Percent maxHeight alone does not bound a Yoga ScrollView inside a
+  // transparent Modal. Long pickers previously extended under system bars.
+  const safeHeight=Math.max(140,height-64);
   return (
     <Modal
       visible
@@ -146,14 +150,18 @@ function Dialog({ children, close }) {
         }}
       >
         <View
+          testID="ward-dialog-box"
           style={[
             box,
-            { width: "100%", maxWidth: 540, maxHeight: "90%", padding: 18 },
+            { width: "100%", maxWidth: 540, maxHeight: safeHeight, flexShrink: 1, padding: 18 },
           ]}
         >
           <ScrollView
+            testID="ward-dialog-scroll"
+            style={{flexGrow:0,flexShrink:1,maxHeight:Math.max(100,safeHeight-36)}}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 12 }}
+            showsVerticalScrollIndicator
+            contentContainerStyle={{ gap: 12, paddingBottom:4 }}
           >
             {children}
           </ScrollView>
