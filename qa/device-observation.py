@@ -34,6 +34,55 @@ def ocr_tree(k):
  for line in groups.values():
   if len(line)<2:continue
   add(' '.join(e[0] for e in line),(min(e[1][0] for e in line),min(e[1][1] for e in line),max(e[1][2] for e in line),max(e[1][3] for e in line)),min(e[2] for e in line))
+
+ # Tesseract's sparse-text mode may omit white-on-blue labels. For the
+ # live prompter, anchor to the recognized Sections control, identify the
+ # actual dark-blue rectangular control in the same row, and OCR its
+ # contrast-normalized pixels at 3x. Never tap a guessed coordinate.
+ sections=next((el for el in root.iter('node') if el.get('text','').casefold()=='sections'),None)
+ if sections is not None:
+  from PIL import Image, ImageOps
+  img=Image.open(png).convert('RGB')
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',sections.get('bounds')))
+  w,h=img.size
+  def blue(x,y):
+   r,g,b=img.getpixel((x,y))
+   return abs(r-25)<=11 and abs(g-81)<=12 and abs(b-118)<=14
+  # Sample several rows above the label's center where the filled button
+  # background is uninterrupted by its text; find the actual blue segment.
+  best=None
+  for yy in range(max(0,y1-28),min(h,y1+1),3):
+   start=None
+   for xx in range(0,min(w,x1)):
+    hit=blue(xx,yy)
+    if hit and start is None:start=xx
+    if (not hit or xx==min(w,x1)-1) and start is not None:
+     end=xx if not hit else xx+1
+     if end-start>45 and (best is None or end-start>best[2]-best[0]):best=(start,yy,end)
+     start=None
+  if best:
+   left,yy,right=best
+   sample=left+min(14,(right-left)//5)
+   top=yy
+   while top>0 and blue(sample,top-1):top-=1
+   bottom=yy+1
+   while bottom<h and blue(sample,bottom):bottom+=1
+   if bottom-top>35:
+    pad=10
+    inner=(left+pad,top+pad,right-pad,bottom-pad)
+    if inner[2]>inner[0] and inner[3]>inner[1]:
+     crop=ImageOps.invert(img.crop(inner).convert('L')).point(lambda p:0 if p<128 else 255)
+     crop=crop.resize((crop.width*3,crop.height*3))
+     crop=ImageOps.expand(crop,border=20,fill=255)
+     output=path/(k+'-button-contrast.png');crop.save(output)
+     result=sp.check_output(['tesseract',str(output),'stdout','--psm','7','tsv'],stderr=sp.DEVNULL).decode()
+     (path/(k+'-button-contrast.tsv')).write_text(result)
+     for r in csv.DictReader(io.StringIO(result),delimiter='\t'):
+      label=(r.get('text') or '').strip()
+      conf=float(r.get('conf') or -1)
+      if label.casefold() in ('scroll','pause') and conf>=60:
+       add(label,(left,top,right,bottom),conf)
+       print('Fresh contrasted OCR',label,conf,(left,top,right,bottom),flush=True)
  capture_source[k]='fresh screenshot OCR'
  (path/(k+'.xml')).write_text(ET.tostring(root,encoding='unicode'))
  return root
