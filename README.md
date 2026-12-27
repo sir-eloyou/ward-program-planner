@@ -1,9 +1,23 @@
-# Ward Program Planner — native Flutter Android preview
+# Ward Program Planner
 
-A Flutter UI with local-device program and attendance storage, per-program optional attendance count, summary, editing, templates and agenda preview. No WebView, paid API, or individual attendance records. Colors and existing icon/logo are sourced from the authorized Ward Program Planner production web app.
+An independent, unofficial ward and branch program planner with the original responsive web interface and a **native React Native Android app** in development.
 
-This preview is **not** full web feature parity. Missing: exact original screen layout and typography (same colors and exact assets are reused; native layout is adapted), calendar, directory, invitations, hymn catalog, timer, prompter, script/handout sharing, native PDF/printing, and web data sync. Existing web records are not migrated.
+- **Website:** [Ward Program Planner](https://ward-program-planner.vercel.app/)
+- **Android:** React Native + Hermes + SQLite, native controls (not a WebView wrapper). The [React Native preview branch](https://github.com/sir-eloyou/ward-program-planner/tree/react-native-preview) is being verified before its downloadable APK release.
+- **Releases:** [Android test previews](https://github.com/sir-eloyou/ward-program-planner/releases). Earlier Flutter previews remain available as a legacy fallback until the React Native app passes physical-device acceptance.
 
-Build: Flutter stable 3.47.9, Android SDK, JDK 17. Generate Android platform files in a temporary folder using `flutter create --no-pub --org com.angelocaringal --project-name ward_program_planner --platforms=android <temp-folder>`, copy its android/ directory to this project and run `python tool/configure_android.py` with librsvg2-bin installed, `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --debug`. The supplied GitHub Actions workflow produces a debug APK and debug AAB for testing when executed in a repository. Release AAB needs owner-approved package identity, Android signing and Google Play policy/account setup.
+## Features
 
-Each fresh launch shows a required independent/unofficial-app advisory. The credit, support email and exact GitHub repository link are shown in the app footer. External links open only when tapped; the GitHub repository remains private. Acknowledgement is session-only; no permanent acceptance is recorded.
+Programs, templates, calendar, agenda and directory; optional attendance counts and history; program scripts and hymn lookup; conduct timer and teleprompter; customizable print/PDF handouts, decorative symbols and borders; sharing and backups. The native app aims to match the existing website's design, logo, typography, and workflows. The website and app use local storage; there is no automatic data sync.
+
+## Android development
+
+The `react-native-preview` branch contains the React Native source under `mobile/`. See its [device and feature parity checklist](https://github.com/sir-eloyou/ward-program-planner/blob/react-native-preview/mobile/PARITY.md) and [Android GitHub Actions workflow](https://github.com/sir-eloyou/ward-program-planner/blob/react-native-preview/.github/workflows/native-preview.yml) for the reproducible build and verification process.
+
+Preview APKs are test-signed and are not a Google Play production release. Preserve existing installations and back up your programs before changing versions. Do not uninstall an existing app if prompted by a signing or package conflict. Physical-device and full visual parity acceptance are still pending. Legacy Flutter source will be removed from the active codebase only after React Native acceptance; Git history and previous releases will remain available.
+
+## About
+
+This is not an official app of The Church of Jesus Christ of Latter-day Saints.
+
+Vibecoded by Angelo Caringal. For issues, problems, or suggestions, email [angelobcaringal@gmail.com](mailto:angelobcaringal@gmail.com) or use [GitHub Issues](https://github.com/sir-eloyou/ward-program-planner/issues).
