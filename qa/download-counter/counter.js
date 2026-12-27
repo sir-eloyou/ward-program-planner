@@ -21,7 +21,7 @@
   // link needs an explicit original-size box after shortening its text.
   if(!document.getElementById("apk-counter-original-size")){
    const style=document.createElement("style");style.id="apk-counter-original-size";
-   style.textContent="#root footer:has(> .planner-footer-contact)>svg.lucide-cloud-off{display:none!important}#android-download{width:min(100%,430px);box-sizing:border-box}#android-download .apk-download{width:min(100%,392px);max-width:100%;box-sizing:border-box;min-height:45px;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}#android-download .apk-download svg{width:23px;height:23px;flex:0 0 23px}@media(max-width:550px){#android-download .apk-download{min-height:64px}}";
+   style.textContent="#root footer:has(> .planner-footer-contact)>svg.lucide-cloud-off{display:none!important}#android-download{width:min(100%,430px);box-sizing:border-box}#android-download .apk-download{width:min(100%,392px);max-width:100%;box-sizing:border-box;min-height:45px;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}#android-download .apk-download svg{width:23px;height:23px;flex:0 0 23px}@media(max-width:550px){#android-download{width:calc(100% - 28px);margin-left:auto;margin-right:auto}#android-download .apk-download{min-height:64px}}";
    document.head.append(style);
   }
   if(!link.querySelector("svg[data-android-icon]")||link.textContent!=="Download Android app"){

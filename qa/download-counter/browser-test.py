@@ -59,7 +59,8 @@ with sync_playwright() as p:
   after=button.bounding_box()
   sizes[str(width)]={"original":old,"before":before,"after":after}
   print("BUTTON ORIGINAL/BEFORE/AFTER",width,old,before,after)
-  assert after["width"]>=old["width"]-4,(width,old,after)
+  assert abs(after["width"]-old["width"])<=4,(width,old,after)
+  if width<=550:assert after["x"]>=13.5 and width-after["x"]-after["width"]>=13.5,(width,after)
   assert after["height"]>=old["height"]-8,(width,old,after)
   assert after["width"]>=before["width"]+50,(width,before,after)
   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
