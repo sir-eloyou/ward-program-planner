@@ -1,0 +1,87 @@
+name: Ward Planner v0.2.4 final two exact Android controls
+on:
+  push:
+    branches: [react-native-preview]
+    paths: ['.github/workflows/native-v024-tail.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: delete, width: 390, height: 844, scale: '1.0', detail: core, function: delete, script: qa/final-v024-tail-controls.py }
+          - { name: fullscreen, width: 390, height: 844, scale: '1.0', detail: core, function: fullscreen, script: qa/final-v024-tail-controls.py }
+    env:
+      AUDIT_WIDTH: ${{ matrix.width }}
+      AUDIT_HEIGHT: ${{ matrix.height }}
+      AUDIT_SCALE: ${{ matrix.scale }}
+      AUDIT_DETAIL: ${{ matrix.detail }}
+      FUNCTION: ${{ matrix.function }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require exact candidate build
+        run: |
+          set -euo pipefail
+          test "$(gh run view 52089144370 --json headSha --jq .headSha)" = "68384799c452b2ea9b617a4fb3e14058fa837981"
+          test "$(gh run view 52089144370 --json jobs --jq '[.jobs[]|select(.name=="build" and .conclusion=="success")]|length')" = 1
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52089144370
+          github-token: ${{ github.token }}
+          name: ward-native
+          path: out
+      - name: Verify exact checked APK bytes
+        run: |
+          cd out
+          sha256sum -c SHA256SUMS.txt
+          echo 'd3c274c3b815f2e0e77e6bc87891cbc2402fe847087a55c0f1c47b0efc8a7600  Ward-Planner-React-Native.apk' | sha256sum -c -
+          echo '121b809cb1c1995e4122b2fcca04819425479c6e6fbc857a5442c12d757bae30  app-release.aab' | sha256sum -c -
+          SHA=$(sha256sum Ward-Planner-React-Native.apk | cut -d ' ' -f 1)
+          echo "AUDIT_APK_SHA256=$SHA" >> "$GITHUB_ENV"
+          cat manifest.txt | head -2
+      - name: Download previous published build for upgrade test
+        if: matrix.function == 'upgrade' || matrix.function == 'mixed'
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 52070753485
+          github-token: ${{ github.token }}
+          name: ward-native
+          path: old
+      - name: Compare release signer certificates
+        if: matrix.function == 'upgrade' || matrix.function == 'mixed'
+        run: |
+          set -euo pipefail
+          echo '40fa6861d0bd95026a088245e3ae5cf414fbd4e45acac50d22d69074686258dc  old/Ward-Planner-React-Native.apk' | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          oldSigner=$("$tools/apksigner" verify --print-certs old/Ward-Planner-React-Native.apk | grep 'certificate SHA-256 digest:' | head -1)
+          newSigner=$("$tools/apksigner" verify --print-certs out/Ward-Planner-React-Native.apk | grep 'certificate SHA-256 digest:' | head -1)
+          echo "Previous: $oldSigner"
+          echo "Candidate: $newSigner"
+          if [ "$oldSigner" = "$newSigner" ]; then echo 'SIGNER_MATCH=1' >> "$GITHUB_ENV"; else echo 'SIGNER_MATCH=0' >> "$GITHUB_ENV"; fi
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr poppler-utils
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: python ${{ matrix.script }}
+      - name: Measure actual button content centering
+        if: always()
+        run: python qa/button-centering.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-024-tail-${{ matrix.name }}
+          path: screens/
