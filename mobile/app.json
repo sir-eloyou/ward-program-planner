@@ -2,11 +2,11 @@
   "expo": {
     "name": "Ward Program Planner",
     "slug": "ward-native",
-    "version": "0.2.5",
+    "version": "0.2.6",
     "icon": "./launcher.png",
     "android": {
       "package": "com.angelocaringal.wardplanner.nativepreview",
-      "versionCode": 8,
+      "versionCode": 9,
       "allowBackup": false
     },
     "plugins": [

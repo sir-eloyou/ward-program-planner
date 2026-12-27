@@ -104,11 +104,12 @@ const askYes = (title) =>
       { text: "OK", onPress: () => done(true) },
     ]),
   );
-function Action({ label, onPress, disabled = false, outline = false, glyph, layout }) {
+function Action({ label, onPress, disabled = false, outline = false, glyph, layout, selected }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={selected===undefined?undefined:{selected,disabled}}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -133,7 +134,7 @@ function Action({ label, onPress, disabled = false, outline = false, glyph, layo
     </Pressable>
   );
 }
-function Dialog({ children, close }) {
+function Dialog({ children, close, accessibilityLabel, testID }) {
   const {height}=useWindowDimensions();
   // Percent maxHeight alone does not bound a Yoga ScrollView inside a
   // transparent Modal. Long pickers previously extended under system bars.
@@ -142,6 +143,8 @@ function Dialog({ children, close }) {
     <Modal
       visible
       transparent
+      testID={testID}
+      accessibilityLabel={accessibilityLabel}
       animationType="none"
       onRequestClose={close || (() => {})}
     >
@@ -156,6 +159,7 @@ function Dialog({ children, close }) {
       >
         <View
           testID="ward-dialog-box"
+          accessibilityViewIsModal={!!accessibilityLabel}
           style={[
             box,
             { width: "100%", maxWidth: 540, maxHeight: safeHeight, flexShrink: 1, padding: 18 },
@@ -583,6 +587,8 @@ function Picker({
   onValueChange,
   enabled = true,
   accessibilityLabel,
+  testID,
+  hideTitle = false,
 }) {
   const [open, set] = useState(false);
   const list = React.Children.toArray(options).map((item) => item.props);
@@ -591,7 +597,9 @@ function Picker({
     <>
       <Pressable
         disabled={!enabled}
+        testID={testID}
         accessibilityRole="button"
+        accessibilityState={{expanded:open,disabled:!enabled}}
         accessibilityLabel={[accessibilityLabel, current?.label]
           .filter(Boolean)
           .join(" · ")}
@@ -610,8 +618,8 @@ function Picker({
         <Glyph name="chevron-down" />
       </Pressable>
       {open && (
-        <Dialog close={() => set(false)}>
-          {!!accessibilityLabel && (
+        <Dialog close={() => set(false)} accessibilityLabel={hideTitle?accessibilityLabel:undefined} testID={hideTitle?"ward-live-language-dialog":undefined}>
+          {!hideTitle && !!accessibilityLabel && (
             <Text style={heading}>{accessibilityLabel}</Text>
           )}
           {list.map((item, i) => (
@@ -619,6 +627,7 @@ function Picker({
               key={i}
               disabled={item.enabled === false}
               outline={item.value !== selectedValue}
+              selected={hideTitle?item.value===selectedValue:undefined}
               label={item.label}
               onPress={() => {
                 set(false);
@@ -737,8 +746,10 @@ function LiveCountdown({clock,elapsed,remaining,remainingMs,durationMs,elapsedMs
   const safeDigits={fontVariant:["tabular-nums"],fontFamily:"SourceBold",color};
   const resetIcon='<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4"/><path d="M3 4v8h8"/></svg>';
   return <View testID="ward-live-timer" style={{width:"100%",alignSelf:"center",maxWidth:540,backgroundColor:night?"#192f42":"#fff",borderWidth:1,borderColor:edge,borderRadius:14,paddingHorizontal:compact?10:13,paddingVertical:10,gap:6}}>
-    <View testID="ward-live-timer-details" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8,minWidth:0}}>
-      <Text testID="ward-live-timer-clock" style={[base,{flex:1,minWidth:0,color:muted,fontSize:14,lineHeight:20,fontVariant:["tabular-nums"]}]}><Text style={[base,safeDigits,{fontSize:14}]}>{clock}</Text>{" · "+elapsed}</Text>
+    <View testID="ward-live-timer-details" style={{flexDirection:"row",alignItems:"stretch",justifyContent:"space-between",gap:8,minWidth:0}}>
+      <View testID="ward-live-clock-box" style={{flex:1,minWidth:0,minHeight:48,paddingHorizontal:9,paddingVertical:6,borderRadius:10,borderWidth:1,borderColor:edge,backgroundColor:night?"#2a4154":"#edf3f7",alignItems:"center",justifyContent:"center"}}>
+        <Text testID="ward-live-timer-clock" style={[base,{minWidth:0,color:muted,fontSize:14,lineHeight:20,fontVariant:["tabular-nums"],textAlign:"center"}]}><Text style={[base,safeDigits,{fontSize:14}]}>{clock}</Text>{" · "+elapsed}</Text>
+      </View>
       <Pressable testID="ward-live-reset" accessibilityRole="button" accessibilityLabel={resetLabel} onPress={reset}
         style={({pressed})=>({minHeight:48,minWidth:48,flexShrink:0,paddingHorizontal:9,paddingVertical:6,borderRadius:10,borderWidth:1,borderColor:edge,backgroundColor:night?"#2a4154":"#edf3f7",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,opacity:pressed ? 0.72 : 1})}>
         <SvgXml width={18} height={18} xml={resetIcon}/><Text style={[base,{fontFamily:"SourceSemibold",fontSize:14,color}]}>{resetLabel}</Text>
@@ -830,8 +841,9 @@ function Host(p) {
         }}
       >
         <Picker
-          accessibilityLabel={p["aria-label"] || caption}
-          testID={liveMode&&parent==="label"?"ward-live-language":undefined}
+          accessibilityLabel={liveMode&&parent==="label"&&p["data-native-picker"]==="language"?p["data-native-language-label"]:p["aria-label"] || caption}
+          hideTitle={!!(liveMode&&parent==="label"&&p["data-native-picker"]==="language")}
+          testID={liveMode&&parent==="label"&&p["data-native-picker"]==="language"?"ward-live-language":undefined}
           enabled={!p.disabled}
           selectedValue={p.value}
           onValueChange={(v) => {

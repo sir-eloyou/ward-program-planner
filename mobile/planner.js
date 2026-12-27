@@ -1697,6 +1697,8 @@ module.exports = function planner(runtime) {
           children: [
             F(i),
             n.jsx(`select`, {
+              "data-native-picker": "language",
+              "data-native-language-label": F(i || `Language|Wika|Pinulongan`),
               value: t[e],
               onChange: (n) => {
                 ((t[e] = +n.target.value), P());

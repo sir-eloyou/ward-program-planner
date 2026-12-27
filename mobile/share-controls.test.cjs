@@ -95,6 +95,15 @@ async function tap(label){
  assert.ok(b,"Missing control "+label);
  await act(async()=>{await b.props.onPress();});
 }
+function assertClockBox(){
+ const row=tree.root.findByProps({testID:"ward-live-timer-details"});
+ const clock=tree.root.findByProps({testID:"ward-live-clock-box"});
+ const reset=tree.root.findAllByType("Pressable").find(x=>x.props.testID==="ward-live-reset");
+ assert(clock && reset);
+ const style=reset.props.style({pressed:false});
+ for(const key of ["minHeight","borderWidth","borderColor","borderRadius","backgroundColor","paddingHorizontal","paddingVertical"])assert.equal(clock.props.style[key],style[key],"clock/reset mismatch: "+key);
+ assert.equal(row.props.style.alignItems,"stretch");assert.equal(clock.props.onPress,undefined);assert.equal(clock.props.accessibilityRole,undefined);
+}
 function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.toArray(x.props.children).filter(y=>typeof y==="string").join("")).join(" ");}
 (async()=>{
  try{
@@ -135,9 +144,19 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
   for(const slot of shell.findAllByProps({testID:"ward-conduct-control-slot"}))assert(slot.props.style.width>=48);
   assert.equal(shell.findByProps({testID:"ward-live-timer"}).props.style.width,"100%");
   assert.deepEqual(labels(shell.findByProps({testID:"ward-live-timer-details"})),["Reset"]);
+  assertClockBox();
   console.log("PASS Conduct compact top toolbar",width,height,fontScale);
  }
  dims={width:390,height:844,fontScale:1};await act(async()=>tree.update(React.createElement(App)));
+ const language=()=>tree.root.findAllByType("Pressable").find(x=>x.props.testID==="ward-live-language");
+ const openPicker=async()=>{await act(async()=>language().props.onPress());const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-live-language-dialog");assert(modal);assert.equal(modal.props.accessibilityLabel,"Language");const texts=modal.findAllByType("Text").map(x=>x.props.children);assert.deepEqual(texts,["English","Tagalog","Cebuano","Cancel"]);return modal;};
+ assert.equal(language().props.accessibilityLabel,"Language · English");
+ let picker=await openPicker();assert.equal(picker.findAllByType("Pressable").find(x=>x.props.accessibilityLabel==="English").props.accessibilityState.selected,true);
+ await tap("Cancel");assert.equal(language().props.accessibilityLabel,"Language · English");
+ await openPicker();await tap("Tagalog");assert.equal(language().props.accessibilityLabel,"Language · Tagalog");
+ picker=await openPicker();assert.equal(picker.findAllByType("Pressable").find(x=>x.props.accessibilityLabel==="Tagalog").props.accessibilityState.selected,true);
+ await tap("Cebuano");assert.equal(language().props.accessibilityLabel,"Language · Cebuano");await openPicker();await tap("English");
+ assert.equal(language().props.accessibilityLabel,"Language · English");console.log("PASS Conduct accessible language picker: no concatenated heading, selected language, three options, Cancel, all languages");
  const val=()=>tree.root.findByProps({testID:"ward-countdown-value"}).props.children;
  const endText=()=>tree.root.findByProps({testID:"ward-countdown-end"}).props.children;
  const xml=()=>tree.root.findByProps({testID:"ward-hourglass"}).findByType("SvgXml").props.xml;
@@ -166,6 +185,8 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  assert(hourglassSvg({...args,remainingMs:0,night:true}).includes("#f4bd91"));
  console.log("PASS actual timer tick and Reset callbacks, fixed calculated end time, hourglass phase, reduced motion, app inactive and overtime states");
  await tap("Toggle night mode");
+ assertClockBox();
+ await openPicker();await tap("Cancel");
  assert.equal(tree.root.findAllByType("SafeAreaView")[0].props.style.backgroundColor,"#102d44");
  await tap("Agenda");
  const backing=tree.root.findByProps({testID:"ward-dark-logo-backing"});assert.equal(backing.props.style.backgroundColor,"#fffdf7");
