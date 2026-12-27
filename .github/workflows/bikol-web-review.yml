@@ -29,6 +29,8 @@ jobs:
         run: |
           node qa/bikol/patch.cjs bikol-input bikol-output
           node --check bikol-output/assets/index-bikol-review-*.js
+          node --check bikol-output/sw.js
+          node qa/bikol/sw-navigation-test.cjs bikol-output/sw.js
           cat bikol-output/review-manifest.json
           python qa/bikol/prepare-old.py
           for f in bikol-output/assets/*bikol*.js; do node --check "$f"; done
@@ -42,7 +44,7 @@ jobs:
           if [ "$SCENARIO" = migration ]; then root=bikol-serve; else root=bikol-output; fi
           python qa/bikol/serve.py "$root" > server.log 2>&1 &
           sleep 2
-          python qa/bikol/web-test.py
+          if [ "$SCENARIO" = migration ]; then python qa/bikol/migration-test.py; else python qa/bikol/web-test.py; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

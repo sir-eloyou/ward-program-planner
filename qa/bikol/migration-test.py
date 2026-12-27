@@ -185,7 +185,7 @@ def migration(engine):
  page.close()
  # Closing the old controlled tab lets the existing SW installation
  # lifecycle activate naturally; no force bypass or storage clearing.
- page=context.new_page();page.goto(ORIGIN,wait_until="networkidle")
+ page=context.new_page();page.on("pageerror",lambda e:errors.append(str(e)));page.goto(ORIGIN,wait_until="networkidle")
  page.reload(wait_until="networkidle")
  page.wait_for_function("caches.keys().then(a=>a.some(k=>k.startsWith('ward-bikol-review-'))&&!a.some(k=>k.startsWith('ward-')&&!k.startsWith('ward-bikol-review-')))",timeout=30000)
  html=page.evaluate("async()=>{const name=(await caches.keys()).find(k=>k.startsWith('ward-bikol-review-'));const cache=await caches.open(name);return Promise.all([cache.match('/'),cache.match('/index.html')].map(async p=>(await p).text()))}")
@@ -198,7 +198,9 @@ def migration(engine):
   print("ACTIVE TAB SCRIPTS",scripts,flush=True)
   if any("index-bikol-review-" in u for u in scripts):break
   page.reload(wait_until="networkidle")
- else:raise AssertionError("Returning tab failed to load current reviewed script despite updated cache")
+ else:
+  page.screenshot(path=str(out/"migration-stale-tab.png"))
+  raise AssertionError("Returning tab failed to load current reviewed script despite updated cache")
  page.screenshot(path=str(out/"migration-new-dashboard.png"))
  if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
  page.get_by_role("button",name="Programs",exact=True).first.click()
@@ -215,6 +217,7 @@ def migration(engine):
  page.screenshot(path=str(out/"migration-new-record.png"))
  # Reopen offline using actual newly installed service-worker caches.
  context.set_offline(True);page.reload(wait_until="load")
+ assert any("index-bikol-review-" in u for u in page.evaluate("Array.from(document.scripts).map(s=>s.src)")),"offline navigation reverted to an old app"
  if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
  page.get_by_role("button",name="Programs",exact=True).first.click()
  expect(page.get_by_role("button",name=re.compile("QA Existing English Record")).first).to_be_visible()

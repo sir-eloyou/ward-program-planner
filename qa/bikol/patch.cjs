@@ -39,6 +39,11 @@ html=html.replace(old,name);sw=retarget(sw.replace(old,name)).replace(/ward-[a-z
 // Request cache:reload on installation preserves fresh and returning users.
 sw=sw.replace(/c\.addAll\((\[[\s\S]*?\])\)/,"c.addAll($1.map(url=>new Request(url,{cache:\"reload\"})))");
 if(!sw.includes('cache:"reload"'))throw Error("Service worker precache refresh was not applied");
+// Scope lookups to this installed app version and request online HTML fresh.
+// Never delete IndexedDB, localStorage, or old immutable deployed assets.
+const previousHandler="self.onfetch=e=>{if(e.request.method==='GET')e.respondWith(caches.match(e.request,{ignoreVary:true}).then(r=>r||fetch(e.request)))}";
+if(!sw.includes(previousHandler))throw Error('Expected exact old navigation handler');
+sw=sw.replace(previousHandler,"self.onfetch=e=>{\n const req=e.request;\n if(req.method!=='GET'||new URL(req.url).origin!==self.location.origin)return;\n if(req.mode==='navigate'){\n  e.respondWith((async()=>{\n   try{const online=await fetch(req,{cache:'reload'});if(online.ok)return online;}catch{}\n   const current=await caches.open(version);\n   return await current.match(req,{ignoreVary:true})||await current.match('/index.html')||await current.match('/')||new Response('Ward Planner is unavailable offline until its first online visit.',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});\n  })());\n  return;\n }\n e.respondWith(caches.open(version).then(current=>current.match(req,{ignoreVary:true})).then(r=>r||fetch(req)));\n}").replace("ward-bikol-review-"+revision,"ward-bikol-review-"+revision+"-nav1");
 fs.writeFileSync(path.join(out,"index.html"),html);fs.writeFileSync(path.join(out,"sw.js"),sw);
 fs.writeFileSync(path.join(out,"review-manifest.json"),JSON.stringify({status:"review-only",source:pins,files:{"index.html":sha(html),"sw.js":sha(sw),...fileHashes}},null,2));
 console.log("Bikol review exact patch",name,digest);
