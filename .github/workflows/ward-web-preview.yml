@@ -1,6 +1,7 @@
 name: Ward Planner web attendance verification
 on:
   push:
+    branches: [main]
     paths: ['web-preview/**', '.github/workflows/ward-web-preview.yml']
   workflow_dispatch:
 permissions:
