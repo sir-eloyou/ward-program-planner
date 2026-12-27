@@ -32,18 +32,25 @@
    const label=document.createElement("span");label.textContent="Download Android app";link.replaceChildren(svg,label);
   }
   const rows=Array.from(section.children).filter(el=>el.tagName==="DIV"&&!el.hasAttribute("data-apk-download-count"));
-  const meta=rows.find(el=>Array.from(el.querySelectorAll("a")).some(a=>/Release (and|&) checksums/.test(a.textContent)));
+  const meta=rows.find(el=>Array.from(el.querySelectorAll("a")).some(a=>/^(Release (and|&) checksums|Release notes)$/.test(a.textContent)));
   if(meta){
+   const release=Array.from(meta.querySelectorAll("a")).find(a=>/^(Release (and|&) checksums|Release notes)$/.test(a.textContent));
+   if(release){setText(release,"Release notes");release.title="Release notes and checksums"}
+   meta.title="Android preview · Not on Google Play";
    const size=meta.textContent.match(/\b\d+(?:\.\d+)?\s*MB\b/i)?.[0];
    const version=tag.split("-rn-preview.")[0],label=version+" preview"+(size?" · "+size:"")+" · ";
    const prefix=Array.from(meta.childNodes).find(n=>n.nodeType===Node.TEXT_NODE);
    if(prefix&&prefix.nodeValue!==label)prefix.nodeValue=label;
   }
   const warning=rows.find(el=>el.textContent.startsWith("Test preview only.")||el.textContent==="Not on Google Play.");
-  if(warning)setText(warning,"Not on Google Play.");
-  const safety=rows.find(el=>el.textContent.startsWith("Back up your saved programs first.")||el.textContent.startsWith("Back up your programs before updating."));
-  if(safety){setText(safety,"Back up your programs before updating. Install over your current React Native app.");safety.title="Do not uninstall the current React Native app. Flutter can stay installed separately. No automatic sync."}
-  // Keep both original fallback anchors in their original row and style.
+  if(warning){warning.hidden=true;warning.style.display="none"}
+  const safety=rows.find(el=>el.textContent.startsWith("Back up your saved programs first.")||el.textContent.startsWith("Back up your programs before updating.")||el.textContent.startsWith("Back up first."));
+  if(safety){setText(safety,"Back up first. Update without uninstalling.");safety.title="Do not uninstall the current React Native app. Flutter can stay installed separately. No automatic sync."}
+  // Keep both original fallback anchors in their original row and style; shorten only their text.
+  for(const a of section.querySelectorAll("a")){
+   if(a.textContent==="Previous React Native preview")setText(a,"Older React Native");
+   if(a.textContent==="Previous Flutter preview")setText(a,"Older Flutter");
+  }
  }
  function render(){
   const active=currentLink();if(!active)return;

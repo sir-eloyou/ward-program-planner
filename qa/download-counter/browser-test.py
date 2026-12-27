@@ -33,7 +33,7 @@ with sync_playwright() as p:
   screenshot(page,footer,"original",width);c.close()
   c=context();page,footer,errors=open_page(c,ORIGIN+"/__before",True)
   before=footer.locator("a.apk-download").bounding_box();assert before and not errors
-  expect(page.locator("#root footer > svg.lucide-cloud-off")).to_be_visible()
+  expect(page.locator("#root footer > svg.lucide-cloud-off")).not_to_be_visible()
   screenshot(page,footer,"before",width);c.close()
   c=context();page,footer,errors=open_page(c,ORIGIN,True)
   button=footer.locator("a.apk-download")
@@ -49,12 +49,14 @@ with sync_playwright() as p:
   expect(page.locator("#root footer > svg.lucide-cloud-off")).not_to_be_visible()
   expect(page.locator(".planner-footer-contact").get_by_text("Stored on this device · Unofficial planning tool",exact=True)).to_be_visible()
   expect(footer).to_contain_text("v0.2.4 preview · 65.7 MB")
-  expect(footer).to_contain_text("Back up your programs before updating. Install over your current React Native app.")
-  expect(footer.get_by_role("link",name="Release and checksums",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/"+TAG)
-  expect(footer.get_by_role("link",name="Previous React Native preview",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/v0.2.0-rn-preview.1")
-  expect(footer.get_by_role("link",name="Previous React Native preview",exact=True)).to_be_visible()
-  expect(footer.get_by_role("link",name="Previous Flutter preview",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/v0.1.1-preview.2")
-  expect(footer.get_by_role("link",name="Previous Flutter preview",exact=True)).to_be_visible()
+  expect(footer).to_contain_text("Back up first. Update without uninstalling.")
+  expect(footer.get_by_text("Not on Google Play.",exact=True)).not_to_be_visible()
+  expect(footer.get_by_role("link",name="Release notes",exact=True)).to_have_attribute("title","Release notes and checksums")
+  expect(footer.get_by_role("link",name="Release notes",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/"+TAG)
+  expect(footer.get_by_role("link",name="Older React Native",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/v0.2.0-rn-preview.1")
+  expect(footer.get_by_role("link",name="Older React Native",exact=True)).to_be_visible()
+  expect(footer.get_by_role("link",name="Older Flutter",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/v0.1.1-preview.2")
+  expect(footer.get_by_role("link",name="Older Flutter",exact=True)).to_be_visible()
   expect(button).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/download/"+TAG+"/Ward-Planner-React-Native.apk")
   after=button.bounding_box()
   sizes[str(width)]={"original":old,"before":before,"after":after}
@@ -62,7 +64,7 @@ with sync_playwright() as p:
   assert abs(after["width"]-old["width"])<=4,(width,old,after)
   if width<=550:assert after["x"]>=13.5 and width-after["x"]-after["width"]>=13.5,(width,after)
   assert after["height"]>=old["height"]-8,(width,old,after)
-  assert after["width"]>=before["width"]+50,(width,before,after)
+  assert abs(after["width"]-before["width"])<=1 and abs(after["height"]-before["height"])<=1 and abs(after["x"]-before["x"])<=1,(width,before,after)
   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
   assert count.count()==1 and not errors,errors
   assert footer.locator("details[data-previous-apk-versions]").count()==0
