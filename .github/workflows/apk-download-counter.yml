@@ -1,0 +1,44 @@
+name: APK download counter review (no deployment)
+on:
+  push:
+    branches: [apk-download-counter-review]
+    paths: ['qa/download-counter/**','.github/workflows/apk-download-counter.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test API without real visitors or paid requests
+        run: node qa/download-counter/api-test.mjs
+      - name: Create isolated exact website review
+        run: |
+          python qa/download-counter/patch.py
+          node --check download-counter-review/api/apk-download-count.mjs
+          node --check download-counter-review/public/assets/apk-download-counter-*.js
+          node --check download-counter-review/public/sw.js
+      - name: Install browser test tools
+        run: |
+          pip install 'playwright==1.51.0'
+          python -m playwright install --with-deps chromium
+      - name: Test actual website and footer in desktop and mobile
+        run: |
+          node qa/download-counter/serve.mjs > counter-server.log 2>&1 &
+          sleep 2
+          python qa/download-counter/browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-apk-download-counter-review
+          path: |
+            counter-evidence/
+            counter-server.log
+            download-counter-review/
