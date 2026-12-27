@@ -1,4 +1,4 @@
-name: Ward Planner exact approved v0.2.7 APK supplemental all-view proof
+name: Ward Planner exact approved v0.2.7 APK focused prompter proof
 on:
   push:
     branches: [qa/rn-v027-approved-ui-pinned]
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        width: [320,390]
+        width: [320,390,768]
     env:
       QA_WIDTH: ${{ matrix.width }}
     runs-on: ubuntu-latest
@@ -36,9 +36,9 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
-          script: python qa/release-v027-approved-ui-pinned.py
+          script: python qa/release-v027-prompter-proof.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ward-native-v027-approved-ui-pinned-${{ matrix.width }}
+          name: ward-native-v027-prompter-proof-${{ matrix.width }}
           path: screens/
