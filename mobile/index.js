@@ -33,9 +33,7 @@ import * as FS from "expo-file-system/legacy";
 import * as Pick from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import * as Print from "expo-print";
-import { gzipSync, strToU8 } from "fflate";
-import { gcm } from "@noble/ciphers/aes";
-import { fromByteArray } from "base64-js";
+import { serializeDocument, offlineLink, secureProgramLink } from "./share-link";
 import QR from "react-native-qrcode-svg";
 import { symbols, logo, original } from "./art";
 const navy = "#153650",
@@ -84,7 +82,8 @@ const primary = {
 };
 const Night = React.createContext(false),
   Record = React.createContext(null),
-  Submit = React.createContext(null);
+  Submit = React.createContext(null),
+  LiveLayout = React.createContext({mode:null,setMode:()=>{}});
 let root,
   goBack,
   reload,
@@ -102,7 +101,7 @@ const askYes = (title) =>
       { text: "OK", onPress: () => done(true) },
     ]),
   );
-function Action({ label, onPress, disabled = false, outline = false }) {
+function Action({ label, onPress, disabled = false, outline = false, glyph, layout }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -111,6 +110,8 @@ function Action({ label, onPress, disabled = false, outline = false }) {
       onPress={onPress}
       style={({ pressed }) => [
         primary,
+        glyph && { flexDirection: "row", gap: 8 },
+        layout,
         pressed && { opacity: 0.82 },
         outline && {
           backgroundColor: "white",
@@ -120,6 +121,7 @@ function Action({ label, onPress, disabled = false, outline = false }) {
         disabled && { opacity: 0.45 },
       ]}
     >
+      {glyph && <View accessible={false} importantForAccessibility="no"><Glyph name={glyph} size={20} color={outline ? blue : "white"} /></View>}
       <Text
         style={[base, { color: outline ? ink : "white", fontFamily: "SourceSemibold", lineHeight:22, textAlign:"center", textAlignVertical:"center" }]}
       >
@@ -695,9 +697,16 @@ function ProgramEntryCard({items,txt}) {
     {mix(items.slice(3),txt,"entry")}
   </View>;
 }
+function LiveSurface({night,children}) {
+  const {setMode}=useContext(LiveLayout);
+  useEffect(()=>{setMode(night?"night":"light");},[night,setMode]);
+  useEffect(()=>()=>setMode(null),[setMode]);
+  return <Night.Provider value={night}>{children}</Night.Provider>;
+}
 function Host(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
+    {mode:liveMode}=useContext(LiveLayout),
     submit = useContext(Submit),
     { width, fontScale = 1 } = useWindowDimensions();
   const items = children(raw),
@@ -761,6 +770,7 @@ function Host(p) {
       >
         <Picker
           accessibilityLabel={p["aria-label"] || caption}
+          testID={liveMode&&parent==="label"?"ward-live-language":undefined}
           enabled={!p.disabled}
           selectedValue={p.value}
           onValueChange={(v) => {
@@ -977,6 +987,7 @@ function Host(p) {
   const key = c || tag;
   const style = [
     { gap: 8, flexShrink: 1 },
+    !parent&&tag==="div"&&liveMode&&{flexGrow:1,width:"100%",gap:0},
     panel && box,
     panel && night && { backgroundColor: "#192c3d" },
     horizontal && row,
@@ -995,6 +1006,7 @@ function Host(p) {
       gap: 12,
       width: "100%", maxWidth: 1140, alignSelf:"center",
     },
+    tag === "main" && liveMode && {paddingHorizontal:0,paddingVertical:0,maxWidth:undefined,alignSelf:"stretch",flexGrow:1,gap:0},
     cls.includes("heading") && { marginTop: 6 },
     c === "controls" && { gap:8 },
     c === "week" && { gap:8,alignItems:"stretch" },
@@ -1012,10 +1024,11 @@ function Host(p) {
       borderRadius: 9,
     },
     tag === "center" && { alignItems: "center" },
-    c === "live night" && {
-      backgroundColor: "#102d44",
-      padding: 10,
-      minHeight: 750,
+    cls.includes("live") && {
+      backgroundColor: cls.includes("night")?"#102d44":paper,
+      width:"100%",alignSelf:"stretch",flexGrow:1,
+      paddingHorizontal:width<=360?12:16,
+      paddingVertical:12,gap:12,
     },
     tag === "section" && { gap: 4 },
     tag === "summary" && { flex:1,...buttonCenter,flexDirection:"row",justifyContent:"space-between", minHeight:48,minWidth:0,gap:8 },
@@ -1061,7 +1074,7 @@ function Host(p) {
     <View style={style}>{purelyInline&&hasRaw?<Text style={nativeTextStyle(effective)}>{inlineParts(items,effective)}</Text>:mix(items,effective,key)}</View>
   );
   return cls.includes("live") ? (
-    <Night.Provider value={cls.includes("night")}>{result}</Night.Provider>
+    <LiveSurface night={cls.includes("night")}>{result}</LiveSurface>
   ) : (
     result
   );
@@ -1076,7 +1089,7 @@ const jsx = (type, props = {}, key) => {
 };
 const { frames, marks, styleOf, corners, logos } = require("./design");
 function SymbolMark({ program }) {
-  const { mark } = styleOf(program);
+  const { mark } = styleOf(program),night=useContext(Night);
   if (mark === 6) return null;
   if (mark)
     return (
@@ -1084,6 +1097,11 @@ function SymbolMark({ program }) {
         <SvgXml xml={logos[mark]} width={58} height={58} />
       </View>
     );
+  if(night)return (
+    <View testID="ward-dark-logo-backing" style={{alignSelf:"center",backgroundColor:"#fffdf7",borderWidth:1,borderColor:"#d9d4c6",borderRadius:6,padding:8,overflow:"hidden"}}>
+      <Image accessibilityLabel="Church symbol" resizeMode="contain" resizeMethod="scale" source={require("./church-symbol.png")} style={{width:76,height:108}}/>
+    </View>
+  );
   return (
     <Image
       resizeMode="contain"
@@ -1103,6 +1121,7 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
     active = useRef(pos);
   const {height:viewportHeight,width:viewportWidth,fontScale=1}=useWindowDimensions();
   const compactToolbar=viewportWidth<380||fontScale>1.15;
+  const scrollW=Math.min(124,Math.max(82,Math.round(viewportWidth*.20))), sectionsW=Math.min(132,Math.max(96,Math.round(viewportWidth*.24)));
   const height = Math.max(180, viewportHeight * (viewportWidth < 400 ? 0.48 : 0.55));
   const dark = useContext(Night);
   useEffect(() => {
@@ -1121,21 +1140,21 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
     return () => cancelAnimationFrame(id);
   }, [playing, speed]);
   return (
-    <View style={{ gap: 8 }}>
+    <View testID="ward-prompter" style={{ gap: 10,width:"100%",alignSelf:"stretch" }}>
       {compactToolbar ? <>
-        <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
-          <View style={{flex:1,minWidth:0}}><Action label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
-          <View style={{flex:1,minWidth:0}}><Action outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
+        <View testID="ward-prompter-toolbar" style={{flexDirection:"row",alignItems:"stretch",gap:10,width:"100%"}}>
+          <View style={{flex:1,minWidth:0}}><Action layout={{width:"100%"}} label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
+          <View style={{flex:1,minWidth:0}}><Action layout={{width:"100%"}} outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
         </View>
         <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
           <Text style={[base,{color:dark?"white":ink}]}>{t("Speed|Bilis|Gikusgon")} {Math.round(speed)}</Text>
           <Slider style={{flex:1,minWidth:48}} accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")} minimumTrackTintColor={blue} thumbTintColor={blue} minimumValue={5} maximumValue={80} value={speed} onValueChange={setSpeed}/>
         </View>
-      </> : <View style={{flexDirection:"row",alignItems:"center",gap:8,flexWrap:"nowrap"}}>
-        <View style={{width:82}}><Action label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
+      </> : <View testID="ward-prompter-toolbar" style={{flexDirection:"row",alignItems:"center",gap:10,flexWrap:"nowrap",width:"100%"}}>
+        <View style={{width:scrollW}}><Action layout={{width:"100%"}} label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
         <Text style={[base,{color:dark?"white":ink}]}>{t("Speed|Bilis|Gikusgon")} {Math.round(speed)}</Text>
-        <Slider style={{flex:1,minWidth:44,maxWidth:160}} accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")} minimumTrackTintColor={blue} thumbTintColor={blue} minimumValue={5} maximumValue={80} value={speed} onValueChange={setSpeed}/>
-        <View style={{width:96}}><Action outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
+        <Slider style={{flex:1,minWidth:44}} accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")} minimumTrackTintColor={blue} thumbTintColor={blue} minimumValue={5} maximumValue={80} value={speed} onValueChange={setSpeed}/>
+        <View style={{width:sectionsW}}><Action layout={{width:"100%"}} outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
       </View>}
       <ScrollView
         ref={ref}
@@ -1462,60 +1481,34 @@ async function printable(content, size = "A4", half = false, program) {
   const [width, height] = size === "Letter" ? [612, 792] : [595, 842];
   return { html, width: half ? height : width, height: half ? width : height };
 }
-const origin = "https://ward-program-planner.vercel.app";
-const b64 = (a) =>
-  fromByteArray(a).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-async function shortLink(raw) {
-  if (raw.length > 200000) throw Error("Too long");
-  const key = await Crypto.getRandomBytesAsync(16),
-    nonce = await Crypto.getRandomBytesAsync(12);
-  const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, key);
-  const id = Array.from(new Uint8Array(digest), (x) =>
-    x.toString(16).padStart(2, "0"),
-  ).join("");
-  const bytes = gcm(key, nonce).encrypt(gzipSync(raw)),
-    body = new Uint8Array(bytes.length + 12);
-  body.set(nonce);
-  body.set(bytes, 12);
-  const abort = new AbortController(),
-    timeout = setTimeout(() => abort.abort(), 12000);
-  try {
-    const r = await fetch(origin + "/.netlify/functions/program?id=" + id, {
-      method: "POST",
-      body: body.buffer,
-      headers: { "Content-Type": "application/octet-stream" },
-      signal: abort.signal,
-    });
-    if (r.status !== 201) throw Error("Offline");
-    return origin + "/#s" + b64(key);
-  } finally {
-    clearTimeout(timeout);
-  }
-}
+const shortLink = raw => secureProgramLink(raw,{
+  randomBytes:n=>Crypto.getRandomBytesAsync(n),
+  digest:key=>Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256,key),
+});
 function SharePanel({ t, langs, initial, makeDoc, close }) {
   const [script, set] = useState(false),
     [lang, choose] = useState(initial),
     [message, notify] = useState(""),
     [busy, wait] = useState(false),
-    [qr, toggle] = useState(false),
+    [qr, toggle] = useState(""),
     [links, cache] = useState({});
-  const code = useRef(),
+  const active = useRef(false), code = useRef(),
     doc = makeDoc(script, lang),
     key = JSON.stringify(doc);
-  const raw = strToU8(key),
-    encoded = b64(gzipSync(raw, { mtime: 0 })),
-    full =
-      encoded.length <= 12000 && raw.length <= 200000
-        ? origin + "/#program-v1=" + encoded
-        : "",
-    url = links[key] || full;
+  const {width,fontScale}=useWindowDimensions();
+  const single=width<355||fontScale>1.2;
+  const actionLayout={flexGrow:1,flexBasis:single?"100%":"46%",minWidth:0};
+  let raw,full="";
+  try{raw=serializeDocument(doc);full=offlineLink(raw);}catch{/* incompatible new reader language or oversized document */}
+  const url = links[key];
   const text = [
     doc.title,
     doc.meta,
     ...doc.rows.map((r) => r.filter(Boolean).join(script ? "\n" : " — ")),
   ].join("\n\n");
   async function act(fn) {
-    if (busy) return;
+    if (active.current) return;
+    active.current=true;
     wait(true);
     notify("");
     try {
@@ -1523,25 +1516,22 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
     } catch (e) {
       onError(e);
     } finally {
+      active.current=false;
       wait(false);
     }
   }
+  async function ensureLink() {
+    if(!raw){notify(t("Use text or PDF for this language.|Gamitin ang teksto o PDF para sa wikang ito.|Gamita ang teksto o PDF alang niining pinulongan."));return;}
+    if(links[key])return links[key];
+    try{const target=await shortLink(raw);cache(prev=>({...prev,[key]:target}));return target;}
+    catch{notify(t("Short link unavailable. Retry online, or choose Copy offline link (long).|Hindi available ang maikling link. Subukang muli online, o kopyahin ang mahabang offline link.|Dili magamit ang mubo nga link. Sulayi online, o kopyaha ang taas nga offline link."));}
+  }
   async function send(share) {
-    let target = links[key];
-    if (!target) {
-      try {
-        target = await shortLink(raw);
-        cache({ ...links, [key]: target });
-      } catch {
-        target = full;
-        notify("Short link unavailable. Using full link.");
-      }
-    }
-    if (!target) return notify("Use PDF or text.");
+    const target=await ensureLink();if(!target)return;
     if (share) await Share.share({ message: target });
     else {
       await Clipboard.setStringAsync(target);
-      notify(target === full ? "Copied · Full link" : "Copied");
+      notify(t("Secure link copied.|Nakopya ang secure na link.|Nakopya ang luwas nga link."));
     }
   }
   async function pdf(share) {
@@ -1579,7 +1569,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
     <Dialog close={close}>
       <View style={[row, { justifyContent: "space-between" }]}>
         <Text style={heading}>{t("Share|Ibahagi|Ipaambit")}</Text>
-        <Action label="Close" outline onPress={close} />
+        <Action label="Close" glyph="x" outline onPress={close} />
       </View>
       <View style={row}>
         {[
@@ -1593,12 +1583,13 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
             outline={script !== !!i}
             onPress={() => {
               set(!!i);
+              toggle("");
               notify("");
             }}
           />
         ))}
       </View>
-      <Picker enabled={!busy} selectedValue={lang} onValueChange={choose}>
+      <Picker enabled={!busy} selectedValue={lang} onValueChange={v=>{choose(v);toggle("");notify("");}}>
         {langs.map((l, i) => (
           <Picker.Item value={i} key={i} label={l} />
         ))}
@@ -1615,74 +1606,30 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
           "Anyone with the link can read and forward this copy. It cannot be revoked. Share a new link after edits.|Mababasa at maipapasa ito ng may link. Hindi ito mababawi. Magbahagi ng bagong link pagkatapos mag-edit.|Ang adunay link makabasa ug makapasa niini. Dili kini mabawi. Ipaambit ang bag-ong link human mag-usab.",
         )}
       </Text>
-      <Text style={base}>
-        {t(
-          "Copying or sharing a link saves an encrypted copy on Netlify. Short links need internet. Offline, you get a longer link.|Nagse-save ng naka-encrypt na kopya sa Netlify kapag nagbahagi ng link. Mahabang link kapag offline.|Gitipigan sa Netlify ang encrypted nga kopya kon magpaambit og link. Taas nga link kon offline.",
-        )}
-      </Text>
-      <View style={row}>
-        {[
-          t("Copy link|Kopyahin ang link|Kopyaha ang link"),
-          t("Share|Ibahagi|Ipaambit") + " link",
-          t("Copy text|Kopyahin ang teksto|Kopyaha ang teksto"),
-          "PDF",
-          t("Share|Ibahagi|Ipaambit") + " PDF",
-        ].map((l, i) => (
-          <Action
-            key={i}
-            label={l}
-            disabled={busy}
-            outline={i !== 0}
-            onPress={() =>
-              act(
-                [
-                  () => send(false),
-                  () => send(true),
-                  async () => {
-                    await Clipboard.setStringAsync(text);
-                    notify("Copied");
-                  },
-                  () => pdf(false),
-                  () => pdf(true),
-                ][i],
-              )
-            }
-          />
-        ))}
+      <View style={{gap:10}}>
+        <Action label={t("Copy link|Kopyahin ang link|Kopyaha ang link")} glyph="link" disabled={busy} layout={{width:"100%"}} onPress={()=>act(()=>send(false))}/>
+        <View style={[row,{alignItems:"stretch",gap:10}]}>
+          {[
+            [t("Share link|Ibahagi ang link|Ipaambit ang link"),"share-2",()=>send(true)],
+            [t("Copy text|Kopyahin ang teksto|Kopyaha ang teksto"),"copy",async()=>{await Clipboard.setStringAsync(text);notify(t("Text copied.|Nakopya ang teksto.|Nakopya ang teksto."));}],
+            [t("Save PDF|I-save ang PDF|I-save ang PDF"),"download",()=>pdf(false)],
+            [t("Share PDF|Ibahagi ang PDF|Ipaambit ang PDF"),"send",()=>pdf(true)],
+            [t("QR code|QR code|QR code"),"qr-code",async()=>{if(qr&&qr===url){toggle("");return;}const target=await ensureLink();if(target)toggle(target);}],
+          ].map(([label,glyph,fn])=><Action key={glyph} label={label} glyph={glyph} disabled={busy} outline layout={actionLayout} onPress={()=>act(fn)}/>)}
+        </View>
+        {busy?<View style={row}><ActivityIndicator color={blue}/><Text style={base}>{t("Preparing…|Inihahanda…|Giandam…")}</Text></View>:!!message&&<Text accessibilityLiveRegion="polite" style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{message}</Text>}
+        {!!url&&<View style={[box,{backgroundColor:paper,padding:10}]}><Text style={[base,{fontFamily:"SourceSemibold"}]}>{t("Secure share link|Secure na link|Luwas nga link")}</Text><Text selectable style={[base,{fontSize:14,color:blue}]}>{url}</Text></View>}
       </View>
-      <Text style={base}>{busy ? "…" : message}</Text>
-      {url && url.length < 2300 ? (
-        <>
-          <Action label="QR code" outline onPress={() => toggle(!qr)} />
-          {qr && (
-            <View style={{ alignItems: "center", gap: 12 }}>
-              <QR
-                value={url}
-                size={214}
-                quietZone={8}
-                getRef={(r) => (code.current = r)}
-              />
-              <Action
-                label="QR PNG"
-                onPress={() =>
-                  code.current?.toDataURL((data) =>
-                    act(async () => {
-                      const uri = FS.cacheDirectory + "program-qr.png";
-                      await FS.writeAsStringAsync(uri, data, {
-                        encoding: "base64",
-                      });
-                      await saveFile("program-qr.png", uri, "image/png");
-                    }),
-                  )
-                }
-              />
-            </View>
-          )}
-        </>
-      ) : (
-        <Text style={base}>
-          QR unavailable for long programs. Use PDF or text.
-        </Text>
+      <Text style={[base,{fontSize:14}]}>
+        {t("Short links use an encrypted snapshot and need internet. Offline links are longer and are copied only if you choose them.|Naka-encrypt ang maikling link at kailangan ng internet. Mas mahaba ang offline link at kokopyahin lamang kung pinili mo.|Encrypted ang mubo nga link ug kinahanglan ang internet. Mas taas ang offline link ug kopyahon lamang kon pilion nimo.")}
+      </Text>
+      {!!full&&<Action label={t("Copy offline link (long)|Kopyahin ang offline link (mahaba)|Kopyaha ang offline link (taas)")} glyph="cloud-off" outline disabled={busy} onPress={()=>act(async()=>{await Clipboard.setStringAsync(full);notify(t("Long offline link copied.|Nakopya ang mahabang offline link.|Nakopya ang taas nga offline link."));})}/>}
+      {!!full&&full.length<2300&&<Action label={t("Offline QR (long)|Offline QR (mahaba)|Offline QR (taas)")} glyph="qr-code" outline disabled={busy} onPress={()=>toggle(qr===full?"":full)}/>}
+      {!!qr&&(
+        <View style={{alignItems:"center",gap:12}}>
+          <QR value={qr} size={214} quietZone={8} getRef={r=>code.current=r}/>
+          <Action label="QR PNG" glyph="download" onPress={()=>code.current?.toDataURL(data=>act(async()=>{const uri=FS.cacheDirectory+"program-qr.png";await FS.writeAsStringAsync(uri,data,{encoding:"base64"});await saveFile("program-qr.png",uri,"image/png");}))}/>
+        </View>
       )}
       <Paper program={doc}>
         <SymbolMark program={doc} />
@@ -1777,7 +1724,8 @@ function App() {
     [error, fail] = useState(),
     [prompt, setPrompt] = useState(),
     [input, change] = useState(""),
-    [version, bump] = useState(0);
+    [version, bump] = useState(0),
+    [liveMode,setLiveMode]=useState(null);
   ask = setPrompt;
   reload = () => {
     try {
@@ -1813,15 +1761,17 @@ function App() {
   };
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
-        <StatusBar barStyle="dark-content" />
+      <LiveLayout.Provider value={{mode:liveMode,setMode:setLiveMode}}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: liveMode==="night"?"#102d44":paper }}>
+        <StatusBar barStyle={liveMode==="night"?"light-content":"dark-content"} />
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
           <ScrollView
             ref={(r) => (root = r)}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: 32 }}
+            style={{flex:1,backgroundColor:liveMode==="night"?"#102d44":paper}}
+            contentContainerStyle={{ paddingBottom: liveMode?0:32,flexGrow:liveMode?1:0 }}
           >
             <Advisory>
               <Planner key={version} data={data} />
@@ -1839,6 +1789,7 @@ function App() {
           </Dialog>
         )}
       </SafeAreaView>
+      </LiveLayout.Provider>
     </SafeAreaProvider>
   );
 }
