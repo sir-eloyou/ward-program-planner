@@ -1,0 +1,188 @@
+import json,re,subprocess,pathlib,time
+from playwright.sync_api import sync_playwright, expect
+out=pathlib.Path("evidence");out.mkdir(exist_ok=True)
+ORIGIN="http://127.0.0.1:8769"
+def safe_name(n):return re.sub(r"[^a-zA-Z0-9.-]+","-",n)
+def run(engine,browser_name,width,height):
+ browser=engine.launch()
+ context=browser.new_context(viewport={"width":width,"height":height},accept_downloads=True)
+ if browser_name=="chromium":context.grant_permissions(["clipboard-read","clipboard-write"])
+ page=context.new_page();errors=[];external=[]
+ page.on("pageerror",lambda e:errors.append(str(e)))
+ unexpected_old_main=[]
+ page.on("request",lambda request:unexpected_old_main.append(request.url) if any(old in request.url for old in ("/assets/index-3JL4o8XR.js","/assets/index-conduct-review-5bd64115a652.js","/assets/index-bikol-review-323e30082744.js")) else None)
+ page.on("dialog",lambda d:d.accept() if any(m in d.message for m in ["Use this Bikol hymn","Replace hymn details","Restore automatic wording"]) else d.dismiss())
+ def route(r):
+  if r.request.url.startswith(ORIGIN):r.continue_()
+  elif r.request.url.startswith("data:"):r.continue_()
+  else:external.append(r.request.url);r.abort()
+ page.route("**/*",route)
+ prefix=f"{browser_name}-{width}"
+ def snap(label,target=None):
+  if target is not None:target.scroll_into_view_if_needed()
+  page.screenshot(path=str(out/(prefix+"-"+safe_name(label)+".png")),full_page=False)
+ def button(name):return page.get_by_role("button",name=name,exact=True).first
+ def select_lang(value):
+  selector=page.get_by_label("Program language",exact=True)
+  expect(selector).to_be_visible();selector.select_option(str(value))
+  expect(selector).to_have_value(str(value))
+ def open_hymn(label):
+  s=page.locator("summary").filter(has_text=re.compile(label,re.I)).first
+  if s.count()==0:s=page.get_by_text(re.compile(label,re.I)).first
+  s.scroll_into_view_if_needed();
+  if not s.evaluate("el=>el.parentElement?.tagName==='DETAILS'&&el.parentElement.open"):s.click()
+ def preview(mode):
+  button("Preview & print").click()
+  button(mode).click()
+  expect(page.locator("article").first).to_be_visible()
+  return page.locator("article").first
+ def check_no_overflow():
+  assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),"page horizontally overflows"
+ def select_bikol():
+  b=button("Browse Bikol hymns")
+  if b.count():b.click()
+  field=page.get_by_role("searchbox",name="Search Bikol hymns by number or title",exact=True)
+  expect(field).to_be_visible()
+  expect(page.get_by_text("45 official entries",exact=False).and_(page.locator(":visible")).first).to_be_visible()
+  field.fill("#16")
+  candidate=page.get_by_role("button",name=re.compile(r"#16 An Paratubos Nagadan")).first
+  expect(candidate).to_be_visible();snap("official-Bikol-16-search",candidate)
+  candidate.click()
+  expect(page.get_by_text("Selected output edition: Bikol (Bicolano)",exact=True).and_(page.locator(":visible")).first).to_be_visible()
+  expect(page.get_by_role("link",name="Official selected hymn source")).to_have_attribute("href","https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/behold-the-great-redeemer-die?lang=bik")
+  snap("selected-Bikol-16",page.get_by_role("link",name="Official selected hymn source"))
+ page.goto(ORIGIN,wait_until="domcontentloaded");expect(button("Sacrament Meeting")).to_be_visible(timeout=25000)
+ if button("Got it").count():button("Got it").click()
+ expect(button("Sacrament Meeting")).to_be_visible()
+ button("Sacrament Meeting").click()
+ select_lang(3)
+ expect(page.get_by_text("Draft na pagsalin sa Bikol, dai opisyal.",exact=False)).to_be_visible()
+ page.get_by_label("Title",exact=True).fill("QA Bikol Review")
+ page.get_by_label("Date",exact=True).fill("2026-12-27")
+ page.get_by_label("Presiding",exact=True).fill("QA Presider")
+ attendance=page.locator('input[placeholder="Not recorded"]').first
+ attendance.fill("10");snap("Bikol-program-language",page.get_by_label("Program language",exact=True))
+ open_hymn("Sacrament hymn")
+ select_bikol();check_no_overflow()
+ p=preview("Agenda")
+ expect(p).to_contain_text("Himno para sa Sakramento")
+ expect(p).to_contain_text("#16")
+ expect(p).to_contain_text("An Paratubos Nagadan")
+ expect(p).to_contain_text("Draft na pagsalin sa Bikol")
+ expect(p).to_contain_text("Bilang nin mga nag-abot: 10");expect(p).to_contain_text("Domingo, 27 Disyembre 2026")
+ assert "(English)" not in p.inner_text(),p.inner_text()
+ snap("Bikol-agenda",p)
+ button("Script").click()
+ expect(p).to_contain_text("Ngunyan, magkantahon kita")
+ expect(p).to_contain_text("An Paratubos Nagadan, numero 16")
+ expect(p).to_contain_text("Draft na pagsalin sa Bikol")
+ expect(p).to_contain_text("Opisyal na himno #16")
+ assert "https://www.churchofjesuschrist.org/study/manual/hymns" not in p.inner_text(),"print preview must use compact source cue"
+ assert "undefined" not in p.inner_text() and "{speaker}" not in p.inner_text()
+ assert "Administration of the sacrament (English fallback)" not in p.inner_text()
+ expect(p).to_contain_text("QA Presider");expect(p).to_contain_text("Sakramento")
+ snap("Bikol-script",p)
+ button("Handout").click();expect(p).to_contain_text("An Paratubos Nagadan");assert "(English)" not in p.inner_text();snap("Bikol-handout",p)
+ button("Back").click()
+ # Test the actual Bikol-language script PDF and copied output separately
+ # from the English program/mixed-hymn rendering.
+ if browser_name=="chromium":
+  button("Share").click();button("Conductor’s script").click()
+  button("Copy text").click()
+  body=page.evaluate("navigator.clipboard.readText()")
+  assert "Draft na pagsalin sa Bikol" in body and "An Paratubos Nagadan, numero 16" in body,body
+  (out/(prefix+"-Bikol-script-copied.txt")).write_text(body)
+  expect(button("PDF")).to_be_enabled(timeout=20000)
+  with page.expect_download(timeout=20000) as d:button("PDF").click()
+  pdf=out/(prefix+"-Bikol-script.pdf");d.value.save_as(str(pdf))
+  pdf_text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)
+  assert "An Paratubos Nagadan" in " ".join(pdf_text.split()) and "Draft na pagsalin sa Bikol" in " ".join(pdf_text.split()) and "Sakramento" in pdf_text,pdf_text
+  (out/(prefix+"-Bikol-script.txt")).write_text(pdf_text)
+  snap("Bikol-script-share")
+  button("Close").click()
+ select_lang(0)
+ p=preview("Script");expect(p).to_contain_text("hymn number 16")
+ expect(p).to_contain_text("An Paratubos Nagadan");snap("English-script-Bikol-hymn",p)
+ button("Agenda").click();expect(p).to_contain_text("Bikol (Bicolano) · #16 · An Paratubos Nagadan")
+ snap("English-agenda-Bikol-hymn",p)
+ button("Back").click()
+ button("Share").click()
+ if browser_name=="chromium":
+  hand=button("Handout")
+  if hand.count():hand.click()
+  button("Copy text").click()
+  clipboard=page.evaluate("navigator.clipboard.readText()")
+  assert "An Paratubos Nagadan" in clipboard and "#16" in clipboard,clipboard
+  (out/(prefix+"-copied-hymn.txt")).write_text(clipboard)
+  expect(button("PDF")).to_be_enabled(timeout=20000)
+  snap("PDF-ready",button("PDF"))
+  with page.expect_download(timeout=20000) as d:button("PDF").click()
+  pdf=out/(prefix+"-mixed-Bikol-hymn.pdf");d.value.save_as(str(pdf))
+  pdf_text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)
+  assert "An Paratubos Nagadan" in " ".join(pdf_text.split()) and "Attendance: 10" in " ".join(pdf_text.split()),pdf_text
+  (out/(prefix+"-mixed-Bikol-hymn.txt")).write_text(pdf_text)
+ button("Close").click()
+ # Existing Tagalog and Cebuano output languages still generate actual PDF
+ # with independent Bikol hymn identity. Do not change global UI language.
+ if browser_name=="chromium":
+  for language,word in [(1,"Dumalo"),(2,"Mitambong")]:
+   select_lang(language);button("Share").click()
+   expect(button("PDF")).to_be_enabled(timeout=20000)
+   with page.expect_download(timeout=20000) as d:button("PDF").click()
+   pdf=out/(prefix+f"-legacy-{language}-mixed-hymn.pdf");d.value.save_as(str(pdf))
+   pdf_text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)
+   assert "An Paratubos Nagadan" in " ".join(pdf_text.split()) and word in " ".join(pdf_text.split()),pdf_text
+   (out/(prefix+f"-legacy-{language}-mixed-hymn.txt")).write_text(pdf_text)
+   button("Close").click()
+ # Retain the selected Bikol identity when switching to the legacy English catalogue.
+ select_lang(3);open_hymn("Sacrament hymn")
+ button("English / Tagalog / Cebuano hymns").click()
+ page.get_by_role("searchbox",name="Search hymns by number or title",exact=True).fill("1")
+ legacy=page.get_by_role("button",name=re.compile(r"^#1 The Morning Breaks")).first
+ expect(legacy).to_be_visible();legacy.click()
+ p=preview("Script");expect(p).to_contain_text("The Morning Breaks")
+ expect(p).to_contain_text("Edisyon na English");snap("Bikol-program-English-hymn",p)
+ button("Back").click();open_hymn("Sacrament hymn");button("Use selected Bikol hymn").click()
+ p=preview("Agenda");expect(p).to_contain_text("An Paratubos Nagadan")
+ # Reopen same stored data after refresh.
+ button("Back").click();page.reload(wait_until="domcontentloaded");expect(button("Programs")).to_be_visible(timeout=25000)
+ if button("Got it").count():button("Got it").click()
+ button("Programs").click()
+ page.get_by_role("button",name=re.compile("QA Bikol Review")).first.click()
+ expect(page.get_by_label("Program language",exact=True)).to_have_value("3")
+ p=preview("Agenda");expect(p).to_contain_text("An Paratubos Nagadan");expect(p).to_contain_text("Bilang nin mga nag-abot")
+ snap("reopened-persisted-Bikol",p)
+ check_no_overflow()
+ assert not unexpected_old_main,("PDF unexpectedly loaded original main app",unexpected_old_main)
+ assert not errors,errors
+ assert not external,external
+ (out/(prefix+"-result.json")).write_text(json.dumps({"pass":True,"browser":browser_name,"width":width,"height":height,"errors":errors,"externalRequests":external},indent=2))
+ browser.close()
+
+def interface(engine):
+ browser=engine.launch()
+ c=browser.new_context(viewport={"width":390,"height":844},service_workers="block")
+ page=c.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+ page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(ORIGIN) or r.request.url.startswith("data:") or r.request.url.startswith("blob:") else r.abort())
+ page.goto(ORIGIN,wait_until="domcontentloaded")
+ expect(page.get_by_role("button",name="Sacrament Meeting",exact=True)).to_be_visible()
+ if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
+ page.get_by_role("button",name="Language — English",exact=True).click()
+ page.get_by_role("menuitemradio",name="Bikol (Bicolano)",exact=True).click()
+ expect(page.get_by_role("button",name="Panginot na pahina",exact=True)).to_be_visible()
+ expect(page.get_by_role("button",name="Pagtipon para sa Sakramento",exact=True)).to_be_visible()
+ page.screenshot(path=str(out/"Bikol-interface-dashboard.png"))
+ page.get_by_role("button",name="Pagtipon para sa Sakramento",exact=True).click()
+ expect(page.get_by_label("Wika kan programa",exact=True)).to_be_visible()
+ expect(page.get_by_label("Titulo",exact=True)).to_be_visible()
+ page.get_by_label("Titulo",exact=True).fill("QA Bikol Interface")
+ page.get_by_label("Wika kan programa",exact=True).select_option("3")
+ expect(page.get_by_text("Draft na pagsalin sa Bikol, dai opisyal.",exact=False)).to_be_visible()
+ page.screenshot(path=str(out/"Bikol-interface-editor.png"))
+ assert not errors,errors
+ c.close();browser.close()
+with sync_playwright() as p:
+ for width,height in [(320,760),(390,844),(768,1024),(1366,900)]:
+  run(p.chromium,"chromium",width,height)
+ interface(p.chromium)
+print("Central Bikol draft: four actual viewport output, official hymn identity, date/attendance, script, handout, PDF, clipboard, existing languages, saved program and interface checks passed.")
