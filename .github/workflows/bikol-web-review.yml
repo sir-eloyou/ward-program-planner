@@ -9,6 +9,12 @@ jobs:
   review:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [ui, migration]
+    env:
+      SCENARIO: ${{ matrix.scenario }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,13 +39,14 @@ jobs:
           sudo apt-get install -y poppler-utils
       - name: Test actual isolated website, no external shares
         run: |
-          python -m http.server 8769 --bind 127.0.0.1 --directory bikol-serve > server.log 2>&1 &
+          if [ "$SCENARIO" = migration ]; then root=bikol-serve; else root=bikol-output; fi
+          python -m http.server 8769 --bind 127.0.0.1 --directory "$root" > server.log 2>&1 &
           sleep 2
           python qa/bikol/web-test.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bikol-web-review-evidence
+          name: bikol-web-review-${{ matrix.scenario }}-evidence
           path: |
             evidence/
             server.log

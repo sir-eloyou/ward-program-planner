@@ -142,7 +142,7 @@ def run(engine,browser_name,width,height):
  button("Back").click();page.reload(wait_until="networkidle")
  if button("Got it").count():button("Got it").click()
  button("Programs").click()
- page.get_by_text("QA Bikol Review",exact=True).first.click()
+ page.get_by_role("button",name=re.compile("QA Bikol Review")).first.click()
  expect(page.get_by_label("Program language",exact=True)).to_have_value("3")
  p=preview("Agenda");expect(p).to_contain_text("An Paratubos Nagadan");expect(p).to_contain_text("Attendance")
  snap("reopened-persisted-Bikol",p)
@@ -167,7 +167,7 @@ def migration(engine):
  page.wait_for_timeout(300)
  page.get_by_role("button",name="Back",exact=True).first.click()
  page.get_by_role("button",name="Programs",exact=True).first.click()
- expect(page.get_by_text("QA Existing English Record",exact=True).first).to_be_visible()
+ expect(page.get_by_role("button",name=re.compile("QA Existing English Record")).first).to_be_visible()
  # Exact accepted old PWA is running, and the record belongs only to this
  # synthetic local browser storage. Observe old cache/controller.
  page.wait_for_function("navigator.serviceWorker.controller !== null",timeout=30000)
@@ -187,16 +187,16 @@ def migration(engine):
  page.wait_for_function("caches.keys().then(a=>a.some(k=>k.startsWith('ward-bikol-review-'))&&!a.some(k=>k.startsWith('ward-')&&!k.startsWith('ward-bikol-review-')))",timeout=30000)
  if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
  page.get_by_role("button",name="Programs",exact=True).first.click()
- expect(page.get_by_text("QA Existing English Record",exact=True).first).to_be_visible()
+ expect(page.get_by_role("button",name=re.compile("QA Existing English Record")).first).to_be_visible()
  expect(page.get_by_text("Attendance: 10",exact=True).first).to_be_visible()
- page.get_by_text("QA Existing English Record",exact=True).first.click()
+ page.get_by_role("button",name=re.compile("QA Existing English Record")).first.click()
  expect(page.get_by_label("Program language",exact=True)).to_have_value("-1")
  page.screenshot(path=str(out/"migration-new-record.png"))
  # Reopen offline using actual newly installed service-worker caches.
  context.set_offline(True);page.reload(wait_until="load")
  if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
  page.get_by_role("button",name="Programs",exact=True).first.click()
- expect(page.get_by_text("QA Existing English Record",exact=True).first).to_be_visible()
+ expect(page.get_by_role("button",name=re.compile("QA Existing English Record")).first).to_be_visible()
  expect(page.get_by_text("Attendance: 10",exact=True).first).to_be_visible()
  page.screenshot(path=str(out/"migration-offline-record.png"))
  context.set_offline(False)
@@ -214,6 +214,8 @@ def migration(engine):
  browser.close()
 
 with sync_playwright() as p:
- migration(p.chromium)
- run(p.chromium,"chromium",390,844)
- run(p.webkit,"webkit",1024,768)
+ import os
+ if os.environ.get('SCENARIO')=='migration':migration(p.chromium)
+ else:
+  run(p.chromium,"chromium",390,844)
+  run(p.webkit,"webkit",1024,768)
