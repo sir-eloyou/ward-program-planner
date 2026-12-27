@@ -79,7 +79,7 @@ for (const value of ["", "0", "10"]) {
     value,
   );
   assert.equal(saved.list[0].attendance, value === "" ? null : Number(value));
-  tap(/^Preview & print$/);
+  tap(/^Preview$/);
   tap(/^Print \/ PDF$/);
   assert.equal(text(printed).includes("Attendance: " + value), !!value);
   tap(/^Share$/);

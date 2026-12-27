@@ -111,7 +111,7 @@ act(() =>
     .props.onChangeText("10"),
 );
 assert.equal(JSON.parse(saved).list[0].attendance, 10);
-tap("Preview & print");
+tap("Preview");
 tap("Program design");
 tap("Olive branch");
 tap("Lily");

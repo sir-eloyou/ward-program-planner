@@ -60,6 +60,7 @@ module.exports = function planner(runtime) {
     ci = icon("qr-code"),
     di = icon("send"),
     mi = icon("settings"),
+    previewEye=icon("eye"), entryShare=icon("upload"), entryMenu=icon("ellipsis-vertical"),
     _i = icon("share-2"),
     bi = icon("star"),
     Ci = icon("sunrise"),
@@ -1672,6 +1673,7 @@ module.exports = function planner(runtime) {
         [re, ie] = e.useState(0),
         [ae, oe] = e.useState(``),
         [se, ce] = e.useState(0),
+        [previewFormat,setPreviewFormat] = e.useState(2),
         [le, ue] = e.useState(0),
         [de, fe] = e.useState(28),
         [pe, me] = e.useState(!1),
@@ -1739,7 +1741,7 @@ module.exports = function planner(runtime) {
         (_(!1), ee(e), oe(``), runtime.navigate(e));
       }
       function it(e, n = `edit`) {
-        (ne(e.id), he(Number.isInteger(e.programLanguage)&&r[e.programLanguage]?e.programLanguage:t.ui), ce(0), ue(0), nt(n));
+        (ne(e.id), he(Number.isInteger(e.programLanguage)&&r[e.programLanguage]?e.programLanguage:t.ui), ce(0), setPreviewFormat(2), ue(0), nt(n));
       }
       function at(e) {
         (ie(0), t.list.unshift(e), P(), it(e));
@@ -1948,7 +1950,7 @@ module.exports = function planner(runtime) {
           e.stale[be] || (C(e.k) && Number.isInteger(e.hymnEdition) && e.hymnEdition>=0 && e.hymnEdition<r.length ? !!resolveHymnEdition(e,be).fallback : [e.text, e.num].some((e) => !e[be] && e.some(Boolean))),
         Et = `Review translation|Suriin ang salin|Susiha ang hubad`,
         en = n.jsxs(`div`, {
-          className: `bar controls`,
+          className: L?`bar controls`:`program-preview-controls`,
           children: [
             n.jsx(`div`, {
               className: `tabs`,
@@ -1959,7 +1961,8 @@ module.exports = function planner(runtime) {
                     `button`,
                     {
                       className: se === t ? `on` : ``,
-                      onClick: () => ce(t),
+                      onClick: () => {ce(t);if(ye)setPreviewFormat(t)},
+                      "aria-pressed":se===t,
                       children: F(e),
                     },
                     t,
@@ -2436,7 +2439,7 @@ module.exports = function planner(runtime) {
                                   "aria-label": an,
                                   title: an,
                                   onClick: () => V(e),
-                                  children: n.jsx(_i, {}),
+                                  children: n.jsx(entryShare, {}),
                                 }),
                                 n.jsxs(`button`, {
                                   className: `outline`,
@@ -2446,7 +2449,7 @@ module.exports = function planner(runtime) {
                                 n.jsxs(`button`, {
                                   className: `primary`,
                                   onClick: () => it(e, `live`),
-                                  children: [n.jsx(mr, {}), F(pt)],
+                                  children: [n.jsx(Er, {}), F(pt)],
                                 }),
                                 n.jsx(`button`, {
                                   "aria-label": `Menu`,
@@ -2454,7 +2457,7 @@ module.exports = function planner(runtime) {
                                     (t.stopPropagation(),
                                       oe(ae === e.id ? `` : e.id));
                                   },
-                                  children: n.jsx(un, {}),
+                                  children: n.jsx(entryMenu, {}),
                                 }),
                               ],
                             }),
@@ -2574,54 +2577,16 @@ module.exports = function planner(runtime) {
                     }),
                   ],
                 }),
-              (_t || ye) &&
-                n.jsxs(`div`, {
-                  className: `bar heading controls program-toolbar`,
-                  children: [
-                    n.jsxs(`button`, {
-                      onClick: () => nt(ye ? `edit` : `home`),
-                      children: [n.jsx(et, {}), F(z)],
-                    }),
-                    n.jsxs(`div`, {
-                      className: `buttons`,
-                      children: [
-                        n.jsxs(`button`, {
-                          className: `outline`,
-                          onClick: () => V(I),
-                          children: [n.jsx(_i, {}), an],
-                        }),
-                        _t
-                          ? n.jsxs(`button`, {
-                              className: `outline`,
-                              onClick: () => {
-                                (ce(2), nt(`preview`));
-                              },
-                              children: [
-                                n.jsx(ai, {}),
-                                F(
-                                  `Preview & print|Tingnan at i-print|Tan-awa ug i-print`,
-                                ),
-                              ],
-                            })
-                          : n.jsxs(`button`, {
-                              className: `outline`,
-                              onClick: () => runtime.print(on(), j, ge),
-                              children: [
-                                n.jsx(ai, {}),
-                                F(`Print / PDF|I-print / PDF|I-print / PDF`),
-                              ],
-                            }),
-                        n.jsxs(`button`, {
-                          className: `primary`,
-                          onClick: () => {
-                            (ce(0), ue(0), nt(`live`));
-                          },
-                          children: [n.jsx(mr, {}), F(pt)],
-                        }),
-                      ],
-                    }),
-                  ],
-                }),
+              (_t || ye) && n.jsxs(`div`,{className:`workspace-toolbar`,children:[
+                n.jsxs(`div`,{children:[
+                  n.jsxs(`button`,{onClick:()=>nt(ye?`edit`:`home`),children:[n.jsx(et,{}),F(z)]}),
+                  n.jsxs(`button`,{className:`primary`,onClick:()=>{ce(0);ue(0);nt(`live`)},children:[n.jsx(Er,{}),F(pt)]})
+                ]}),
+                n.jsxs(`div`,{children:[
+                  n.jsxs(`button`,{className:_t?`primary`:`outline`,"aria-pressed":_t,onClick:()=>{if(!_t)nt(`edit`)},children:[n.jsx(Cr,{}),F(Ee[0])]}),
+                  n.jsxs(`button`,{className:ye?`primary`:`outline`,"aria-pressed":ye,onClick:()=>{if(!ye){ce(previewFormat);nt(`preview`)}},children:[n.jsx(previewEye,{}),F(`Preview|Tingnan|Tan-awa`)]})
+                ]})
+              ]}),
               _t &&
                 n.jsxs(`div`, {
                   className: `columns`,
@@ -2629,6 +2594,7 @@ module.exports = function planner(runtime) {
                     n.jsxs(`div`, {
                       children: [
                         n.jsx(`h2`, { children: D(I, t.ui) }),
+                        n.jsx(`small`,{children:F(`Program details|Detalye ng programa|Mga detalye sa programa`)}),
                         n.jsxs(`div`, {
                           className: `panel grid`,
                           children: [
@@ -2638,8 +2604,7 @@ module.exports = function planner(runtime) {
                             st(I, `ward`, `Ward / Branch`),
                             st(I, `stake`, `Stake / District`),
                             st(I, `place`, `Location|Lugar|Dapit`),
-                            st(I, `day`, `Date|Petsa|Petsa`, `date`),
-                            st(I, `time`, `Time|Oras|Oras`, `time`),
+                            n.jsxs(`div`,{className:`program-datetime`,children:[st(I,`day`,`Date|Petsa|Petsa`,`date`),st(I,`time`,`Time|Oras|Oras`,`time`)]}),
                             st(
                               I,
                               `duration`,
@@ -3065,20 +3030,19 @@ module.exports = function planner(runtime) {
                         }),
                       ],
                     }),
-                    n.jsxs(`aside`, {
-                      children: [
-                        en,
-                        vt.some(wt) && n.jsx(`strong`, { children: F(Et) }),
-                        on(),
-                      ],
-                    }),
                   ],
                 }),
               ye &&
                 n.jsxs(`div`, {
                   className: `preview`,
                   children: [
+                    n.jsx(`h2`,{children:D(I,t.ui)}),
+                    n.jsx(`small`,{children:F(`Program preview|Preview ng programa|Tan-aw sa programa`)}),
                     en,
+                    n.jsxs(`div`,{className:`program-preview-actions`,children:[
+                      n.jsxs(`button`,{className:`outline`,onClick:()=>V(I),children:[n.jsx(entryShare,{}),an]}),
+                      n.jsxs(`button`,{className:`outline`,onClick:()=>runtime.print(on(),j,ge),children:[n.jsx(ai,{}),F(`Print / PDF|I-print / PDF|I-print / PDF`)]})
+                    ]}),
                     n.jsxs(`div`, {
                       className: `controls bar`,
                       children: [

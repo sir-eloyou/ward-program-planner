@@ -139,9 +139,12 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  const actions=card.findAllByType("Pressable").map(n=>n.props.accessibilityLabel);
  assert.ok(actions.includes("Sacrament Meeting · Draft"),actions.join(","));
  for(const label of ["Share","Edit","Conduct","Menu"]) {assert.ok(actions.includes(label),actions.join(","));assertCentered(label);}
- const compact=width<=340||fontScale>1.25;
+ const compact=width<=375||fontScale>1.2;
  assert.equal(card.findAllByType("View").filter(n=>n.props.testID==="ward-entry-action-row").length,compact?2:1);
- assert.equal(slots.filter(n=>n.props.style.flex===1).length,compact?4:2);
+ assert.equal(slots.filter(n=>n.props.style.flex>0).length,3);
+ assert.equal(slots[3].props.style.width,48);assert.ok(card.findAllByType("View").some(n=>n.props.testID==="ward-entry-large-date"));
+ assert.ok(card.findAllByType("Text").some(n=>n.props.testID==="ward-entry-weekday"));assert.ok(allText().includes("09:00 AM"));
+ assert.ok(card.findAllByType("View").some(n=>n.props.testID==="ward-entry-attendance-row"));
  assert.ok(card.findAllByType("Text").some(n=>n.props.testID==="ward-entry-attendance"),"attendance needs separate line");
  assert.ok(card.findAllByType("View").some(n=>n.props.testID==="ward-entry-meta"),"metadata groups missing");
  tap("Calendar");
@@ -161,15 +164,19 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  assert.ok(tree.root.findAllByType("Pressable").some(n=>/ · [1·]$/.test(n.props.accessibilityLabel||"")),"week count not separated");
  tap("Dashboard");
  tap("Sacrament Meeting");
- for(const label of ["Share","Preview & print","Conduct"])assertCentered(label);
- if(width<=550||fontScale>1.25){
-  const pair=pickNode("ward-toolbar-pair"),full=pickNode("ward-toolbar-conduct");assert.ok(pair&&full,"compact toolbar not found");
-  assert.equal(pair.findAllByType("Pressable").length,2);assert.equal(full.findAllByType("Pressable").length,1);
-  assert.equal(full.props.style.width,"100%");
-  const controls=pair.findAllByType("View").filter(n=>n.props.style?.flex===1);
-  assert.equal(controls.length,2,"Share and Preview wrappers must be equal flex");
-  tap("Preview & print");assert.ok(pickNode("ward-toolbar-pair"));assertCentered("Print / PDF");assertCentered("Conduct");tap("Back");
- }
+ for(const label of ["Edit","Preview","Conduct"])assertCentered(label);
+ const ws=pickNode("ward-workspace-toolbar"),tabs=pickNode("ward-workspace-tabs");assert(ws&&tabs);
+ assert.equal(tabs.findAllByType("Pressable").length,2);assert.equal(tabs.findAllByType("View").filter(n=>n.props.testID==="ward-workspace-tab-slot").length,2);
+ assert.equal(tabs.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Edit").props.accessibilityState.selected,true);
+ assert.equal(ws.findAllByType("Pressable").some(n=>["Share","Print / PDF"].includes(n.props.accessibilityLabel)),false);
+ type("Title","Synthetic draft preserved");assert.equal(JSON.parse(saved).list[0].title,"Synthetic draft preserved");
+ tap("Preview");assert.ok(pickNode("ward-preview-format-tabs"));assertCentered("Share");assertCentered("Print / PDF");assertCentered("Conduct");
+ assert.equal(pickNode("ward-workspace-tabs").findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Preview").props.accessibilityState.selected,true);
+ tap("Script");assert.equal(pickNode("ward-preview-format-tabs").findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Script").props.accessibilityState.selected,true);
+ tap("Edit");assert.equal(input("Title").props.value,"Synthetic draft preserved");assert.equal(JSON.parse(saved).list[0].title,"Synthetic draft preserved");
+ assert.equal(tree.root.findAllByType("Pressable").some(n=>["Share","Print / PDF"].includes(n.props.accessibilityLabel)),false);
+ tap("Preview");assert.equal(pickNode("ward-preview-format-tabs").findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Script").props.accessibilityState.selected,true,"preview selection must persist on tab return");
+ tap("Edit");type("Title","");
  if(width>=720)assert.ok(tree.root.findAllByType("View").some(n=>n.props.testID==="ward-field-grid"),"explicit tablet grid rows unavailable");
  assert.ok(allText().some(t=>/^7 incomplete · 0 min$/.test(t)), "fragmented program count: "+allText().filter(t=>t.includes("incomplete")));
  tap("+ Add item"); const modalScroll=tree.root.findAllByType("ScrollView").find(n=>n.props.testID==="ward-dialog-scroll");assert.ok(modalScroll,"long native picker missing");assert.equal(modalScroll.props.style.flexShrink,1);assert.ok(modalScroll.props.style.maxHeight<=viewport.height-60,"unbounded modal scroll");
@@ -255,12 +262,12 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  let selected=JSON.parse(saved).list[0].items.find(i=>i.k===2);
  assert.equal(selected.hymnEdition,1);
  assert.equal(selected.num[1],"11");assert.equal(selected.text[1],"Katotohanan ng Diyos");
- tap("Preview & print");tap("Script");
+ tap("Preview");tap("Script");
  assert.ok(allText().join(" ").includes("hymn number 11, “Katotohanan ng Diyos”"),"English script changed selected hymn edition");
  for(const mode of ["Agenda","Handout"]){
   tap(mode);assert.ok(allText().join(" ").includes("#11 · Katotohanan ng Diyos"),mode+" changed selected hymn edition");
  }
- tap("Back");tap("Share");copied=undefined;
+ tap("Share");copied=undefined;
  await act(async()=>{tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy text").props.onPress();});
  assert.ok(copied.includes("#11 · Katotohanan ng Diyos"),"handout share changed selected hymn edition");
  tap("Conductor’s script");
@@ -307,18 +314,18 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  let record=JSON.parse(saved).list[0];let hymn=record.items.find(v=>v.k===5);
  assert.equal(hymn.hymnIdentity.entryId,"bik-hcs-16");assert.equal(hymn.hymnEdition,3);
  assert.deepEqual(hymn.num,["","",""],"did not invent English numbering");
- tap("Preview & print");tap("Script");
+ tap("Preview");tap("Script");
  assert.ok(allText().join(" ").includes("An Paratubos Nagadan, numero 16"));
  assert.ok(allText().join(" ").includes("Bikol wording draft"));
  tap("Agenda");assert.ok(allText().join(" ").includes("Himno para sa Sacramento"));
  tap("Handout");assert.ok(allText().join(" ").includes("#16 · An Paratubos Nagadan"));
- tap("Back");tap("Share");
+ tap("Share");
  const copylink=tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy link");
  assert.equal(copylink.props.disabled,false,"Bikol output must use existing verified compatible encrypted reader");
  copied=undefined;await act(async()=>{tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy text").props.onPress()});
  assert.ok(copied.includes("An Paratubos Nagadan")&&copied.includes("Bikol wording draft"));
- tap("Close");tap("Program language · Bikol (Bicolano)");tap("English");
- tap("Preview & print");tap("Script");assert.ok(allText().join(" ").includes("hymn number 16, “An Paratubos Nagadan”"));
+ tap("Close");tap("Edit");tap("Program language · Bikol (Bicolano)");tap("English");
+ tap("Preview");tap("Script");assert.ok(allText().join(" ").includes("hymn number 16, “An Paratubos Nagadan”"));
  tap("Back");
  // Four global languages are opt-in; switching UI must preserve all program data.
  tap("Dashboard");tap("Language — English");tap("Bikol (Bicolano)");

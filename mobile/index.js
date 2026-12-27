@@ -182,31 +182,11 @@ function Dialog({ children, close, accessibilityLabel, testID }) {
 function Lang({ value, label, onSelect }) {
   const [show, set] = useState(false),
     langs = ["English", "Tagalog", "Cebuano", "Bikol (Bicolano)"];
-  const { width, fontScale } = useWindowDimensions();
-  const compact = width < 340 || fontScale > 1.25;
   return (
     <>
-      <Pressable
-        style={[
-          row,
-          {
-            borderWidth: 1,
-            borderColor: "#36566d",
-            backgroundColor:"#244b63",
-            paddingHorizontal: 9,
-            paddingVertical: 8,
-            minHeight: 48,
-            ...buttonCenter,
-            gap: 5,
-            borderRadius: 24,
-          },
-        ]}
-        accessibilityLabel={label + " — " + langs[value]}
-        accessibilityRole="button"
-        accessibilityState={{expanded:show}}
-        onPress={() => set(true)}
-      >
-        <Text style={[base, { color: "white", fontSize: compact?13:14, lineHeight:20, textAlign:"center", textAlignVertical:"center" }]}>{compact?["EN","TL","CEB","BIK"][value]:value===3?"Bikol":langs[value]}</Text>
+      <Pressable testID="ward-header-language" accessibilityLabel={label + " — " + langs[value]} accessibilityRole="button" accessibilityState={{expanded:show}} onPress={() => set(true)}
+        style={({pressed})=>({width:48,minHeight:48,flexShrink:0,alignItems:"center",justifyContent:"center",borderRadius:8,opacity:pressed ? .72 : 1})}>
+        <View accessible={false} importantForAccessibility="no-hide-descendants"><Glyph name="globe" size={24} color="white"/></View>
       </Pressable>
       {show && (
         <Dialog close={() => set(false)} accessibilityLabel={label}>
@@ -442,10 +422,9 @@ function mix(items, style, parent, extra = {}) {
 function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",closeLabel="Close menu"}) {
   const [brand,nav,tools]=items;
   const {width,height,fontScale=1}=useWindowDimensions();
-  const compact=width<360||fontScale>1.2;
   const insets=useSafeAreaInsets?.()||{top:0,bottom:0};
-  const [headerHeight,setHeaderHeight]=useState(compact?106:56);
-  const menuTop=Math.min(Math.max(0,height-145),Math.ceil((insets.top||0)+Math.max(headerHeight,compact?106:56)+4));
+  const [headerHeight,setHeaderHeight]=useState(56);
+  const menuTop=Math.min(Math.max(0,height-145),Math.ceil((insets.top||0)+Math.max(headerHeight,56)+4));
   const [open,setOpen]=useState(false);
   const entries=children(nav?.props?.children),toolEntries=children(tools?.props?.children);
   const settings=toolEntries[1], options=settings?[...entries,settings]:entries;
@@ -456,18 +435,15 @@ function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",
     style={({pressed})=>({width:48,minHeight:48,flexShrink:0,alignItems:"center",justifyContent:"center",borderRadius:8,opacity:pressed ? 0.72 : 1})}>
     <SvgXml width={25} height={25} xml={menuIcon}/>
   </Pressable>;
-  const languageAndGear=<View testID="ward-header-language-settings" style={{flexDirection:"row",alignItems:"center",flexShrink:0,gap:3}}>
-    {toolEntries[0]}{settings&&mix([settings],txt,"tools")}
-  </View>;
+  const languageControl=<View testID="ward-header-language-only" style={{flexDirection:"row",alignItems:"center",flexShrink:0}}>{toolEntries[0]}</View>;
   const close=()=>setOpen(false);
   const choose=entry=>{close();try{Promise.resolve(entry?.props?.onClick?.({stopPropagation(){}})).catch(onError)}catch(error){onError(error)}};
   return <View testID="ward-native-header" onLayout={({nativeEvent:{layout}})=>setHeaderHeight(old=>Math.abs(old-layout.height)>1?layout.height:old)} style={{backgroundColor:navy,paddingHorizontal:width<360?8:12,paddingVertical:4,gap:2}}>
     <View testID="ward-native-header-top" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:4,minHeight:48}}>
       <View style={{flex:1,minWidth:0,flexShrink:1}}>{brand}</View>
-      {!compact&&languageAndGear}
+      {languageControl}
       {hamburger}
     </View>
-    {compact&&<View testID="ward-native-header-secondary" style={{alignItems:"flex-end"}}>{languageAndGear}</View>}
     {open&&<Modal testID="ward-native-menu-modal" visible transparent animationType="none" onRequestClose={close} accessibilityLabel={navLabel}>
       <View style={{flex:1,backgroundColor:"#102c4577"}}>
         <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={close} style={{position:"absolute",left:0,right:0,top:0,bottom:0}} />
@@ -716,18 +692,32 @@ Picker.Item = () => null;
 // Explicit responsive action rows keep all controls aligned; no orphaned
 // Conduct button or percentage-basis Yoga wrapping. A measured first row
 // gives the full-width second action the same natural height.
-function CompactProgramToolbar({items,txt}) {
+function WorkspaceToolbar({items,txt}) {
   const {fontScale=1}=useWindowDimensions();
-  const [firstHeight,setFirstHeight]=useState(48);
-  const actions=children(items[1]?.props?.children);
-  const minHeight=Math.max(firstHeight,fontScale>1.25?56:48);
-  return <View testID="ward-compact-program-toolbar" style={{width:"100%",gap:8,marginTop:0}}>
-    <View testID="ward-toolbar-back" style={{alignSelf:"flex-start"}}>{mix(items.slice(0,1),txt,"compact-toolbar-back")}</View>
-    <View testID="ward-toolbar-pair" onLayout={({nativeEvent:{layout}})=>setFirstHeight(old=>Math.abs(old-layout.height)>1?layout.height:old)} style={{flexDirection:"row",gap:8,alignItems:"stretch"}}>
-      {actions.slice(0,2).map((a,index)=><View key={index} style={{flex:1,minWidth:0,minHeight:fontScale>1.25?56:48}}>{mix([a],txt,"compact-toolbar-action")}</View>)}
+  const nav=children(items[0]?.props?.children),tabs=children(items[1]?.props?.children);
+  return <View testID="ward-workspace-toolbar" style={{width:"100%",gap:12}}>
+    <View testID="ward-workspace-top" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
+      <View style={{flex:1,minWidth:0}}>{mix(nav.slice(0,1),txt,"workspace-back")}</View>
+      <View style={{flexShrink:0,maxWidth:"70%"}}>{mix(nav.slice(1,2),txt,"workspace-conduct")}</View>
     </View>
-    {actions[2]&&<View testID="ward-toolbar-conduct" style={{width:"100%",minHeight}}>{mix(actions.slice(2),txt,"compact-toolbar-action")}</View>}
-  </View>
+    <View testID="ward-workspace-tabs" style={{width:"100%",flexDirection:"row",backgroundColor:"#e9f1f5",borderWidth:1,borderColor:border,borderRadius:11,padding:3,gap:3,alignItems:"stretch"}}>
+      {tabs.map((item,i)=><View key={i} testID="ward-workspace-tab-slot" style={{flex:1,minWidth:0,minHeight:fontScale>1.25?56:48}}>{mix([item],txt,"workspace-tab")}</View>)}
+    </View>
+  </View>;
+}
+function PreviewControls({items,txt}) {
+  const tabs=children(items[0]?.props?.children);
+  return <View testID="ward-preview-controls" style={{width:"100%",gap:8}}>
+    <View testID="ward-preview-format-tabs" style={{flexDirection:"row",alignItems:"stretch",gap:5,width:"100%"}}>
+      {tabs.map((item,i)=><View key={i} testID="ward-preview-format-slot" style={{flex:1,minWidth:0}}>{mix([item],txt,"preview-format")}</View>)}
+    </View>
+    <View style={{alignSelf:"flex-start",maxWidth:"100%"}}>{mix(items.slice(1),txt,"preview-language")}</View>
+  </View>;
+}
+function PreviewActions({items,txt}) {
+  return <View testID="ward-preview-actions" style={{width:"100%",flexDirection:"row",alignItems:"stretch",gap:8}}>
+    {items.map((item,i)=><View key={i} style={{flex:1,minWidth:0}}>{mix([item],txt,"preview-action")}</View>)}
+  </View>;
 }
 function CalendarWeekGrid({items,txt}) {
   const {width,fontScale=1}=useWindowDimensions();
@@ -763,18 +753,31 @@ function ProgramListToolbar({items,txt}) {
 }
 
 function ProgramEntryCard({items,txt}) {
-  const {width,fontScale=1}=useWindowDimensions();
-  const compact=width<=340||fontScale>1.25;
-  const controls=children(items[2]?.props?.children);
-  const actionRows=compact?[controls.slice(0,2),controls.slice(2)]:[controls];
-  return <View testID="ward-program-entry" style={[box,{gap:12,width:"100%",padding:12}]}>
-    <View style={{flexDirection:"row",alignItems:"flex-start",gap:12}}>
-      {mix(items.slice(0,1),txt,"entry")}
-      <View style={{flex:1,minWidth:0}}>{mix(items.slice(1,2),txt,"entry")}</View>
+  const {width,fontScale=1}=useWindowDimensions(),night=useContext(Night);
+  const compact=width<=375||fontScale>1.2,controls=children(items[2]?.props?.children),date=children(items[0]?.props?.children),description=children(items[1]?.props?.children),meta=children(description[1]?.props?.children);
+  const clock=meta.findIndex(x=>x?.type?.glyph==="clock"),weekday=clock>=0?textOf(meta.slice(0,clock)).trim():"",time=clock>=0?textOf(meta[clock+1]).trim():"",ward=clock>=0?textOf(meta.slice(clock+2)).trim().replace(/^·\s*/,""):"";
+  const [hours,minutes]=time.split(":");const humanTime=/^\d{1,2}$/.test(hours||"")&&/^\d{2}$/.test(minutes||"")?String((Number(hours)%12)||12).padStart(2,"0")+":"+minutes+(Number(hours)<12?" AM":" PM"):time;
+  const actionRows=compact?[controls.slice(0,2),controls.slice(2)]:[controls],edge=night?"#3e5a70":border,muted=night?"#cee2ed":"#526b7d";
+  const actionStyle=(index,isCompact)=>index===3?{width:48,minWidth:48,flexShrink:0}:isCompact?{flex:1,minWidth:0}:{flex:index===2?1.55:index===0?1.05:.9,minWidth:0};
+  return <View testID="ward-program-entry" style={[box,{gap:12,width:"100%",padding:compact?11:14,backgroundColor:night?"#192f42":"white"}]}>
+    <View testID="ward-entry-main" style={{flexDirection:"row",alignItems:"flex-start",gap:compact?10:15}}>
+      <View testID="ward-entry-large-date" style={{width:compact?77:width>=720?98:88,minHeight:compact?105:113,backgroundColor:night?"#2a4154":"#e3edf3",borderRadius:12,paddingHorizontal:4,paddingVertical:9,alignItems:"center",justifyContent:"center",gap:5,flexShrink:0}}>
+        <Text testID="ward-entry-month" style={[base,{fontFamily:"SourceBold",fontSize:12,lineHeight:16,color:night?gold:blue,textAlign:"center",letterSpacing:.4}]}>{textOf(date[0]).toUpperCase()}</Text>
+        <Text testID="ward-entry-date-number" style={[heading,{fontSize:compact?31:38,lineHeight:compact?40:47,color:night?"#f4f7fa":ink,textAlign:"center"}]}>{textOf(date[1])}</Text>
+        {!!weekday&&<Text testID="ward-entry-weekday" style={[base,{fontFamily:"SourceSemibold",fontSize:compact?10:11,lineHeight:15,color:night?"#cee2ed":blue,textAlign:"center"}]}>{weekday.toUpperCase()}</Text>}
+      </View>
+      <View testID="ward-entry-description" style={{flex:1,minWidth:0,gap:9,paddingTop:2}}>
+        {mix(description.slice(0,1),txt,"desc")}
+        <View testID="ward-entry-meta" style={{flexDirection:"row",alignItems:"center",gap:6,flexWrap:"nowrap",minWidth:0}}><Glyph name="clock" size={18} color={night?gold:blue}/><Text style={[base,{fontFamily:"SourceSemibold",fontSize:15,lineHeight:20,color:night?"#f4f7fa":ink,minWidth:0,flexShrink:1}]}>{humanTime||"—"}</Text></View>
+        {!!ward&&<Text style={[base,{fontSize:14,lineHeight:19,color:muted}]}>{ward}</Text>}
+      </View>
     </View>
-    <View testID="ward-entry-actions" style={{width:"100%",gap:8}}>
-      {actionRows.map((actions,i)=><View key={i} testID="ward-entry-action-row" style={{flexDirection:"row",alignItems:"stretch",gap:8}}>
-        {actions.map((a,j)=><View key={j} testID="ward-entry-action-slot" style={!compact&&(j===0||j===3)?{width:48,minWidth:48}:{flex:1,minWidth:0}}>{mix([a],txt,compact?"entry-action-labeled":"entry-action")}</View>)}
+    <View testID="ward-entry-attendance-row" style={{flexDirection:"row",alignItems:"center",gap:8,borderTopWidth:1,borderBottomWidth:1,borderColor:edge,paddingVertical:11,minWidth:0}}>
+      <Glyph name="users" size={19} color={muted}/><View style={{flex:1,minWidth:0}}>{mix(description.slice(2,3),txt,"entry-attendance")}</View>
+    </View>
+    <View testID="ward-entry-actions" style={{width:"100%",gap:7}}>
+      {actionRows.map((actions,i)=><View key={i} testID="ward-entry-action-row" style={{flexDirection:"row",alignItems:"stretch",gap:7}}>
+        {actions.map((item,j)=>{const index=compact?i*2+j:j;return <View key={j} testID="ward-entry-action-slot" style={actionStyle(index,compact)}>{mix([item],txt,index===3?"entry-action":"entry-action-labeled")}</View>})}
       </View>)}
     </View>
     {mix(items.slice(3),txt,"entry")}
@@ -863,7 +866,10 @@ function Host(p) {
   if (c === "cards") return <Tiles items={items} />;
   if(c==="live-toolbar")return <LiveConductToolbar items={items} txt={txt}/>;
 
-  if(cls.includes("program-toolbar") && (width<=550 || fontScale>1.25))return <CompactProgramToolbar items={items} txt={txt}/>;
+  if(c==="workspace-toolbar")return <WorkspaceToolbar items={items} txt={txt}/>;
+  if(c==="program-preview-controls")return <PreviewControls items={items} txt={txt}/>;
+  if(c==="program-preview-actions")return <PreviewActions items={items} txt={txt}/>;
+  if(c==="program-datetime")return <View testID="ward-program-date-time" style={{width:"100%",flexDirection:width>=360&&fontScale<=1.2?"row":"column",alignItems:"stretch",gap:9}}>{items.map((item,i)=><View key={i} style={{flex:1,minWidth:0}}>{mix([item],txt,"program-datetime-field")}</View>)}</View>;
   if(cls.includes("program-list-toolbar"))return <ProgramListToolbar items={items} txt={txt}/>;
   if(cls.includes("week-heading"))return <View testID="ward-week-heading" style={{width:"100%",gap:8,alignItems:"center"}}>{mix(items,txt,"week-heading")}</View>;
   if(cls.includes("week-nav"))return <WeekNavigation items={items} txt={txt}/>;
@@ -891,7 +897,7 @@ function Host(p) {
   // percent-basis wrap or flexShrink overlap at tablet/landscape widths.
   if(cls.includes("grid") && width>=720 && fontScale<=1.25) {
     const rows=[];
-    for(let i=0;i<items.length;i+=2) rows.push(items.slice(i,i+2));
+    for(let i=0;i<items.length;){if(items[i]?.props?.className==="program-datetime"){rows.push([items[i++]]);continue;}if(items[i+1]?.props?.className==="program-datetime"){rows.push([items[i++]]);continue;}rows.push(items.slice(i,i+2));i+=2;}
     return <View testID="ward-field-grid" style={[box,{width:"100%",gap:12}]}>
       {rows.map((pair,i)=><View key={i} style={{flexDirection:"row",alignItems:"flex-start",gap:12}}>
         {pair.map((field,j)=><View key={j} style={{flex:1,minWidth:0}}>{mix([field],txt,"grid-cell")}</View>)}
@@ -985,7 +991,7 @@ function Host(p) {
       }
     };
     if(parent==="desc")return <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={run} style={{minHeight:44,width:"100%",justifyContent:"center",gap:4}}>
-      <Text style={[base,{fontFamily:"SourceBold",fontSize:18,lineHeight:24}]}>{textOf(items.filter(x=>!["draft","ready"].includes(x?.props?.className)))}</Text>
+      <Text style={[base,{fontFamily:"Lora",fontSize:22,lineHeight:28,color:night?"#f4f7fa":ink}]}>{textOf(items.filter(x=>!["draft","ready"].includes(x?.props?.className)))}</Text>
       <View style={{alignSelf:"flex-start"}}>{mix(items.filter(x=>["draft","ready"].includes(x?.props?.className)),txt,"entry-status")}</View>
     </Pressable>;
     if (c === "brand")
@@ -1005,11 +1011,11 @@ function Host(p) {
         </Pressable>
       );
     const nav = parent === "nav",
-      active = c === "on",
+      active = c === "on" || p["aria-pressed"]===true,
       linkStyle = tag === "a" || c === "link",
       solid = c === "primary" || c === "apk-download";
     const tone =
-      solid || dark
+      (active&&["workspace-tab","preview-format"].includes(parent)) || solid || dark
         ? nav && !active
           ? "#cedce5"
           : "white"
@@ -1055,7 +1061,11 @@ function Host(p) {
             borderBottomColor: active ? gold : "transparent",
           },
           solid && { paddingHorizontal: 12, minHeight: 48 },
-          parent==="compact-toolbar-action"&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:6},
+          ["compact-toolbar-action","workspace-tab","preview-format","preview-action"].includes(parent)&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:5},
+          parent==="workspace-back"&&{alignSelf:"flex-start",minHeight:48,paddingHorizontal:2,justifyContent:"flex-start"},
+          parent==="workspace-conduct"&&{minHeight:48,minWidth:110,paddingHorizontal:10},
+          parent==="workspace-tab"&&{backgroundColor:active?"#195176":"transparent",borderWidth:0},
+          parent==="preview-format"&&{backgroundColor:active?"#195176":"white",borderWidth:active?0:1,borderColor:border},
           parent==="conduct-toolbar-action"&&{width:"100%",minWidth:48,minHeight:48,paddingHorizontal:2,paddingVertical:6,flexShrink:0},
           parent==="conduct-toolbar-edit"&&{alignSelf:"flex-start",minHeight:48,paddingHorizontal:3,justifyContent:"flex-start"},
           parent==="conduct-timer-reset"&&{minHeight:48,minWidth:48,paddingHorizontal:6,flexShrink:0},

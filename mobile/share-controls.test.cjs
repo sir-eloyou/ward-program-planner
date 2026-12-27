@@ -116,20 +116,29 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  for(const [width,height,fontScale] of [[320,740,1],[390,844,1],[768,1024,1],[390,844,1.4]]){
   dims={width,height,fontScale};await act(async()=>tree.update(React.createElement(App)));
   assert(tree.root.findByProps({testID:"ward-native-header-top"}));assert(menuToggle());assert.equal(menuOptions().length,0);
-  assert.equal(tree.root.findAllByProps({testID:"ward-native-header-secondary"}).length,width<360||fontScale>1.2?1:0);
+  assert.equal(tree.root.findAllByProps({testID:"ward-native-header-secondary"}).length,0);
+  const head=tree.root.findByProps({testID:"ward-native-header-top"});
+  const headerButtons=head.findAllByType("Pressable");assert.equal(headerButtons.length,3,"brand + globe + hamburger only");
+  assert.ok(headerButtons.some(x=>x.props.testID==="ward-header-language"));assert.ok(!headerButtons.some(x=>x.props.accessibilityLabel==="Settings"));
   const footer=tree.root.findByProps({testID:"ward-native-footer-card"});assert(footer.findByProps({testID:"ward-footer-credit"}));
   const creditStyle=footer.findByProps({testID:"ward-footer-credit"}).props.style;assert.equal(creditStyle.justifyContent,"center");
   assert(footer.findByProps({testID:"ward-footer-privacy"}));assert.deepEqual(footer.findAllByType("Pressable").map(x=>x.props.accessibilityLabel),["angelobcaringal@gmail.com","GitHub project repository"]);
   await openNav();assert.equal(menuOptions()[0].props.accessibilityState.selected,true);
   assert.equal(menuOptions().filter(x=>x.props.accessibilityState.selected).length,1);
-  const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-native-menu-modal");assert(modal);const panel=modal.findByProps({testID:"ward-native-menu-panel"});assert(panel.props.style.marginTop>=(width<360||fontScale>1.2?130:80),"menu must start below header + safe area");await act(async()=>modal.props.onRequestClose());assert.equal(menuOptions().length,0);
+  const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-native-menu-modal");assert(modal);const panel=modal.findByProps({testID:"ward-native-menu-panel"});assert(panel.props.style.marginTop>=80,"menu must start below header + safe area");await act(async()=>modal.props.onRequestClose());assert.equal(menuOptions().length,0);
   console.log("PASS native header/menu/footer responsive component",width,height,fontScale);
  }
  dims={width:390,height:844,fontScale:1};await act(async()=>tree.update(React.createElement(App)));
  for(const n of [1,2,3,0]){await openNav();await act(async()=>menuOptions()[n].props.onPress());assert.equal(menuOptions().length,0);await openNav();assert.equal(menuOptions()[n].props.accessibilityState.selected,true);const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-native-menu-modal");await act(async()=>modal.props.onRequestClose());}
  const langTrigger=()=>tree.root.findAllByType("Pressable").find(x=>/Language — English/.test(x.props.accessibilityLabel||""));assert(langTrigger());await act(async()=>langTrigger().props.onPress());await tap("Cancel");assert(langTrigger());
+ const headerLang=()=>tree.root.findAllByType("Pressable").find(x=>x.props.testID==="ward-header-language");
+ const originalProgramData=JSON.parse(saved||"null");
+ for(const [name,label] of [["Tagalog","Wika — Tagalog"],["Cebuano","Pinulongan — Cebuano"],["Bikol (Bicolano)","Wika — Bikol (Bicolano)"],["English","Language — English"]]){
+  await act(async()=>headerLang().props.onPress());await tap(name);assert.equal(headerLang().props.accessibilityLabel,label);
+ }
+ if(originalProgramData)assert.deepEqual(JSON.parse(saved).list,originalProgramData.list);
  console.log("PASS native right-side menu all four existing routes, active state, system Back, language selector Cancel and preserved footer links");
- await tap("Sacrament Meeting");await tap("Preview & print");await tap("Share");
+ await tap("Sacrament Meeting");await tap("Preview");await tap("Share");
  await tap("Copy link");
  assert.match(clipboard,/^https:\/\/ward-program-planner\.vercel\.app\/#s[A-Za-z0-9_-]{22}$/);
  assert(allText().includes("Secure link copied"));

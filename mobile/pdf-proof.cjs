@@ -123,7 +123,7 @@ function field(label) {
  for(let i=0;i<7;i++){
   const value=["","0","10"][i%3];
   await act(async()=>field("Not recorded").props.onChangeText(value));
-  await press("Preview & print");await press("Program design");
+  await press("Preview");await press("Program design");
   await press(frames[i]);await press(marks[i]);
   assert.deepEqual(JSON.parse(saved).list[0].paperStyle,{frame:i,mark:i});
   await press("Print / PDF");
@@ -143,7 +143,7 @@ function field(label) {
   await press("Close");await press("Back");
  }
  await press("Program language · Use app defaults");await press("Bikol (Bicolano)");
- await press("Preview & print");await press("Print / PDF");
+ await press("Preview");await press("Print / PDF");
  let bikol=captured.pop();assert.ok(bikol.html.includes("Pagtipon para sa Sacramento")&&bikol.html.includes("Bikol wording draft"));
  fs.writeFileSync(output+"/bikol-print.html",bikol.html);
  await press("Share");await press("Share PDF");bikol=captured.pop();assert.ok(bikol.html.includes("Pagtipon para sa Sacramento")&&bikol.html.includes("Bikol wording draft"));
