@@ -39,14 +39,14 @@ def run(engine,browser_name,width,height):
  def select_bikol():
   b=button("Browse Bikol hymns")
   if b.count():b.click()
-  field=page.get_by_label("Search Bikol hymns by number or title",exact=True)
+  field=page.get_by_role("searchbox",name="Search Bikol hymns by number or title",exact=True)
   expect(field).to_be_visible()
-  expect(page.get_by_text("45 official entries",exact=False).first).to_be_visible()
+  expect(page.get_by_text("45 official entries",exact=False).and_(page.locator(":visible")).first).to_be_visible()
   field.fill("#16")
   candidate=page.get_by_role("button",name=re.compile(r"#16 An Paratubos Nagadan")).first
   expect(candidate).to_be_visible();snap("official-Bikol-16-search",candidate)
   candidate.click()
-  expect(page.get_by_text("Selected output edition: Bikol (Bicolano)",exact=True)).to_be_visible()
+  expect(page.get_by_text("Selected output edition: Bikol (Bicolano)",exact=True).and_(page.locator(":visible")).first).to_be_visible()
   expect(page.get_by_role("link",name="Official selected hymn source")).to_have_attribute("href","https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/behold-the-great-redeemer-die?lang=bik")
   snap("selected-Bikol-16",page.get_by_role("link",name="Official selected hymn source"))
  page.goto(ORIGIN,wait_until="networkidle")
@@ -97,7 +97,7 @@ def run(engine,browser_name,width,height):
  # Retain the selected Bikol identity when switching to the legacy English catalogue.
  select_lang(3);open_hymn("Sacrament hymn")
  button("English / Tagalog / Cebuano hymns").click()
- page.get_by_label("Search hymns by number or title",exact=True).fill("1")
+ page.get_by_role("searchbox",name="Search hymns by number or title",exact=True).fill("1")
  legacy=page.get_by_role("button",name=re.compile(r"^#1 The Morning Breaks")).first
  expect(legacy).to_be_visible();legacy.click()
  p=preview("Script");expect(p).to_contain_text("The Morning Breaks")
