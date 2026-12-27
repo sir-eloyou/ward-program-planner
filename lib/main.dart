@@ -315,19 +315,21 @@ class _PlannerHomeState extends State<PlannerHome> {
   Future<void> load() async {
     try {
       final values = await widget.store.load();
-      if (mounted)
+      if (mounted) {
         setState(() {
           programs = values;
           loading = false;
           loadError = null;
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           loadError =
               'Saved programs could not be read. No records were changed.';
           loading = false;
         });
+      }
     }
   }
 
@@ -337,10 +339,11 @@ class _PlannerHomeState extends State<PlannerHome> {
       if (mounted) setState(() => programs = next);
       return true;
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Unable to save. Please try again.')),
         );
+      }
       return false;
     }
   }
@@ -415,8 +418,9 @@ class _PlannerHomeState extends State<PlannerHome> {
         ],
       ),
     );
-    if (yes == true)
+    if (yes == true) {
       await save(programs.where((p) => p.id != program.id).toList());
+    }
   }
 
   Future<void> calendar() async {
@@ -426,11 +430,12 @@ class _PlannerHomeState extends State<PlannerHome> {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (date != null && mounted)
+    if (date != null && mounted) {
       setState(() {
         selectedDate = date;
         listTab = date.isBefore(DateUtils.dateOnly(DateTime.now())) ? 1 : 0;
       });
+    }
   }
 
   List<Program> get visiblePrograms {
@@ -438,8 +443,9 @@ class _PlannerHomeState extends State<PlannerHome> {
     final list = programs.where((p) {
       if (listTab == 2) return p.archived;
       if (p.archived) return false;
-      if (selectedDate != null)
+      if (selectedDate != null) {
         return DateUtils.isSameDay(p.date, selectedDate);
+      }
       final past = DateUtils.dateOnly(p.date).isBefore(today);
       return listTab == 1 ? past : !past;
     }).toList();
@@ -761,7 +767,11 @@ class _PlannerHeader extends StatelessWidget {
               (2, 'Templates', Icons.dashboard_customize_outlined),
             ])
               if (small)
-                Expanded(child: _nav(index, tr(context, label), icon, width))
+                Expanded(
+                  child: Center(
+                    child: _nav(index, tr(context, label), icon, width),
+                  ),
+                )
               else
                 _nav(index, tr(context, label), icon, width),
           ],
@@ -842,7 +852,7 @@ class _PlannerHeader extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         SizedBox(
-                          height: 54,
+                          height: 60,
                           child: Row(
                             children: [
                               Expanded(
@@ -888,7 +898,7 @@ class _PlannerHeader extends StatelessWidget {
     child: InkWell(
       onTap: () => onNavigate(index),
       child: Container(
-        height: 48,
+        height: 42,
         padding: const EdgeInsets.symmetric(horizontal: 3),
         decoration: BoxDecoration(
           border: Border(
@@ -916,8 +926,8 @@ class _PlannerHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
                   color: tab == index ? Colors.white : const Color(0xffcedce5),
                 ),
               ),
@@ -936,7 +946,7 @@ class _Heading extends StatelessWidget {
   final bool large;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.only(bottom: 4),
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -1069,8 +1079,8 @@ class _Hero extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'Lora',
                           fontSize: titleSize,
-                          letterSpacing: -1.2,
-                          height: 1.12,
+                          letterSpacing: -1.65,
+                          height: 1.1,
                           fontWeight: FontWeight.w500,
                           color: ink,
                         ),
@@ -1090,6 +1100,7 @@ class _Hero extends StatelessWidget {
                         ),
                         style: const TextStyle(
                           fontSize: 16,
+                          height: 1.375,
                           color: Color(0xff496073),
                         ),
                       ),
@@ -1220,6 +1231,7 @@ class _TemplateGrid extends StatelessWidget {
                           style: const TextStyle(
                             color: ink,
                             fontSize: 16,
+                            letterSpacing: -0.35,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -1522,7 +1534,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
       builder: (_) =>
           _ProgramItemDialog(item: index == null ? null : items[index]),
     );
-    if (result != null && mounted)
+    if (result != null && mounted) {
       setState(() {
         if (index == null) {
           items.add(result);
@@ -1530,6 +1542,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
           items[index] = result;
         }
       });
+    }
   }
 
   void submit() {
@@ -1783,11 +1796,12 @@ class _ProgramItemDialogState extends State<_ProgramItemDialog> {
       ),
       FilledButton(
         onPressed: () {
-          if (heading.text.trim().isNotEmpty)
+          if (heading.text.trim().isNotEmpty) {
             Navigator.pop(
               context,
               ProgramItem(heading.text.trim(), detail.text.trim()),
             );
+          }
         },
         child: const Text('Save'),
       ),

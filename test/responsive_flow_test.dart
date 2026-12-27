@@ -25,8 +25,9 @@ Future<void> visible(WidgetTester tester, Finder target) async {
         matching: find.byType(Scrollable),
       )
       .first;
-  if (target.evaluate().isEmpty)
+  if (target.evaluate().isEmpty) {
     await tester.scrollUntilVisible(target, 160, scrollable: scrollable);
+  }
   await tester.ensureVisible(target.first);
   await tester.pumpAndSettle();
 }
