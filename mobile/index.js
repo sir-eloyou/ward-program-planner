@@ -82,7 +82,8 @@ const primary = {
 };
 const Night = React.createContext(false),
   Record = React.createContext(null),
-  Submit = React.createContext(null);
+  Submit = React.createContext(null),
+  LiveLayout = React.createContext({mode:null,setMode:()=>{}});
 let root,
   goBack,
   reload,
@@ -696,9 +697,16 @@ function ProgramEntryCard({items,txt}) {
     {mix(items.slice(3),txt,"entry")}
   </View>;
 }
+function LiveSurface({night,children}) {
+  const {setMode}=useContext(LiveLayout);
+  useEffect(()=>{setMode(night?"night":"light");},[night,setMode]);
+  useEffect(()=>()=>setMode(null),[setMode]);
+  return <Night.Provider value={night}>{children}</Night.Provider>;
+}
 function Host(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
+    {mode:liveMode}=useContext(LiveLayout),
     submit = useContext(Submit),
     { width, fontScale = 1 } = useWindowDimensions();
   const items = children(raw),
@@ -762,6 +770,7 @@ function Host(p) {
       >
         <Picker
           accessibilityLabel={p["aria-label"] || caption}
+          testID={liveMode&&parent==="label"?"ward-live-language":undefined}
           enabled={!p.disabled}
           selectedValue={p.value}
           onValueChange={(v) => {
@@ -978,6 +987,7 @@ function Host(p) {
   const key = c || tag;
   const style = [
     { gap: 8, flexShrink: 1 },
+    !parent&&tag==="div"&&liveMode&&{flexGrow:1,width:"100%",gap:0},
     panel && box,
     panel && night && { backgroundColor: "#192c3d" },
     horizontal && row,
@@ -996,6 +1006,7 @@ function Host(p) {
       gap: 12,
       width: "100%", maxWidth: 1140, alignSelf:"center",
     },
+    tag === "main" && liveMode && {paddingHorizontal:0,paddingVertical:0,maxWidth:undefined,alignSelf:"stretch",flexGrow:1,gap:0},
     cls.includes("heading") && { marginTop: 6 },
     c === "controls" && { gap:8 },
     c === "week" && { gap:8,alignItems:"stretch" },
@@ -1013,10 +1024,11 @@ function Host(p) {
       borderRadius: 9,
     },
     tag === "center" && { alignItems: "center" },
-    c === "live night" && {
-      backgroundColor: "#102d44",
-      padding: 10,
-      minHeight: 750,
+    cls.includes("live") && {
+      backgroundColor: cls.includes("night")?"#102d44":paper,
+      width:"100%",alignSelf:"stretch",flexGrow:1,
+      paddingHorizontal:width<=360?12:16,
+      paddingVertical:12,gap:12,
     },
     tag === "section" && { gap: 4 },
     tag === "summary" && { flex:1,...buttonCenter,flexDirection:"row",justifyContent:"space-between", minHeight:48,minWidth:0,gap:8 },
@@ -1062,7 +1074,7 @@ function Host(p) {
     <View style={style}>{purelyInline&&hasRaw?<Text style={nativeTextStyle(effective)}>{inlineParts(items,effective)}</Text>:mix(items,effective,key)}</View>
   );
   return cls.includes("live") ? (
-    <Night.Provider value={cls.includes("night")}>{result}</Night.Provider>
+    <LiveSurface night={cls.includes("night")}>{result}</LiveSurface>
   ) : (
     result
   );
@@ -1104,6 +1116,7 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
     active = useRef(pos);
   const {height:viewportHeight,width:viewportWidth,fontScale=1}=useWindowDimensions();
   const compactToolbar=viewportWidth<380||fontScale>1.15;
+  const scrollW=Math.min(124,Math.max(82,Math.round(viewportWidth*.20))), sectionsW=Math.min(132,Math.max(96,Math.round(viewportWidth*.24)));
   const height = Math.max(180, viewportHeight * (viewportWidth < 400 ? 0.48 : 0.55));
   const dark = useContext(Night);
   useEffect(() => {
@@ -1122,21 +1135,21 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
     return () => cancelAnimationFrame(id);
   }, [playing, speed]);
   return (
-    <View style={{ gap: 8 }}>
+    <View testID="ward-prompter" style={{ gap: 10,width:"100%",alignSelf:"stretch" }}>
       {compactToolbar ? <>
-        <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
-          <View style={{flex:1,minWidth:0}}><Action label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
-          <View style={{flex:1,minWidth:0}}><Action outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
+        <View testID="ward-prompter-toolbar" style={{flexDirection:"row",alignItems:"stretch",gap:10,width:"100%"}}>
+          <View style={{flex:1,minWidth:0}}><Action layout={{width:"100%"}} label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
+          <View style={{flex:1,minWidth:0}}><Action layout={{width:"100%"}} outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
         </View>
         <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
           <Text style={[base,{color:dark?"white":ink}]}>{t("Speed|Bilis|Gikusgon")} {Math.round(speed)}</Text>
           <Slider style={{flex:1,minWidth:48}} accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")} minimumTrackTintColor={blue} thumbTintColor={blue} minimumValue={5} maximumValue={80} value={speed} onValueChange={setSpeed}/>
         </View>
-      </> : <View style={{flexDirection:"row",alignItems:"center",gap:8,flexWrap:"nowrap"}}>
-        <View style={{width:82}}><Action label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
+      </> : <View testID="ward-prompter-toolbar" style={{flexDirection:"row",alignItems:"center",gap:10,flexWrap:"nowrap",width:"100%"}}>
+        <View style={{width:scrollW}}><Action layout={{width:"100%"}} label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
         <Text style={[base,{color:dark?"white":ink}]}>{t("Speed|Bilis|Gikusgon")} {Math.round(speed)}</Text>
-        <Slider style={{flex:1,minWidth:44,maxWidth:160}} accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")} minimumTrackTintColor={blue} thumbTintColor={blue} minimumValue={5} maximumValue={80} value={speed} onValueChange={setSpeed}/>
-        <View style={{width:96}}><Action outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
+        <Slider style={{flex:1,minWidth:44}} accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")} minimumTrackTintColor={blue} thumbTintColor={blue} minimumValue={5} maximumValue={80} value={speed} onValueChange={setSpeed}/>
+        <View style={{width:sectionsW}}><Action layout={{width:"100%"}} outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
       </View>}
       <ScrollView
         ref={ref}
@@ -1705,7 +1718,8 @@ function App() {
     [error, fail] = useState(),
     [prompt, setPrompt] = useState(),
     [input, change] = useState(""),
-    [version, bump] = useState(0);
+    [version, bump] = useState(0),
+    [liveMode,setLiveMode]=useState(null);
   ask = setPrompt;
   reload = () => {
     try {
@@ -1741,15 +1755,17 @@ function App() {
   };
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
-        <StatusBar barStyle="dark-content" />
+      <LiveLayout.Provider value={{mode:liveMode,setMode:setLiveMode}}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: liveMode==="night"?"#102d44":paper }}>
+        <StatusBar barStyle={liveMode==="night"?"light-content":"dark-content"} />
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
           <ScrollView
             ref={(r) => (root = r)}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: 32 }}
+            style={{flex:1,backgroundColor:liveMode==="night"?"#102d44":paper}}
+            contentContainerStyle={{ paddingBottom: liveMode?0:32,flexGrow:liveMode?1:0 }}
           >
             <Advisory>
               <Planner key={version} data={data} />
@@ -1767,6 +1783,7 @@ function App() {
           </Dialog>
         )}
       </SafeAreaView>
+      </LiveLayout.Provider>
     </SafeAreaProvider>
   );
 }

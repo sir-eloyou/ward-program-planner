@@ -3,7 +3,7 @@ const babel = require("@babel/core"),
   React = require("react"),
   test = require("react-test-renderer");
 global.IS_REACT_ACT_ENVIRONMENT = true;
-let App, saved, clipboard='', shared='', rejectUpload=false; const posts=[];
+let App, saved, clipboard='', shared='', rejectUpload=false; const posts=[],barCalls=[];
 const {randomBytes,webcrypto}=require('node:crypto');
 const originalFetch=global.fetch;
 global.fetch=async(url,init)=>{assert.match(url,/https:\/\/ward-program-planner\.vercel\.app\/\.netlify\/functions\/program\?id=[a-f0-9]{64}/);assert.equal(init.method,'POST');assert.equal(init.headers.Origin,'https://ward-program-planner.vercel.app');posts.push(Buffer.from(init.body));return {status:rejectUpload?403:201};};
@@ -19,7 +19,7 @@ const mock = {
     Modal: "Modal",
     Switch: "Switch",
     Image: "Image",
-    StatusBar: "StatusBar",
+    StatusBar: Object.assign(()=>null,{setHidden:value=>barCalls.push(["status",value])}),
     ActivityIndicator: "ActivityIndicator",
     Share: {share:async ({message})=>{shared=message;}},
     BackHandler: { addEventListener: () => ({ remove() {} }) },
@@ -38,6 +38,7 @@ const mock = {
   "expo-linear-gradient": { LinearGradient: "LinearGradient" },
   "expo-crypto": { randomUUID: () => crypto.randomUUID(), getRandomBytesAsync:async n=>new Uint8Array(randomBytes(n)), digest:(_,key)=>webcrypto.subtle.digest("SHA-256",key), CryptoDigestAlgorithm:{SHA256:"SHA-256"} },
   "expo-clipboard": { setStringAsync: async x=>{clipboard=x;} },
+  "expo-navigation-bar": {setVisibilityAsync:async value=>barCalls.push(["navigation",value])},
   "expo-keep-awake": {
     activateKeepAwakeAsync: async () => {},
     deactivateKeepAwake() {},
@@ -108,6 +109,18 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  await tap("Copy offline link (long)");assert(clipboard.includes("#program-v1="));assert.equal(posts.length,2);
  rejectUpload=false;await tap("Copy link");assert.match(clipboard,/#s[A-Za-z0-9_-]{22}$/);assert.notEqual(clipboard,first);assert.equal(posts.length,3);
  await tap("Close");
+ await tap("Back");await tap("Conduct");
+ await tap("moon");
+ assert.equal(tree.root.findAllByType("SafeAreaView")[0].props.style.backgroundColor,"#102d44");
+ await tap("maximize");assert(barCalls.some(x=>x[0]==="status"&&x[1]===true));
+ await tap("Teleprompter");
+ const toolbar=tree.root.findByProps({testID:"ward-prompter-toolbar"});assert.equal(toolbar.props.style.width,"100%");
+ const slider=tree.root.findByType("Slider");assert.equal(slider.props.style.flex,1);assert.equal(slider.props.style.maxWidth,undefined);
+ await tap("Sections");await tap("maximize");await tap("moon");
+ assert.equal(tree.root.findAllByType("SafeAreaView")[0].props.style.backgroundColor,"#f7f9fa");
+ await tap("Edit");
+ const rootScroll=tree.root.findAllByType("ScrollView")[0];assert.equal(rootScroll.props.contentContainerStyle.paddingBottom,32);
+ console.log("PASS live root dark/light safe area, full-width prompter toolbar and flexible slider, fullscreen exit, restore normal root padding");
  await act(async()=>tree.unmount());
  console.log("PASS native Copy link, Share link, QR uses cached secure URL, copy text, no silent long fallback, explicit offline copy, retry on new document; OS services mocked");
  }finally{global.fetch=originalFetch;}
