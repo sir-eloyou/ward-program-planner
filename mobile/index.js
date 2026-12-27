@@ -1,246 +1,1588 @@
-import React,{useState,useEffect,useContext,useRef} from 'react'
-import {registerRootComponent} from 'expo'
-import {View,Text,Pressable,TextInput,ScrollView,Modal,Switch,Image,Linking,Alert,BackHandler,StatusBar,Share,useWindowDimensions,ActivityIndicator} from 'react-native'
-import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context'
-import {useFonts} from 'expo-font'
-import {SvgXml} from 'react-native-svg'
-import {LinearGradient} from 'expo-linear-gradient'
-import {Picker} from '@react-native-picker/picker'
-import {DateTimePickerAndroid} from '@react-native-community/datetimepicker'
-import Slider from '@react-native-community/slider'
-import * as Crypto from 'expo-crypto'
-import * as Clipboard from 'expo-clipboard'
-import * as Awake from 'expo-keep-awake'
-import * as Nav from 'expo-navigation-bar'
-import * as DB from 'expo-sqlite'
-import * as FS from 'expo-file-system/legacy'
-import * as Pick from 'expo-document-picker'
-import * as Sharing from 'expo-sharing'
-import * as Print from 'expo-print'
-import {gzipSync,strToU8} from 'fflate'
-import {gcm} from '@noble/ciphers/aes'
-import {fromByteArray} from 'base64-js'
-import QR from 'react-native-qrcode-svg'
-import {symbols,logo} from './art'
-const navy='#153650',ink='#173651',blue='#195176',gold='#e9c588',paper='#f7f9fa',border='#c5d2da'
-const box={backgroundColor:'white',borderRadius:12,borderWidth:1,borderColor:border,padding:14,gap:10}
-const row={flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8}
-const base={fontFamily:'Source',fontSize:16,color:ink,flexShrink:1}
-const heading={...base,fontFamily:'Lora',fontSize:22,letterSpacing:-.6}
-const primary={backgroundColor:blue,paddingHorizontal:14,paddingVertical:10,borderRadius:8,minHeight:44,justifyContent:'center',alignItems:'center'}
-const Night=React.createContext(false),Record=React.createContext(null),Submit=React.createContext(null)
-let root,goBack,reload,ask,session={},people=[],store
-const expand=new Map()
-const top=()=>root?.scrollTo({y:0,animated:false})
-const onError=e=>Alert.alert('Ward Planner',String(e.message||e))
-const askYes=title=>new Promise(done=>Alert.alert(title,undefined,[{text:'Cancel',onPress:()=>done(false)},{text:'OK',onPress:()=>done(true)}]))
-function Action({label,onPress,disabled=false,outline=false}){
- return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={[primary,outline&&{backgroundColor:'white',borderWidth:1,borderColor:border},disabled&&{opacity:.45}]}><Text style={[base,{color:outline?ink:'white',fontWeight:'600'}]}>{label}</Text></Pressable>
+import React, { useState, useEffect, useContext, useRef } from "react";
+import { registerRootComponent } from "expo";
+import {
+  View,
+  Text,
+  Pressable,
+  TextInput,
+  ScrollView,
+  Modal,
+  Switch,
+  Image,
+  Linking,
+  Alert,
+  BackHandler,
+  StatusBar,
+  Share,
+  useWindowDimensions,
+  ActivityIndicator,
+} from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { useFonts } from "expo-font";
+import { SvgXml } from "react-native-svg";
+import { LinearGradient } from "expo-linear-gradient";
+import { Picker } from "@react-native-picker/picker";
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import Slider from "@react-native-community/slider";
+import * as Crypto from "expo-crypto";
+import * as Clipboard from "expo-clipboard";
+import * as Awake from "expo-keep-awake";
+import * as Nav from "expo-navigation-bar";
+import * as DB from "expo-sqlite";
+import * as FS from "expo-file-system/legacy";
+import * as Pick from "expo-document-picker";
+import * as Sharing from "expo-sharing";
+import * as Print from "expo-print";
+import { gzipSync, strToU8 } from "fflate";
+import { gcm } from "@noble/ciphers/aes";
+import { fromByteArray } from "base64-js";
+import QR from "react-native-qrcode-svg";
+import { symbols, logo, original } from "./art";
+const navy = "#153650",
+  ink = "#173651",
+  blue = "#195176",
+  gold = "#e9c588",
+  paper = "#f7f9fa",
+  border = "#c5d2da";
+const box = {
+  backgroundColor: "white",
+  borderRadius: 12,
+  borderWidth: 1,
+  borderColor: border,
+  padding: 14,
+  gap: 10,
+};
+const row = {
+  flexDirection: "row",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 8,
+};
+const base = { fontFamily: "Source", fontSize: 16, color: ink, flexShrink: 1 };
+const heading = {
+  ...base,
+  fontFamily: "Lora",
+  fontSize: 22,
+  letterSpacing: -0.6,
+};
+const primary = {
+  backgroundColor: blue,
+  paddingHorizontal: 14,
+  paddingVertical: 10,
+  borderRadius: 8,
+  minHeight: 44,
+  justifyContent: "center",
+  alignItems: "center",
+};
+const Night = React.createContext(false),
+  Record = React.createContext(null),
+  Submit = React.createContext(null);
+let root,
+  goBack,
+  reload,
+  ask,
+  session = {},
+  people = [],
+  store;
+const expand = new Map();
+const top = () => root?.scrollTo({ y: 0, animated: false });
+const onError = (e) => Alert.alert("Ward Planner", String(e.message || e));
+const askYes = (title) =>
+  new Promise((done) =>
+    Alert.alert(title, undefined, [
+      { text: "Cancel", onPress: () => done(false) },
+      { text: "OK", onPress: () => done(true) },
+    ]),
+  );
+function Action({ label, onPress, disabled = false, outline = false }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={[
+        primary,
+        outline && {
+          backgroundColor: "white",
+          borderWidth: 1,
+          borderColor: border,
+        },
+        disabled && { opacity: 0.45 },
+      ]}
+    >
+      <Text
+        style={[base, { color: outline ? ink : "white", fontWeight: "600" }]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
-function Dialog({children,close}){
- return <Modal visible transparent animationType="fade" onRequestClose={close||(()=>{})}><View style={{flex:1,backgroundColor:'#102c45aa',justifyContent:'center',alignItems:'center',padding:16}}><View style={[box,{width:'100%',maxWidth:540,maxHeight:'90%',padding:18}]}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:12}}>{children}</ScrollView></View></View></Modal>
+function Dialog({ children, close }) {
+  return (
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={close || (() => {})}
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#102c45aa",
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 16,
+        }}
+      >
+        <View
+          style={[
+            box,
+            { width: "100%", maxWidth: 540, maxHeight: "90%", padding: 18 },
+          ]}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 12 }}
+          >
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
 }
-function Lang({value,label,onSelect}){
- const [show,set]=useState(false),langs=['English','Tagalog','Cebuano']
- return <><Pressable style={[row,{borderWidth:1,borderColor:'#678092',paddingHorizontal:10,height:44,borderRadius:24}]} accessibilityLabel={label+' — '+langs[value]} onPress={()=>set(true)}><Glyph name="globe" color="white" size={17}/><Text style={[base,{color:'white',fontSize:14}]}>{langs[value]}</Text><Glyph name="chevron-down" color={gold} size={14}/></Pressable>{show&&<Dialog close={()=>set(false)}>{langs.map((l,i)=><Action key={i} label={l} outline={i!==value} onPress={()=>{onSelect(i);set(false)}}/>)}</Dialog>}</>
+function Lang({ value, label, onSelect }) {
+  const [show, set] = useState(false),
+    langs = ["English", "Tagalog", "Cebuano"];
+  return (
+    <>
+      <Pressable
+        style={[
+          row,
+          {
+            borderWidth: 1,
+            borderColor: "#678092",
+            paddingHorizontal: 10,
+            height: 44,
+            borderRadius: 24,
+          },
+        ]}
+        accessibilityLabel={label + " — " + langs[value]}
+        onPress={() => set(true)}
+      >
+        <Glyph name="globe" color="white" size={17} />
+        <Text style={[base, { color: "white", fontSize: 14 }]}>
+          {langs[value]}
+        </Text>
+        <Glyph name="chevron-down" color={gold} size={14} />
+      </Pressable>
+      {show && (
+        <Dialog close={() => set(false)}>
+          {langs.map((l, i) => (
+            <Action
+              key={i}
+              label={l}
+              outline={i !== value}
+              onPress={() => {
+                onSelect(i);
+                set(false);
+              }}
+            />
+          ))}
+        </Dialog>
+      )}
+    </>
+  );
 }
-function Glyph({name,size=18,color}){
- const night=useContext(Night)
- return <SvgXml width={size} height={size} xml={symbols[name]} color={color||(night?'white':blue)}/>
+function Glyph({ name, size = 18, color }) {
+  const night = useContext(Night);
+  return (
+    <SvgXml
+      width={size}
+      height={size}
+      xml={symbols[name]}
+      color={color || (night ? "white" : blue)}
+    />
+  );
 }
-const icon=name=>Object.assign(props=><Glyph {...props} name={name}/>,{glyph:name})
-function Input(p){
- const [focused,focus]=useState(false)
- const change=(value,checked)=>p.onChange?.({target:{value,checked,setCustomValidity(){},reportValidity(){}}})
- if(p.type==='checkbox')return <Switch value={!!p.checked} onValueChange={v=>change(String(v),v)}/>
- if(p.type==='file')return <Action label="Restore backup" onPress={async()=>{try{const r=await Pick.getDocumentAsync({copyToCacheDirectory:true});if(!r.canceled){const uri=r.assets[0].uri;await p.onChange({target:{files:[{text:()=>FS.readAsStringAsync(uri)}]}})}}catch(e){onError(e)}}}/>
- if(['date','time'].includes(p.type))return <Action outline label={p.value||p.type} onPress={()=>{const d=new Date(p.type==='date'?p.value+'T12:00:00':'2000-01-01T'+p.value+':00');DateTimePickerAndroid.open({value:isNaN(+d)?new Date():d,mode:p.type,onChange:(event,x)=>{if(event.type==='set')change(new Date(+x-x.getTimezoneOffset()*60000).toISOString().slice(...(p.type==='date'?[0,10]:[11,16])))}})}}/>
- const area=p.tag==='textarea',num=p.type==='number'||p.inputMode==='numeric'
- return <View style={{flexGrow:1,flexShrink:1,minWidth:100,gap:4}}><TextInput accessibilityLabel={p['aria-label']||p.caption||p.placeholder} placeholder={p.placeholder} placeholderTextColor="#668096" value={String(p.value??'')} maxLength={p.maxLength} multiline={area} editable={!p.readOnly} onFocus={()=>focus(true)} onBlur={()=>setTimeout(()=>focus(false),180)} onChangeText={v=>change(num?v.replace(/[^0-9]/g,''):v)} keyboardType={num?'numeric':'default'} style={[base,box,{padding:10,minHeight:area?100:46,textAlignVertical:area?'top':'center',borderRadius:8}]}/>{focused&&p.list&&people.filter(n=>n.toLowerCase().includes(String(p.value||'').toLowerCase())).slice(0,12).map(n=><Action key={n} outline label={n} onPress={()=>{change(n);focus(false)}}/>)}</View>
+const icon = (name) =>
+  Object.assign((props) => <Glyph {...props} name={name} />, { glyph: name });
+function Input(p) {
+  const [focused, focus] = useState(false);
+  const change = (value, checked) =>
+    p.onChange?.({
+      target: { value, checked, setCustomValidity() {}, reportValidity() {} },
+    });
+  if (p.type === "checkbox")
+    return (
+      <Switch value={!!p.checked} onValueChange={(v) => change(String(v), v)} />
+    );
+  if (p.type === "file")
+    return (
+      <Action
+        label="Restore backup"
+        onPress={async () => {
+          try {
+            const r = await Pick.getDocumentAsync({
+              copyToCacheDirectory: true,
+            });
+            if (!r.canceled) {
+              const uri = r.assets[0].uri;
+              await p.onChange({
+                target: { files: [{ text: () => FS.readAsStringAsync(uri) }] },
+              });
+            }
+          } catch (e) {
+            onError(e);
+          }
+        }}
+      />
+    );
+  if (["date", "time"].includes(p.type))
+    return (
+      <Action
+        outline
+        label={p.value || p.type}
+        onPress={() => {
+          const d = new Date(
+            p.type === "date"
+              ? p.value + "T12:00:00"
+              : "2000-01-01T" + p.value + ":00",
+          );
+          DateTimePickerAndroid.open({
+            value: isNaN(+d) ? new Date() : d,
+            mode: p.type,
+            onChange: (event, x) => {
+              if (event.type === "set")
+                change(
+                  new Date(+x - x.getTimezoneOffset() * 60000)
+                    .toISOString()
+                    .slice(...(p.type === "date" ? [0, 10] : [11, 16])),
+                );
+            },
+          });
+        }}
+      />
+    );
+  const area = p.tag === "textarea",
+    num = p.type === "number" || p.inputMode === "numeric";
+  return (
+    <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 100, gap: 4 }}>
+      <TextInput
+        accessibilityLabel={p["aria-label"] || p.caption || p.placeholder}
+        placeholder={p.placeholder}
+        placeholderTextColor="#668096"
+        value={String(p.value ?? "")}
+        maxLength={p.maxLength}
+        multiline={area}
+        editable={!p.readOnly}
+        onFocus={() => focus(true)}
+        onBlur={() => setTimeout(() => focus(false), 180)}
+        onChangeText={(v) => change(num ? v.replace(/[^0-9]/g, "") : v)}
+        keyboardType={num ? "numeric" : "default"}
+        style={[
+          base,
+          box,
+          {
+            padding: 10,
+            minHeight: area ? 100 : 46,
+            textAlignVertical: area ? "top" : "center",
+            borderRadius: 8,
+          },
+        ]}
+      />
+      {focused &&
+        p.list &&
+        people
+          .filter((n) =>
+            n.toLowerCase().includes(String(p.value || "").toLowerCase()),
+          )
+          .slice(0, 12)
+          .map((n) => (
+            <Action
+              key={n}
+              outline
+              label={n}
+              onPress={() => {
+                change(n);
+                focus(false);
+              }}
+            />
+          ))}
+    </View>
+  );
 }
-function Details({p,items}){
- const id=useContext(Record),advanced=p.className==='advanced'
- const [open,set]=useState(false)
- useEffect(()=>{if(advanced){expand.set(id,()=>set(true));return()=>expand.delete(id)}},[id,advanced])
- return <Record.Provider value={p.itemId||id}><View style={[box,{padding:10}]}><Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>set(!open)} style={[row,{flexWrap:'nowrap',minHeight:38}]}><Glyph name={open?'chevron-down':'chevron-right'}/>{items[0]}</Pressable>{open&&items.slice(1)}</View></Record.Provider>
+function Details({ p, items }) {
+  const id = useContext(Record),
+    advanced = p.className === "advanced";
+  const [open, set] = useState(false);
+  useEffect(() => {
+    if (advanced) {
+      expand.set(id, () => set(true));
+      return () => expand.delete(id);
+    }
+  }, [id, advanced]);
+  return (
+    <Record.Provider value={p.itemId || id}>
+      <View style={[box, { padding: 10 }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => set(!open)}
+          style={[row, { flexWrap: "nowrap", minHeight: 38 }]}
+        >
+          <Glyph name={open ? "chevron-down" : "chevron-right"} />
+          {items[0]}
+        </Pressable>
+        {open && items.slice(1)}
+      </View>
+    </Record.Provider>
+  );
 }
-const textOf=v=>Array.isArray(v)?v.map(textOf).join(''):React.isValidElement(v)?textOf(v.props.children):typeof v==='string'||typeof v==='number'?String(v):''
-const children=v=>React.Children.toArray(v).filter(i=>i!=='')
-function mix(items,style,parent,extra={}){
- return items.map((x,i)=>React.isValidElement(x)?x.type===Host?React.cloneElement(x,{parent,...extra}):x.type.glyph?React.cloneElement(x,{color:style.color}):x:<Text key={i} style={style}>{x}</Text>)
+const textOf = (v) =>
+  Array.isArray(v)
+    ? v.map(textOf).join("")
+    : React.isValidElement(v)
+      ? textOf(v.props.children)
+      : typeof v === "string" || typeof v === "number"
+        ? String(v)
+        : "";
+const children = (v) => React.Children.toArray(v).filter((i) => i !== "");
+function mix(items, style, parent, extra = {}) {
+  return items.map((x, i) =>
+    React.isValidElement(x) ? (
+      x.type === Host ? (
+        React.cloneElement(x, { parent, ...extra })
+      ) : x.type.glyph ? (
+        React.cloneElement(x, { color: style.color })
+      ) : (
+        x
+      )
+    ) : (
+      <Text key={i} style={style}>
+        {x}
+      </Text>
+    ),
+  );
 }
-function Header({items}){
- const [brand,nav,tools]=items
- return <View style={{backgroundColor:navy,paddingHorizontal:10,paddingTop:8,gap:2}}><View style={[row,{flexWrap:'nowrap',justifyContent:'space-between'}]}>{brand}{tools}</View>{nav}</View>
+function Header({ items }) {
+  const [brand, nav, tools] = items;
+  return (
+    <View
+      style={{
+        backgroundColor: navy,
+        paddingHorizontal: 10,
+        paddingTop: 8,
+        gap: 2,
+      }}
+    >
+      <View
+        style={[row, { flexWrap: "nowrap", justifyContent: "space-between" }]}
+      >
+        {brand}
+        {tools}
+      </View>
+      {nav}
+    </View>
+  );
 }
-function Hero({items}){
- const narrow=useWindowDimensions().width<=550
- return <View style={{borderRadius:18,overflow:'hidden',backgroundColor:'#fff6e7',paddingVertical:26,paddingHorizontal:20,alignItems:'flex-start'}}>
- <Image source={require('./valley.webp')} resizeMode="cover" style={{position:'absolute',right:0,bottom:0,width:'100%',height:narrow?'66%':'85%'}}/>
- <LinearGradient start={{x:0,y:0}} end={{x:1,y:0}} colors={['#fff6e7','#fff6e700']} locations={narrow?[.1,.84]:[.28,.77]} style={{position:'absolute',inset:0}}/>
- {narrow&&<LinearGradient colors={['#fff6e7','#fff6e700']} locations={[.34,.55]} style={{position:'absolute',inset:0}}/>}
- <View style={row}><Glyph name="calendar-days" size={16} color="#896523"/><Text style={[base,{fontWeight:'700',color:'#896523',letterSpacing:.7,fontSize:11}]}>{textOf(items[0]).toUpperCase()}</Text></View>
- <Text style={[heading,{width:narrow?'93%':'65%',fontSize:narrow?31:33,letterSpacing:-1.65,lineHeight:35,marginTop:13,marginBottom:8}]}>{textOf(items[1])}</Text>
- <Text style={[base,{lineHeight:22,color:'#496073',width:narrow?'53%':'60%',marginBottom:24}]}>{textOf(items[2])}</Text>{items[3]}</View>
+function Hero({ items }) {
+  const narrow = useWindowDimensions().width <= 550;
+  return (
+    <View
+      style={{
+        borderRadius: 18,
+        overflow: "hidden",
+        backgroundColor: "#fff6e7",
+        paddingVertical: 26,
+        paddingHorizontal: 20,
+        alignItems: "flex-start",
+      }}
+    >
+      <Image
+        source={require("./valley.webp")}
+        resizeMode="cover"
+        style={{
+          position: "absolute",
+          right: 0,
+          bottom: 0,
+          width: "100%",
+          height: narrow ? "66%" : "85%",
+        }}
+      />
+      <LinearGradient
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        colors={["#fff6e7", "#fff6e700"]}
+        locations={narrow ? [0.1, 0.84] : [0.28, 0.77]}
+        style={{ position: "absolute", inset: 0 }}
+      />
+      {narrow && (
+        <LinearGradient
+          colors={["#fff6e7", "#fff6e700"]}
+          locations={[0.34, 0.55]}
+          style={{ position: "absolute", inset: 0 }}
+        />
+      )}
+      <View style={row}>
+        <Glyph name="calendar-days" size={16} color="#896523" />
+        <Text
+          style={[
+            base,
+            {
+              fontWeight: "700",
+              color: "#896523",
+              letterSpacing: 0.7,
+              fontSize: 11,
+            },
+          ]}
+        >
+          {textOf(items[0]).toUpperCase()}
+        </Text>
+      </View>
+      <Text
+        style={[
+          heading,
+          {
+            width: narrow ? "93%" : "65%",
+            fontSize: narrow ? 31 : 33,
+            letterSpacing: -1.65,
+            lineHeight: 35,
+            marginTop: 13,
+            marginBottom: 8,
+          },
+        ]}
+      >
+        {textOf(items[1])}
+      </Text>
+      <Text
+        style={[
+          base,
+          {
+            lineHeight: 22,
+            color: "#496073",
+            width: narrow ? "53%" : "60%",
+            marginBottom: 24,
+          },
+        ]}
+      >
+        {textOf(items[2])}
+      </Text>
+      {items[3]}
+    </View>
+  );
 }
-function Tiles({items}){
- const w=useWindowDimensions().width,cols=w>1000?5:w>800?3:2
- const [width,set]=useState(w-(w<=360?20:28))
- return <View onLayout={e=>set(e.nativeEvent.layout.width)} style={[row,{gap:12,alignItems:'stretch'}]}>{items.map((x,i)=>{
- const a=children(x.props.children),wide=cols===2&&items.length%2===1&&i===items.length-1
- return <Pressable key={i} accessibilityRole="button" accessibilityLabel={textOf(a[1])} onPress={x.props.onClick} style={[box,{width:wide?'100%':Math.floor((width-12*(cols-1))/cols),minHeight:wide?98:110,padding:w<=360?12:14,flexDirection:wide?'row':'column',alignItems:wide?'center':'flex-start',gap:13}]}>
- {a[0]}<Text style={[base,{fontWeight:'600',letterSpacing:-.3}]}>{textOf(a[1])}</Text><View style={{position:'absolute',top:15,right:12}}><Glyph name="chevron-right" size={16} color="#8498a8"/></View></Pressable>
- })}</View>
+function Tiles({ items }) {
+  const w = useWindowDimensions().width,
+    cols = w > 1000 ? 5 : w > 800 ? 3 : 2;
+  const [width, set] = useState(w - (w <= 360 ? 20 : 28));
+  return (
+    <View
+      onLayout={(e) => set(e.nativeEvent.layout.width)}
+      style={[row, { gap: 12, alignItems: "stretch" }]}
+    >
+      {items.map((x, i) => {
+        const a = children(x.props.children),
+          wide = cols === 2 && items.length % 2 === 1 && i === items.length - 1;
+        return (
+          <Pressable
+            key={i}
+            accessibilityRole="button"
+            accessibilityLabel={textOf(a[1])}
+            onPress={x.props.onClick}
+            style={[
+              box,
+              {
+                width: wide
+                  ? "100%"
+                  : Math.floor((width - 12 * (cols - 1)) / cols),
+                minHeight: wide ? 98 : 110,
+                padding: w <= 360 ? 12 : 14,
+                flexDirection: wide ? "row" : "column",
+                alignItems: wide ? "center" : "flex-start",
+                gap: 13,
+              },
+            ]}
+          >
+            {a[0]}
+            <Text style={[base, { fontWeight: "600", letterSpacing: -0.3 }]}>
+              {textOf(a[1])}
+            </Text>
+            <View style={{ position: "absolute", top: 15, right: 12 }}>
+              <Glyph name="chevron-right" size={16} color="#8498a8" />
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
-function Host(p){
- const {tag,children:raw,className:c='',parent,caption}=p
- const night=useContext(Night),submit=useContext(Submit),{width}=useWindowDimensions()
- const items=children(raw),cls=c.split(' '),color=night?'#f4f7fa':ink,txt={...base,color},dark=parent==='tools'||parent==='nav'||c==='brand'
- if(tag==='option'||tag==='style'||tag==='datalist')return null
- if(tag==='header')return <Header items={children(items[0].props.children)}/>
- if(c==='hero')return <Hero items={items}/>
- if(c==='cards')return <Tiles items={items}/>
- if(tag==='input'||tag==='textarea')return <Input {...p}/>
- if(tag==='select')return <View style={{minWidth:140,flexShrink:1,borderRadius:8,borderWidth:1,borderColor:border,backgroundColor:'white'}}><Picker accessibilityLabel={p['aria-label']||caption} enabled={!p.disabled} selectedValue={p.value} onValueChange={v=>{if(v!==p.value&&v!=='')p.onChange({target:{value:String(v)}})}} style={{color:ink}}>{items.map((o,i)=><Picker.Item key={i} enabled={!o.props.disabled} value={o.props.value??textOf(o)} label={textOf(o)}/>)}</Picker></View>
- if(tag==='dialog')return <Dialog close={p.onClose}>{items}</Dialog>
- if(tag==='details')return <Details p={p} items={items}/>
- if(tag==='img')return <SvgXml xml={logo} width={44} height={44}/>
- if(tag==='i'&&c.startsWith('tone')){
- let i=Number(c.slice(-1))
- return <View style={{borderRadius:12,width:46,height:46,alignItems:'center',justifyContent:'center',backgroundColor:['#e7f1fb','#f9efdb','#e3f2ec','#efebfb','#fcece5'][i]}}>{React.cloneElement(items[0],{color:['#275f92','#a07123','#307c67','#7253a0','#aa593e'][i]})}</View>
- }
- if(tag==='button'||tag==='a'){
- const label=p['aria-label']||p.title||textOf(items).trim()||items[0]?.type?.glyph||'Action'
- const run=()=>{try{Promise.resolve(p.href?link(p):p.onClick?p.onClick({stopPropagation(){}}):submit?.({preventDefault(){}})).catch(onError)}catch(e){onError(e)}}
- if(c==='brand')return <Pressable accessibilityLabel={label} onPress={run} style={[row,{gap:2,flexWrap:'nowrap',flexShrink:1}]}><SvgXml xml={logo} width={35} height={35}/><Text numberOfLines={1} style={[heading,{color:'white',fontSize:17}]}>{label}</Text></Pressable>
- const nav=parent==='nav',active=c==='on',linkStyle=tag==='a'||c==='link',solid=c==='primary'||c==='apk-download'
- const tone=solid||dark?(nav&&!active?'#cedce5':'white'):linkStyle?'#256185':color
- const displayed=nav&&width<=550?items.filter(x=>!x?.type?.glyph):items
- return <Pressable accessibilityLabel={label} accessibilityRole={tag==='a'?'link':'button'} disabled={p.disabled} onPress={run} style={({pressed})=>[row,{gap:5,flexShrink:1,justifyContent:'center',minHeight:linkStyle?28:42,paddingHorizontal:linkStyle||dark?3:9,paddingVertical:5,borderRadius:8,opacity:p.disabled?.42:pressed?.7:1},(solid||active&&!nav||c==='outline')&&{backgroundColor:solid?'#173f60':night?'#36526b':'white'},c==='outline'&&{borderWidth:1,borderColor:border},nav&&{borderRadius:0,borderBottomWidth:3,borderBottomColor:active?gold:'transparent'},solid&&{paddingHorizontal:13,minHeight:44}]}>
- {mix(displayed,{...txt,fontSize:nav||linkStyle||parent==='tabs'?14:15,fontWeight:'600',color:tone},'button')}</Pressable>
- }
- if(tag==='br')return <View style={{width:'100%'}}/>
- if(tag==='form')return <Submit.Provider value={p.onSubmit}><View style={row}>{mix(items,txt,'form')}</View></Submit.Provider>
- if(tag==='label'){
- const check=items.some(x=>x?.props?.type==='checkbox')
- return <View style={check?{...row,flexWrap:'nowrap',flexShrink:1}:{gap:5,minWidth:100,flexShrink:1}}>{mix(items,{...txt,fontSize:15,fontWeight:'500'},'label',{caption:textOf(items)})}</View>
- }
- if(tag==='h1'||tag==='h2')return <Text style={[heading,{color,fontSize:tag==='h1'?29:22}]}>{textOf(items)}</Text>
- if(tag==='article')return <View style={[box,{borderColor:gold,padding:21,backgroundColor:night?'#192c3d':'white'}]}>{mix(items,txt,'article')}</View>
- const panel=cls.includes('panel')||c==='entry'||c==='itemScript'||c==='reading'
- const horizontal=cls.includes('bar')||['nav','buttons','tabs','tools','week','editions','menu','timer'].includes(c)||tag==='nav'
- const key=c||tag
- const style=[{gap:8,flexShrink:1},panel&&box,panel&&night&&{backgroundColor:'#192c3d'},horizontal&&row,cls.includes('bar')&&{justifyContent:'space-between'},tag==='nav'&&{justifyContent:'space-around',flexWrap:'nowrap'},c==='tools'&&{flexWrap:'nowrap',gap:4},c==='tabs'&&{backgroundColor:night?'#22394c':'#e9eef2',borderRadius:10,padding:4,gap:1},tag==='main'&&{paddingHorizontal:width<=360?10:14,paddingVertical:20,gap:14},cls.includes('heading')&&{marginTop:10},tag==='footer'&&{padding:15,marginTop:24,alignItems:'center'},c==='planner-footer-contact'&&{alignItems:'center'},c==='day'&&{alignSelf:'flex-start',padding:8,backgroundColor:'#e7f1fb',borderRadius:9},tag==='center'&&{alignItems:'center'},c==='live night'&&{backgroundColor:'#102d44',padding:10,minHeight:750},tag==='section'&&{gap:4},tag==='summary'&&{flex:1},c==='pad'&&{gap:12},c==='reading'&&{gap:18}]
- const font=[txt,tag==='small'||c==='fieldHelp'?{fontSize:13,color:night?'#cee2ed':'#546d81'}:{},tag==='strong'||tag==='b'?{fontWeight:'700'}:{},tag==='em'?{fontStyle:'italic',color:night?gold:'#896523'}:{},p.style?.fontSize?{fontFamily:'Lora',fontSize:p.style.fontSize,lineHeight:p.style.fontSize*1.45}:{},parent==='planner-footer-contact'?{fontSize:14,textAlign:'center'}:{}]
- const result=<View style={style}>{mix(items,Object.assign({},...font),key)}</View>
- return cls.includes('live')?<Night.Provider value={cls.includes('night')}>{result}</Night.Provider>:result
+function Host(p) {
+  const { tag, children: raw, className: c = "", parent, caption } = p;
+  const night = useContext(Night),
+    submit = useContext(Submit),
+    { width } = useWindowDimensions();
+  const items = children(raw),
+    cls = c.split(" "),
+    color = night ? "#f4f7fa" : ink,
+    txt = { ...base, color },
+    dark = parent === "tools" || parent === "nav" || c === "brand";
+  if (tag === "option" || tag === "style" || tag === "datalist") return null;
+  if (tag === "header")
+    return <Header items={children(items[0].props.children)} />;
+  if (c === "hero") return <Hero items={items} />;
+  if (c === "cards") return <Tiles items={items} />;
+  if (tag === "input" || tag === "textarea") return <Input {...p} />;
+  if (tag === "select")
+    return (
+      <View
+        style={{
+          minWidth: 140,
+          flexShrink: 1,
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: border,
+          backgroundColor: "white",
+        }}
+      >
+        <Picker
+          accessibilityLabel={p["aria-label"] || caption}
+          enabled={!p.disabled}
+          selectedValue={p.value}
+          onValueChange={(v) => {
+            if (v !== p.value && v !== "")
+              p.onChange({ target: { value: String(v) } });
+          }}
+          style={{ color: ink }}
+        >
+          {items.map((o, i) => (
+            <Picker.Item
+              key={i}
+              enabled={!o.props.disabled}
+              value={o.props.value ?? textOf(o)}
+              label={textOf(o)}
+            />
+          ))}
+        </Picker>
+      </View>
+    );
+  if (tag === "dialog") return <Dialog close={p.onClose}>{items}</Dialog>;
+  if (tag === "details") return <Details p={p} items={items} />;
+  if (tag === "img") return <SvgXml xml={logo} width={44} height={44} />;
+  if (tag === "i" && c.startsWith("tone")) {
+    let i = Number(c.slice(-1));
+    return (
+      <View
+        style={{
+          borderRadius: 12,
+          width: 46,
+          height: 46,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: [
+            "#e7f1fb",
+            "#f9efdb",
+            "#e3f2ec",
+            "#efebfb",
+            "#fcece5",
+          ][i],
+        }}
+      >
+        {React.cloneElement(items[0], {
+          color: ["#275f92", "#a07123", "#307c67", "#7253a0", "#aa593e"][i],
+        })}
+      </View>
+    );
+  }
+  if (tag === "button" || tag === "a") {
+    const label =
+      p["aria-label"] ||
+      p.title ||
+      textOf(items).trim() ||
+      items[0]?.type?.glyph ||
+      "Action";
+    const run = () => {
+      try {
+        Promise.resolve(
+          p.href
+            ? link(p)
+            : p.onClick
+              ? p.onClick({ stopPropagation() {} })
+              : submit?.({ preventDefault() {} }),
+        ).catch(onError);
+      } catch (e) {
+        onError(e);
+      }
+    };
+    if (c === "brand")
+      return (
+        <Pressable
+          accessibilityLabel={label}
+          onPress={run}
+          style={[row, { gap: 2, flexWrap: "nowrap", flexShrink: 1 }]}
+        >
+          <SvgXml xml={logo} width={35} height={35} />
+          <Text
+            numberOfLines={1}
+            style={[heading, { color: "white", fontSize: 17 }]}
+          >
+            {label}
+          </Text>
+        </Pressable>
+      );
+    const nav = parent === "nav",
+      active = c === "on",
+      linkStyle = tag === "a" || c === "link",
+      solid = c === "primary" || c === "apk-download";
+    const tone =
+      solid || dark
+        ? nav && !active
+          ? "#cedce5"
+          : "white"
+        : linkStyle
+          ? "#256185"
+          : color;
+    const displayed =
+      nav && width <= 550 ? items.filter((x) => !x?.type?.glyph) : items;
+    return (
+      <Pressable
+        accessibilityLabel={label}
+        accessibilityRole={tag === "a" ? "link" : "button"}
+        disabled={p.disabled}
+        onPress={run}
+        style={({ pressed }) => [
+          row,
+          {
+            gap: 5,
+            flexShrink: 1,
+            justifyContent: "center",
+            minHeight: linkStyle ? 28 : 42,
+            paddingHorizontal: linkStyle || dark ? 3 : 9,
+            paddingVertical: 5,
+            borderRadius: 8,
+            opacity: p.disabled ? 0.42 : pressed ? 0.7 : 1,
+          },
+          (solid || (active && !nav) || c === "outline") && {
+            backgroundColor: solid ? "#173f60" : night ? "#36526b" : "white",
+          },
+          c === "outline" && { borderWidth: 1, borderColor: border },
+          nav && {
+            borderRadius: 0,
+            borderBottomWidth: 3,
+            borderBottomColor: active ? gold : "transparent",
+          },
+          solid && { paddingHorizontal: 13, minHeight: 44 },
+        ]}
+      >
+        {mix(
+          displayed,
+          {
+            ...txt,
+            fontSize: nav || linkStyle || parent === "tabs" ? 14 : 15,
+            fontWeight: "600",
+            color: tone,
+          },
+          "button",
+        )}
+      </Pressable>
+    );
+  }
+  if (tag === "br") return <View style={{ width: "100%" }} />;
+  if (tag === "form")
+    return (
+      <Submit.Provider value={p.onSubmit}>
+        <View style={row}>{mix(items, txt, "form")}</View>
+      </Submit.Provider>
+    );
+  if (tag === "label") {
+    const check = items.some((x) => x?.props?.type === "checkbox");
+    return (
+      <View
+        style={
+          check
+            ? { ...row, flexWrap: "nowrap", flexShrink: 1 }
+            : { gap: 5, minWidth: 100, flexShrink: 1 }
+        }
+      >
+        {mix(items, { ...txt, fontSize: 15, fontWeight: "500" }, "label", {
+          caption: textOf(items),
+        })}
+      </View>
+    );
+  }
+  if (tag === "h1" || tag === "h2")
+    return (
+      <Text style={[heading, { color, fontSize: tag === "h1" ? 29 : 22 }]}>
+        {textOf(items)}
+      </Text>
+    );
+  if (tag === "article")
+    return <Paper program={p.program}>{mix(items, txt, "article")}</Paper>;
+  const panel =
+    cls.includes("panel") ||
+    c === "entry" ||
+    c === "itemScript" ||
+    c === "reading";
+  const horizontal =
+    cls.includes("bar") ||
+    [
+      "nav",
+      "buttons",
+      "tabs",
+      "tools",
+      "week",
+      "editions",
+      "menu",
+      "timer",
+    ].includes(c) ||
+    tag === "nav";
+  const key = c || tag;
+  const style = [
+    { gap: 8, flexShrink: 1 },
+    panel && box,
+    panel && night && { backgroundColor: "#192c3d" },
+    horizontal && row,
+    cls.includes("bar") && { justifyContent: "space-between" },
+    tag === "nav" && { justifyContent: "space-around", flexWrap: "nowrap" },
+    c === "tools" && { flexWrap: "nowrap", gap: 4 },
+    c === "tabs" && {
+      backgroundColor: night ? "#22394c" : "#e9eef2",
+      borderRadius: 10,
+      padding: 4,
+      gap: 1,
+    },
+    tag === "main" && {
+      paddingHorizontal: width <= 360 ? 10 : 14,
+      paddingVertical: 20,
+      gap: 14,
+    },
+    cls.includes("heading") && { marginTop: 10 },
+    tag === "footer" && { padding: 15, marginTop: 24, alignItems: "center" },
+    c === "planner-footer-contact" && { alignItems: "center" },
+    c === "day" && {
+      alignSelf: "flex-start",
+      padding: 8,
+      backgroundColor: "#e7f1fb",
+      borderRadius: 9,
+    },
+    tag === "center" && { alignItems: "center" },
+    c === "live night" && {
+      backgroundColor: "#102d44",
+      padding: 10,
+      minHeight: 750,
+    },
+    tag === "section" && { gap: 4 },
+    tag === "summary" && { flex: 1 },
+    c === "pad" && { gap: 12 },
+    c === "reading" && { gap: 18 },
+  ];
+  const font = [
+    txt,
+    tag === "small" || c === "fieldHelp"
+      ? { fontSize: 13, color: night ? "#cee2ed" : "#546d81" }
+      : {},
+    tag === "strong" || tag === "b" ? { fontWeight: "700" } : {},
+    tag === "em"
+      ? { fontStyle: "italic", color: night ? gold : "#896523" }
+      : {},
+    p.style?.fontSize
+      ? {
+          fontFamily: "Lora",
+          fontSize: p.style.fontSize,
+          lineHeight: p.style.fontSize * 1.45,
+        }
+      : {},
+    parent === "planner-footer-contact"
+      ? { fontSize: 14, textAlign: "center" }
+      : {},
+  ];
+  const result = (
+    <View style={style}>{mix(items, Object.assign({}, ...font), key)}</View>
+  );
+  return cls.includes("live") ? (
+    <Night.Provider value={cls.includes("night")}>{result}</Night.Provider>
+  ) : (
+    result
+  );
 }
-const jsx=(type,props={},key)=>{
- const {ref,...rest}=props
- if(typeof type==='string')return React.createElement(Host,{...rest,key,tag:type})
- return React.createElement(type,{...rest,key})
+const jsx = (type, props = {}, key) => {
+  const { ref, ...rest } = props;
+  if (Array.isArray(rest.children))
+    rest.children = React.Children.toArray(rest.children);
+  if (typeof type === "string")
+    return React.createElement(Host, { ...rest, key, tag: type });
+  return React.createElement(type, { ...rest, key });
+};
+const { frames, marks, styleOf, corners, logos } = require("./design");
+function SymbolMark({ program }) {
+  const { mark } = styleOf(program);
+  if (mark === 6) return null;
+  if (mark)
+    return (
+      <View style={{ alignSelf: "center" }}>
+        <SvgXml xml={logos[mark]} width={58} height={58} />
+      </View>
+    );
+  return (
+    <Image
+      resizeMode="contain"
+      source={require("./church-symbol.png")}
+      style={{ alignSelf: "center", width: 48, height: 68 }}
+    />
+  );
 }
-function SymbolMark(){return <Image resizeMode="contain" source={require('./church-symbol.png')} style={{alignSelf:'center',width:48,height:68}}/>}
-function Prompter({blocks,pos,move,t,size,roles,exit}){
- const [playing,play]=useState(false),[speed,setSpeed]=useState(24)
- const ref=useRef(),offset=useRef(0),end=useRef(0),ys=useRef([]),initial=useRef(pos),active=useRef(pos)
- const height=Math.max(200,useWindowDimensions().height*.53)
- const dark=useContext(Night)
- useEffect(()=>{if(!playing)return;let last=Date.now(),id
- function advance(){const now=Date.now();offset.current+=speed*Math.min(now-last,100)/1000;last=now
- ref.current?.scrollTo({y:offset.current,animated:false})
- if(offset.current>=end.current)play(false);else id=requestAnimationFrame(advance)}
- id=requestAnimationFrame(advance);return()=>cancelAnimationFrame(id)},[playing,speed])
- return <View style={{gap:8}}><View style={row}><Action label={t(playing?'Pause|Ihinto|Hunong':'Scroll|Simulan|Sugdi')} onPress={()=>play(!playing)}/><Text style={[base,{color:dark?'white':ink}]}>{t('Speed|Bilis|Gikusgon')} {Math.round(speed)}</Text><Slider style={{width:110}} minimumValue={5} maximumValue={80} value={speed} onValueChange={setSpeed}/><Action outline label={t('Sections|Mga bahagi|Mga bahin')} onPress={exit}/></View>
- <ScrollView ref={ref} nestedScrollEnabled style={{height}} contentContainerStyle={{paddingBottom:height*.72}} onTouchStart={()=>play(false)} onContentSizeChange={(_,h)=>{end.current=h-height;if(initial.current!==null&&ys.current[initial.current]!=null){offset.current=ys.current[initial.current];ref.current?.scrollTo({y:offset.current,animated:false});initial.current=null}}} scrollEventThrottle={32} onScroll={e=>{const y=e.nativeEvent.contentOffset.y;if(!playing)offset.current=y;let i=0;while(ys.current[i+1]<=y+50)i++;if(i!==active.current){active.current=i;move(i)}}}>
- {blocks.map((b,i)=>{let parts=[b.text||''];for(const name of [b.name,b.pair?.name,...(b.more||[]),...roles].filter(x=>x?.trim()).sort((a,b)=>b.length-a.length))parts=parts.flatMap(x=>typeof x==='string'?x.split(name).flatMap((v,j)=>j?[{name},v]:[v]):[x])
- return <View key={b.id} onLayout={e=>ys.current[i]=e.nativeEvent.layout.y} style={{padding:12,gap:8,borderLeftWidth:3,borderColor:i===pos?gold:'transparent'}}><Text style={[base,{color:dark?gold:blue}]}>{b.label}</Text>{!!b.cue&&<Text style={{color:dark?gold:'#896523'}}>{b.cue}</Text>}<Text style={[heading,{fontSize:size,lineHeight:size*1.45,color:dark?'white':ink}]}>{parts.map((v,j)=>typeof v==='string'?v:<Text key={j} style={{fontWeight:'bold',color:dark?gold:blue}}>{v.name}</Text>)}</Text><Text style={{color:dark?gold:blue}}>{b.notes}</Text></View>})}</ScrollView></View>
+function Prompter({ blocks, pos, move, t, size, roles, exit }) {
+  const [playing, play] = useState(false),
+    [speed, setSpeed] = useState(24);
+  const ref = useRef(),
+    offset = useRef(0),
+    end = useRef(0),
+    ys = useRef([]),
+    initial = useRef(pos),
+    active = useRef(pos);
+  const height = Math.max(200, useWindowDimensions().height * 0.53);
+  const dark = useContext(Night);
+  useEffect(() => {
+    if (!playing) return;
+    let last = Date.now(),
+      id;
+    function advance() {
+      const now = Date.now();
+      offset.current += (speed * Math.min(now - last, 100)) / 1000;
+      last = now;
+      ref.current?.scrollTo({ y: offset.current, animated: false });
+      if (offset.current >= end.current) play(false);
+      else id = requestAnimationFrame(advance);
+    }
+    id = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(id);
+  }, [playing, speed]);
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={row}>
+        <Action
+          label={t(playing ? "Pause|Ihinto|Hunong" : "Scroll|Simulan|Sugdi")}
+          onPress={() => play(!playing)}
+        />
+        <Text style={[base, { color: dark ? "white" : ink }]}>
+          {t("Speed|Bilis|Gikusgon")} {Math.round(speed)}
+        </Text>
+        <Slider
+          style={{ width: 110 }}
+          minimumValue={5}
+          maximumValue={80}
+          value={speed}
+          onValueChange={setSpeed}
+        />
+        <Action
+          outline
+          label={t("Sections|Mga bahagi|Mga bahin")}
+          onPress={exit}
+        />
+      </View>
+      <ScrollView
+        ref={ref}
+        nestedScrollEnabled
+        style={{ height }}
+        contentContainerStyle={{ paddingBottom: height * 0.72 }}
+        onTouchStart={() => play(false)}
+        onContentSizeChange={(_, h) => {
+          end.current = h - height;
+          if (initial.current !== null && ys.current[initial.current] != null) {
+            offset.current = ys.current[initial.current];
+            ref.current?.scrollTo({ y: offset.current, animated: false });
+            initial.current = null;
+          }
+        }}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          if (!playing) offset.current = y;
+          let i = 0;
+          while (ys.current[i + 1] <= y + 50) i++;
+          if (i !== active.current) {
+            active.current = i;
+            move(i);
+          }
+        }}
+      >
+        {blocks.map((b, i) => {
+          let parts = [b.text || ""];
+          for (const name of [b.name, b.pair?.name, ...(b.more || []), ...roles]
+            .filter((x) => x?.trim())
+            .sort((a, b) => b.length - a.length))
+            parts = parts.flatMap((x) =>
+              typeof x === "string"
+                ? x.split(name).flatMap((v, j) => (j ? [{ name }, v] : [v]))
+                : [x],
+            );
+          return (
+            <View
+              key={b.id}
+              onLayout={(e) => (ys.current[i] = e.nativeEvent.layout.y)}
+              style={{
+                padding: 12,
+                gap: 8,
+                borderLeftWidth: 3,
+                borderColor: i === pos ? gold : "transparent",
+              }}
+            >
+              <Text style={[base, { color: dark ? gold : blue }]}>
+                {b.label}
+              </Text>
+              {!!b.cue && (
+                <Text style={{ color: dark ? gold : "#896523" }}>{b.cue}</Text>
+              )}
+              <Text
+                style={[
+                  heading,
+                  {
+                    fontSize: size,
+                    lineHeight: size * 1.45,
+                    color: dark ? "white" : ink,
+                  },
+                ]}
+              >
+                {parts.map((v, j) =>
+                  typeof v === "string" ? (
+                    v
+                  ) : (
+                    <Text
+                      key={j}
+                      style={{ fontWeight: "bold", color: dark ? gold : blue }}
+                    >
+                      {v.name}
+                    </Text>
+                  ),
+                )}
+              </Text>
+              <Text style={{ color: dark ? gold : blue }}>{b.notes}</Text>
+            </View>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
 }
-async function saveFile(name,uri,mime){
- const saf=FS.StorageAccessFramework,permission=await saf.requestDirectoryPermissionsAsync()
- if(!permission.granted)return
- const to=await saf.createFileAsync(permission.directoryUri,name,mime)
- await FS.writeAsStringAsync(to,await FS.readAsStringAsync(uri,{encoding:'base64'}),{encoding:'base64'})
+function Paper({ children, program }) {
+  const { frame } = styleOf(program),
+    night = useContext(Night),
+    corner = frame ? corners[frame] : original;
+  return (
+    <View
+      style={[
+        box,
+        {
+          borderWidth: 1,
+          borderColor: frame === 6 ? gold : navy,
+          borderRadius: 0,
+          borderLeftWidth: frame === 6 ? 0 : 1,
+          borderRightWidth: frame === 6 ? 0 : 1,
+          paddingHorizontal: 18,
+          paddingVertical: 35,
+          backgroundColor: night ? "#192c3d" : "white",
+        },
+      ]}
+    >
+      {frame !== 1 && frame !== 6 && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            inset: 4,
+            borderColor: gold,
+            borderWidth: 1,
+          }}
+        />
+      )}
+      {!!corner &&
+        [0, 1, 2, 3].map((i) => (
+          <View
+            key={i}
+            style={{
+              position: "absolute",
+              [i < 2 ? "top" : "bottom"]: 6,
+              [i % 2 ? "right" : "left"]: 6,
+              transform: [
+                { scaleX: i % 2 ? -1 : 1 },
+                { scaleY: i < 2 ? 1 : -1 },
+              ],
+            }}
+          >
+            <SvgXml xml={corner} width={31} height={31} />
+          </View>
+        ))}
+      {children}
+    </View>
+  );
 }
-async function link(p){
- if(p.download==='ward-backup.json'){
- const uri=FS.cacheDirectory+p.download
- await FS.writeAsStringAsync(uri,decodeURIComponent(p.href.split(',')[1]))
- try{await saveFile(p.download,uri,'application/json')}finally{await FS.deleteAsync(uri,{idempotent:true})}
- }else await Linking.openURL(p.href)
+function Design({ program, save, t }) {
+  const [open, set] = useState(false);
+  return (
+    <View style={box}>
+      <Action
+        outline
+        label={t("Program design|Disenyo ng programa|Disenyo sa programa")}
+        onPress={() => set(!open)}
+      />
+      {open &&
+        ["frame", "mark"].map((key, k) => (
+          <View key={key}>
+            <Text style={heading}>
+              {k
+                ? t("Decorative symbol|Simbolo|Simbolo")
+                : t("Border|Bordura|Bordura")}
+            </Text>
+            <View style={row}>
+              {(k ? marks : frames).map((name, i) => {
+                const active = styleOf(program)[key] === i,
+                  art = k ? logos[i] : i ? corners[i] : original;
+                return (
+                  <Pressable
+                    key={i}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={name}
+                    onPress={() => {
+                      program.paperStyle = { ...program.paperStyle, [key]: i };
+                      save();
+                    }}
+                    style={[
+                      box,
+                      {
+                        width: "47%",
+                        alignItems: "center",
+                        padding: 8,
+                        backgroundColor: active ? "#e7f1fb" : "white",
+                        borderColor: active ? blue : border,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={{
+                        width: 36,
+                        height: 42,
+                        borderWidth: k ? 0 : 1,
+                        borderColor: navy,
+                        borderLeftWidth: k || i === 6 ? 0 : 1,
+                        borderRightWidth: k || i === 6 ? 0 : 1,
+                      }}
+                    >
+                      {!k && i !== 1 && i !== 6 && (
+                        <View
+                          style={{
+                            position: "absolute",
+                            inset: 3,
+                            borderWidth: 1,
+                            borderColor: gold,
+                          }}
+                        />
+                      )}
+                      {art ? (
+                        <SvgXml
+                          xml={art}
+                          width={k ? 36 : 23}
+                          height={k ? 40 : 23}
+                        />
+                      ) : k && i === 0 ? (
+                        <Image
+                          source={require("./church-symbol.png")}
+                          style={{ width: 36, height: 40 }}
+                          resizeMode="contain"
+                        />
+                      ) : null}
+                    </View>
+                    <Text style={[base, { fontSize: 14 }]}>{name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ))}
+    </View>
+  );
 }
-const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
-function markup(node){
- if(!React.isValidElement(node))return esc(node)
- const tag=node.props.tag
- if(!tag)return ''
- return '<'+tag+'>'+children(node.props.children).map(markup).join('')+'</'+tag+'>'
+async function saveFile(name, uri, mime) {
+  const saf = FS.StorageAccessFramework,
+    permission = await saf.requestDirectoryPermissionsAsync();
+  if (!permission.granted) return;
+  const to = await saf.createFileAsync(permission.directoryUri, name, mime);
+  await FS.writeAsStringAsync(
+    to,
+    await FS.readAsStringAsync(uri, { encoding: "base64" }),
+    { encoding: "base64" },
+  );
 }
-async function printable(content,size='A4',half=false){
- const {Asset}=require('expo-asset')
- const file=await Asset.fromModule(require('./church-symbol.png')).downloadAsync()
- const img=await FS.readAsStringAsync(file.localUri,{encoding:'base64'})
- const copy='<article><center><img height="66" src="data:image/png;base64,'+img+'"/></center>'+content+'</article>'
- const html='<!doctype html><html><head><meta charset="utf-8"><style>@page{size:'+size+(half?' landscape':' portrait')+';margin:10mm}body{font-family:serif;color:#173651;margin:0;display:flex;gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}</style></head><body>'+copy+(half?copy:'')+'</body></html>'
- const [width,height]=size==='Letter'?[612,792]:[595,842]
- return {html,width:half?height:width,height:half?width:height}
+async function link(p) {
+  if (p.download === "ward-backup.json") {
+    const uri = FS.cacheDirectory + p.download;
+    await FS.writeAsStringAsync(uri, decodeURIComponent(p.href.split(",")[1]));
+    try {
+      await saveFile(p.download, uri, "application/json");
+    } finally {
+      await FS.deleteAsync(uri, { idempotent: true });
+    }
+  } else await Linking.openURL(p.href);
 }
-const origin='https://ward-program-planner.vercel.app'
-const b64=a=>fromByteArray(a).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
-async function shortLink(raw){
- if(raw.length>200000)throw Error('Too long')
- const key=await Crypto.getRandomBytesAsync(16),nonce=await Crypto.getRandomBytesAsync(12)
- const digest=await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256,key)
- const id=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')
- const bytes=gcm(key,nonce).encrypt(gzipSync(raw)),body=new Uint8Array(bytes.length+12);body.set(nonce);body.set(bytes,12)
- const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),12000)
- try{const r=await fetch(origin+'/.netlify/functions/program?id='+id,{method:'POST',body:body.buffer,headers:{'Content-Type':'application/octet-stream'},signal:abort.signal});if(r.status!==201)throw Error('Offline');return origin+'/#s'+b64(key)}finally{clearTimeout(timeout)}
+const esc = (s) =>
+  String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+function markup(node) {
+  if (!React.isValidElement(node)) return esc(node);
+  const tag = node.props.tag;
+  if (!tag) return "";
+  return (
+    "<" +
+    tag +
+    ">" +
+    children(node.props.children).map(markup).join("") +
+    "</" +
+    tag +
+    ">"
+  );
 }
-function SharePanel({t,langs,initial,makeDoc,close}){
- const [script,set]=useState(false),[lang,choose]=useState(initial),[message,notify]=useState(''),[busy,wait]=useState(false),[qr,toggle]=useState(false),[links,cache]=useState({})
- const code=useRef(),doc=makeDoc(script,lang),key=JSON.stringify(doc)
- const raw=strToU8(key),encoded=b64(gzipSync(raw,{mtime:0})),full=encoded.length<=12000&&raw.length<=200000?origin+'/#program-v1='+encoded:'',url=links[key]||full
- const text=[doc.title,doc.meta,...doc.rows.map(r=>r.filter(Boolean).join(script?'\n':' — '))].join('\n\n')
- async function act(fn){if(busy)return;wait(true);notify('');try{await fn()}catch(e){onError(e)}finally{wait(false)}}
- async function send(share){
- let target=links[key];if(!target){try{target=await shortLink(raw);cache({...links,[key]:target})}catch{target=full;notify('Short link unavailable. Using full link.')}}
- if(!target)return notify('Use PDF or text.')
- if(share)await Share.share({message:target});else{await Clipboard.setStringAsync(target);notify(target===full?'Copied · Full link':'Copied')}
- }
- async function pdf(share){
- const opts=await printable('<center><h2>'+esc(doc.title)+'</h2>'+esc(doc.meta)+'</center>'+doc.rows.map(([a,b])=>'<section><b>'+esc(a)+'</b><div>'+esc(b)+'</div></section>').join(''))
- const file=await Print.printToFileAsync(opts)
- if(share)await Sharing.shareAsync(file.uri,{mimeType:'application/pdf'})
- else await saveFile(script?'conducting-script.pdf':'program.pdf',file.uri,'application/pdf')
- }
- return <Dialog close={close}><View style={[row,{justifyContent:'space-between'}]}><Text style={heading}>{t('Share|Ibahagi|Ipaambit')}</Text><Action label="Close" outline onPress={close}/></View>
- <View style={row}>{['Handout|Polyeto|Handout','Conductor’s script|Iskrip ng nangangasiwa|Iskrip sa tigpahigayon'].map((l,i)=><Action key={i} label={t(l)} disabled={busy} outline={script!==!!i} onPress={()=>{set(!!i);notify('')}}/>)}</View>
- <Picker enabled={!busy} selectedValue={lang} onValueChange={choose}>{langs.map((l,i)=><Picker.Item value={i} key={i} label={l}/>)}</Picker>
- {script&&<Text style={base}>{t('For the conductor only. Check business and custom remarks below. Private notes are excluded.|Para lamang sa nangangasiwa. Suriin ang iskrip. Hindi kasama ang pribadong tala.|Alang lang sa tigpahigayon. Susiha ang iskrip. Wala gilakip ang pribadong nota.')}</Text>}
- <Text style={base}>{t('Anyone with the link can read and forward this copy. It cannot be revoked. Share a new link after edits.|Mababasa at maipapasa ito ng may link. Hindi ito mababawi. Magbahagi ng bagong link pagkatapos mag-edit.|Ang adunay link makabasa ug makapasa niini. Dili kini mabawi. Ipaambit ang bag-ong link human mag-usab.')}</Text>
- <Text style={base}>{t('Copying or sharing a link saves an encrypted copy on Netlify. Short links need internet. Offline, you get a longer link.|Nagse-save ng naka-encrypt na kopya sa Netlify kapag nagbahagi ng link. Mahabang link kapag offline.|Gitipigan sa Netlify ang encrypted nga kopya kon magpaambit og link. Taas nga link kon offline.')}</Text>
- <View style={row}>{[t('Copy link|Kopyahin ang link|Kopyaha ang link'),t('Share|Ibahagi|Ipaambit')+' link',t('Copy text|Kopyahin ang teksto|Kopyaha ang teksto'),'PDF',t('Share|Ibahagi|Ipaambit')+' PDF'].map((l,i)=><Action key={i} label={l} disabled={busy} outline={i!==0} onPress={()=>act([()=>send(false),()=>send(true),async()=>{await Clipboard.setStringAsync(text);notify('Copied')},()=>pdf(false),()=>pdf(true)][i])}/>)}</View>
- <Text style={base}>{busy?'…':message}</Text>
- {url&&url.length<2300?<><Action label="QR code" outline onPress={()=>toggle(!qr)}/>{qr&&<View style={{alignItems:'center',gap:12}}><QR value={url} size={214} quietZone={8} getRef={r=>code.current=r}/><Action label="QR PNG" onPress={()=>code.current?.toDataURL(data=>act(async()=>{const uri=FS.cacheDirectory+'program-qr.png';await FS.writeAsStringAsync(uri,data,{encoding:'base64'});await saveFile('program-qr.png',uri,'image/png')}))}/></View>}</>:<Text style={base}>QR unavailable for long programs. Use PDF or text.</Text>}
- <View style={box}><SymbolMark/><Text style={heading}>{doc.title}</Text><Text style={base}>{doc.meta}</Text>{doc.rows.map(([a,b],i)=><View key={i}><Text style={[base,{fontWeight:'bold'}]}>{a}</Text><Text style={base}>{b}</Text></View>)}</View></Dialog>
+async function printable(content, size = "A4", half = false, program) {
+  const { Asset } = require("expo-asset");
+  const file = await Asset.fromModule(
+    require("./church-symbol.png"),
+  ).downloadAsync();
+  const img = await FS.readAsStringAsync(file.localUri, { encoding: "base64" });
+  const { frame, mark } = styleOf(program),
+    corner = frame ? corners[frame] : original;
+  const pieces = corner
+    ? [0, 1, 2, 3]
+        .map(
+          (i) =>
+            '<span style="position:absolute;' +
+            (i % 2 ? "right" : "left") +
+            ":6px;" +
+            (i < 2 ? "top" : "bottom") +
+            ":6px;transform:scale(" +
+            (i % 2 ? -1 : 1) +
+            "," +
+            (i < 2 ? 1 : -1) +
+            ')">' +
+            corner.replace(
+              'width="82" height="82"',
+              'width="37" height="37"' +
+                (corner.includes("viewBox") ? "" : ' viewBox="0 0 82 82"'),
+            ) +
+            "</span>",
+        )
+        .join("")
+    : "";
+  const borderStyle =
+    frame === 6
+      ? "border-inline:0"
+      : frame === 1
+        ? "border-color:#244a61"
+        : "border-color:#244a61;outline:1px solid #bb924d;outline-offset:-5px";
+  const copy =
+    '<article style="position:relative;padding:38px 24px;' +
+    borderStyle +
+    '">' +
+    pieces +
+    "<center>" +
+    (mark === 6
+      ? ""
+      : mark
+        ? logos[mark]
+        : '<img height="66" src="data:image/png;base64,' + img + '"/>') +
+    "</center>" +
+    content +
+    "</article>";
+  const html =
+    '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:' +
+    size +
+    (half ? " landscape" : " portrait") +
+    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:flex;gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}</style></head><body>" +
+    copy +
+    (half ? copy : "") +
+    "</body></html>";
+  const [width, height] = size === "Letter" ? [612, 792] : [595, 842];
+  return { html, width: half ? height : width, height: half ? width : height };
 }
-const doc={documentElement:{requestFullscreen(){StatusBar.setHidden(true);Nav.setVisibilityAsync('hidden').catch(()=>{});doc.fullscreenElement=true}},exitFullscreen(){StatusBar.setHidden(false);Nav.setVisibilityAsync('visible').catch(()=>{});doc.fullscreenElement=false}}
-const runtime={React,jsx:{jsx,jsxs:jsx,Fragment:React.Fragment},icon,crypto:Crypto,document:doc,window:{},navigate:top,top,back:cb=>goBack=cb,editScript:id=>expand.get(id)?.(),location:{reload:()=>reload()},alert:Alert.alert,confirm:askYes,prompt:title=>new Promise(resolve=>ask({title,resolve})),sessionStorage:{getItem:k=>session[k],setItem:(k,v)=>session[k]=v},S:{table:()=>({put:async data=>{store.withTransactionSync(()=>{store.runSync('INSERT OR REPLACE INTO state (id,data) VALUES (1,?)',JSON.stringify(data))})}})},navigator:{clipboard:{writeText:Clipboard.setStringAsync},share:({text})=>Share.share({message:text}),wakeLock:{request:async()=>{await Awake.activateKeepAwakeAsync();return {release:()=>Awake.deactivateKeepAwake()}}}},dl:SharePanel,Sa:Prompter,k:Lang,v:SymbolMark,print:async(node,size,half)=>Print.printAsync(await printable(markup(node),size,half))}
-const {Planner,Advisory,initial}=require('./planner')(runtime)
-function App(){
- const [ready,fontError]=useFonts({Lora:require('./lora.ttf'),Source:require('./source-sans.ttf')})
- const [data,load]=useState(),[error,fail]=useState(),[prompt,setPrompt]=useState(),[input,change]=useState(''),[version,bump]=useState(0)
- ask=setPrompt
- reload=()=>{try{
- store??=DB.openDatabaseSync('ward-planner.db')
- store.execSync('CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY,data TEXT NOT NULL)')
- const row=store.getFirstSync('SELECT data FROM state WHERE id=1')
- const saved=row?JSON.parse(row.data):initial()
- if(!Array.isArray(saved.list))throw Error('Invalid saved records')
- people=saved.members||[];load(saved);bump(v=>v+1)
- }catch(e){fail('Could not read saved programs. Your stored records have not been overwritten.')}}
- useEffect(()=>{reload();const listener=BackHandler.addEventListener('hardwareBackPress',()=>!!goBack?.());return()=>listener.remove()},[])
- const resolve=v=>{prompt.resolve(v);change('');setPrompt(null)}
- return <SafeAreaProvider><SafeAreaView style={{flex:1,backgroundColor:paper}}><StatusBar barStyle="dark-content"/>{error||fontError?<Text>{error||String(fontError)}</Text>:ready&&data?<ScrollView ref={r=>root=r} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:32}}><Advisory><Planner key={version} data={data}/></Advisory></ScrollView>:<ActivityIndicator/>}{prompt&&<Dialog close={()=>resolve(null)}><Text style={heading}>{prompt.title}</Text><TextInput style={box} value={input} onChangeText={change}/><Action label="Save" onPress={()=>resolve(input.trim())}/><Action outline label="Cancel" onPress={()=>resolve(null)}/></Dialog>}</SafeAreaView></SafeAreaProvider>
+const origin = "https://ward-program-planner.vercel.app";
+const b64 = (a) =>
+  fromByteArray(a).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function shortLink(raw) {
+  if (raw.length > 200000) throw Error("Too long");
+  const key = await Crypto.getRandomBytesAsync(16),
+    nonce = await Crypto.getRandomBytesAsync(12);
+  const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, key);
+  const id = Array.from(new Uint8Array(digest), (x) =>
+    x.toString(16).padStart(2, "0"),
+  ).join("");
+  const bytes = gcm(key, nonce).encrypt(gzipSync(raw)),
+    body = new Uint8Array(bytes.length + 12);
+  body.set(nonce);
+  body.set(bytes, 12);
+  const abort = new AbortController(),
+    timeout = setTimeout(() => abort.abort(), 12000);
+  try {
+    const r = await fetch(origin + "/.netlify/functions/program?id=" + id, {
+      method: "POST",
+      body: body.buffer,
+      headers: { "Content-Type": "application/octet-stream" },
+      signal: abort.signal,
+    });
+    if (r.status !== 201) throw Error("Offline");
+    return origin + "/#s" + b64(key);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
-registerRootComponent(App)
+function SharePanel({ t, langs, initial, makeDoc, close }) {
+  const [script, set] = useState(false),
+    [lang, choose] = useState(initial),
+    [message, notify] = useState(""),
+    [busy, wait] = useState(false),
+    [qr, toggle] = useState(false),
+    [links, cache] = useState({});
+  const code = useRef(),
+    doc = makeDoc(script, lang),
+    key = JSON.stringify(doc);
+  const raw = strToU8(key),
+    encoded = b64(gzipSync(raw, { mtime: 0 })),
+    full =
+      encoded.length <= 12000 && raw.length <= 200000
+        ? origin + "/#program-v1=" + encoded
+        : "",
+    url = links[key] || full;
+  const text = [
+    doc.title,
+    doc.meta,
+    ...doc.rows.map((r) => r.filter(Boolean).join(script ? "\n" : " — ")),
+  ].join("\n\n");
+  async function act(fn) {
+    if (busy) return;
+    wait(true);
+    notify("");
+    try {
+      await fn();
+    } catch (e) {
+      onError(e);
+    } finally {
+      wait(false);
+    }
+  }
+  async function send(share) {
+    let target = links[key];
+    if (!target) {
+      try {
+        target = await shortLink(raw);
+        cache({ ...links, [key]: target });
+      } catch {
+        target = full;
+        notify("Short link unavailable. Using full link.");
+      }
+    }
+    if (!target) return notify("Use PDF or text.");
+    if (share) await Share.share({ message: target });
+    else {
+      await Clipboard.setStringAsync(target);
+      notify(target === full ? "Copied · Full link" : "Copied");
+    }
+  }
+  async function pdf(share) {
+    const opts = await printable(
+      "<center><h2>" +
+        esc(doc.title) +
+        "</h2>" +
+        esc(doc.meta) +
+        "</center>" +
+        doc.rows
+          .map(
+            ([a, b]) =>
+              "<section><b>" +
+              esc(a) +
+              "</b><div>" +
+              esc(b) +
+              "</div></section>",
+          )
+          .join(""),
+      "A4",
+      false,
+      doc,
+    );
+    const file = await Print.printToFileAsync(opts);
+    if (share)
+      await Sharing.shareAsync(file.uri, { mimeType: "application/pdf" });
+    else
+      await saveFile(
+        script ? "conducting-script.pdf" : "program.pdf",
+        file.uri,
+        "application/pdf",
+      );
+  }
+  return (
+    <Dialog close={close}>
+      <View style={[row, { justifyContent: "space-between" }]}>
+        <Text style={heading}>{t("Share|Ibahagi|Ipaambit")}</Text>
+        <Action label="Close" outline onPress={close} />
+      </View>
+      <View style={row}>
+        {[
+          "Handout|Polyeto|Handout",
+          "Conductor’s script|Iskrip ng nangangasiwa|Iskrip sa tigpahigayon",
+        ].map((l, i) => (
+          <Action
+            key={i}
+            label={t(l)}
+            disabled={busy}
+            outline={script !== !!i}
+            onPress={() => {
+              set(!!i);
+              notify("");
+            }}
+          />
+        ))}
+      </View>
+      <Picker enabled={!busy} selectedValue={lang} onValueChange={choose}>
+        {langs.map((l, i) => (
+          <Picker.Item value={i} key={i} label={l} />
+        ))}
+      </Picker>
+      {script && (
+        <Text style={base}>
+          {t(
+            "For the conductor only. Check business and custom remarks below. Private notes are excluded.|Para lamang sa nangangasiwa. Suriin ang iskrip. Hindi kasama ang pribadong tala.|Alang lang sa tigpahigayon. Susiha ang iskrip. Wala gilakip ang pribadong nota.",
+          )}
+        </Text>
+      )}
+      <Text style={base}>
+        {t(
+          "Anyone with the link can read and forward this copy. It cannot be revoked. Share a new link after edits.|Mababasa at maipapasa ito ng may link. Hindi ito mababawi. Magbahagi ng bagong link pagkatapos mag-edit.|Ang adunay link makabasa ug makapasa niini. Dili kini mabawi. Ipaambit ang bag-ong link human mag-usab.",
+        )}
+      </Text>
+      <Text style={base}>
+        {t(
+          "Copying or sharing a link saves an encrypted copy on Netlify. Short links need internet. Offline, you get a longer link.|Nagse-save ng naka-encrypt na kopya sa Netlify kapag nagbahagi ng link. Mahabang link kapag offline.|Gitipigan sa Netlify ang encrypted nga kopya kon magpaambit og link. Taas nga link kon offline.",
+        )}
+      </Text>
+      <View style={row}>
+        {[
+          t("Copy link|Kopyahin ang link|Kopyaha ang link"),
+          t("Share|Ibahagi|Ipaambit") + " link",
+          t("Copy text|Kopyahin ang teksto|Kopyaha ang teksto"),
+          "PDF",
+          t("Share|Ibahagi|Ipaambit") + " PDF",
+        ].map((l, i) => (
+          <Action
+            key={i}
+            label={l}
+            disabled={busy}
+            outline={i !== 0}
+            onPress={() =>
+              act(
+                [
+                  () => send(false),
+                  () => send(true),
+                  async () => {
+                    await Clipboard.setStringAsync(text);
+                    notify("Copied");
+                  },
+                  () => pdf(false),
+                  () => pdf(true),
+                ][i],
+              )
+            }
+          />
+        ))}
+      </View>
+      <Text style={base}>{busy ? "…" : message}</Text>
+      {url && url.length < 2300 ? (
+        <>
+          <Action label="QR code" outline onPress={() => toggle(!qr)} />
+          {qr && (
+            <View style={{ alignItems: "center", gap: 12 }}>
+              <QR
+                value={url}
+                size={214}
+                quietZone={8}
+                getRef={(r) => (code.current = r)}
+              />
+              <Action
+                label="QR PNG"
+                onPress={() =>
+                  code.current?.toDataURL((data) =>
+                    act(async () => {
+                      const uri = FS.cacheDirectory + "program-qr.png";
+                      await FS.writeAsStringAsync(uri, data, {
+                        encoding: "base64",
+                      });
+                      await saveFile("program-qr.png", uri, "image/png");
+                    }),
+                  )
+                }
+              />
+            </View>
+          )}
+        </>
+      ) : (
+        <Text style={base}>
+          QR unavailable for long programs. Use PDF or text.
+        </Text>
+      )}
+      <Paper program={doc}>
+        <SymbolMark program={doc} />
+        <Text style={heading}>{doc.title}</Text>
+        <Text style={base}>{doc.meta}</Text>
+        {doc.rows.map(([a, b], i) => (
+          <View key={i}>
+            <Text style={[base, { fontWeight: "bold" }]}>{a}</Text>
+            <Text style={base}>{b}</Text>
+          </View>
+        ))}
+      </Paper>
+    </Dialog>
+  );
+}
+const doc = {
+  documentElement: {
+    requestFullscreen() {
+      StatusBar.setHidden(true);
+      Nav.setVisibilityAsync("hidden").catch(() => {});
+      doc.fullscreenElement = true;
+    },
+  },
+  exitFullscreen() {
+    StatusBar.setHidden(false);
+    Nav.setVisibilityAsync("visible").catch(() => {});
+    doc.fullscreenElement = false;
+  },
+};
+const runtime = {
+  Design,
+  styleOf,
+  React,
+  jsx: { jsx, jsxs: jsx, Fragment: React.Fragment },
+  icon,
+  crypto: Crypto,
+  document: doc,
+  window: {},
+  navigate: top,
+  top,
+  back: (cb) => (goBack = cb),
+  editScript: (id) => expand.get(id)?.(),
+  location: { reload: () => reload() },
+  alert: Alert.alert,
+  confirm: askYes,
+  prompt: (title) => new Promise((resolve) => ask({ title, resolve })),
+  sessionStorage: {
+    getItem: (k) => session[k],
+    setItem: (k, v) => (session[k] = v),
+  },
+  S: {
+    table: () => ({
+      put: async (data) => {
+        people = data.members || [];
+        store.withTransactionSync(() => {
+          store.runSync(
+            "INSERT OR REPLACE INTO state (id,data) VALUES (1,?)",
+            JSON.stringify(data),
+          );
+        });
+      },
+    }),
+  },
+  navigator: {
+    clipboard: { writeText: Clipboard.setStringAsync },
+    share: ({ text }) => Share.share({ message: text }),
+    wakeLock: {
+      request: async () => {
+        await Awake.activateKeepAwakeAsync();
+        return { release: () => Awake.deactivateKeepAwake() };
+      },
+    },
+  },
+  dl: SharePanel,
+  Sa: Prompter,
+  k: Lang,
+  v: SymbolMark,
+  print: async (node, size, half) =>
+    Print.printAsync(
+      await printable(markup(node), size, half, node.props.program),
+    ),
+};
+const { Planner, Advisory, initial } = require("./planner")(runtime);
+function App() {
+  const [ready, fontError] = useFonts({
+    Lora: require("./lora.ttf"),
+    Source: require("./source-sans.ttf"),
+  });
+  const [data, load] = useState(),
+    [error, fail] = useState(),
+    [prompt, setPrompt] = useState(),
+    [input, change] = useState(""),
+    [version, bump] = useState(0);
+  ask = setPrompt;
+  reload = () => {
+    try {
+      store ??= DB.openDatabaseSync("ward-planner.db");
+      store.execSync(
+        "CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY,data TEXT NOT NULL)",
+      );
+      const row = store.getFirstSync("SELECT data FROM state WHERE id=1");
+      const saved = row ? JSON.parse(row.data) : initial();
+      if (!Array.isArray(saved.list) || !Array.isArray(saved.templates))
+        throw Error("Invalid saved records");
+      people = saved.members || [];
+      load(saved);
+      bump((v) => v + 1);
+    } catch (e) {
+      fail(
+        "Could not read saved programs. Your stored records have not been overwritten.",
+      );
+    }
+  };
+  useEffect(() => {
+    reload();
+    const listener = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => !!goBack?.(),
+    );
+    return () => listener.remove();
+  }, []);
+  const resolve = (v) => {
+    prompt.resolve(v);
+    change("");
+    setPrompt(null);
+  };
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+        <StatusBar barStyle="dark-content" />
+        {error || fontError ? (
+          <Text>{error || String(fontError)}</Text>
+        ) : ready && data ? (
+          <ScrollView
+            ref={(r) => (root = r)}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: 32 }}
+          >
+            <Advisory>
+              <Planner key={version} data={data} />
+            </Advisory>
+          </ScrollView>
+        ) : (
+          <ActivityIndicator />
+        )}
+        {prompt && (
+          <Dialog close={() => resolve(null)}>
+            <Text style={heading}>{prompt.title}</Text>
+            <TextInput style={box} value={input} onChangeText={change} />
+            <Action label="Save" onPress={() => resolve(input.trim())} />
+            <Action outline label="Cancel" onPress={() => resolve(null)} />
+          </Dialog>
+        )}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+registerRootComponent(App);

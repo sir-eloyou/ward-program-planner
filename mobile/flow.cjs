@@ -1,0 +1,125 @@
+const assert = require("node:assert/strict");
+const React = require("react"),
+  { act, create } = require("react-test-renderer");
+global.IS_REACT_ACT_ENVIRONMENT = true;
+const jsx = (type, props, key) =>
+  React.createElement(type, {
+    ...props,
+    key,
+    children: React.Children.toArray(props.children),
+  });
+let saved, printed, back;
+const run = {
+  icon: (name) => () => null,
+  crypto,
+  React,
+  jsx: { jsx, jsxs: jsx, Fragment: React.Fragment },
+  Sa: "prompter",
+  dl: "share",
+  v: "symbol",
+  k: "language",
+  Design: "design",
+  styleOf: require("./design").styleOf,
+  back: (f) => (back = f),
+  document: { documentElement: {} },
+  navigator: {},
+  navigate() {},
+  top() {},
+  confirm: async () => true,
+  S: { table: () => ({ put: async (v) => (saved = v) }) },
+  print: (n) => (printed = n),
+  sessionStorage: { getItem() {}, setItem() {} },
+};
+const p = require("./planner")(run);
+const data = p.initial();
+let tree;
+function text(n) {
+  if (n == null) return "";
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(text).join("");
+  return text(n.props?.children);
+}
+function find(type, pattern) {
+  const a = tree.root
+    .findAllByType(type)
+    .filter((n) => pattern.test(n.props["aria-label"] || text(n)));
+  assert.ok(a.length, String(pattern));
+  return a[0];
+}
+function tap(pattern) {
+  const el = find("button", pattern);
+  act(() => {
+    el.props.onClick({ stopPropagation() {} });
+  });
+}
+function change(el, v) {
+  act(() => {
+    el.props.onChange({ target: { value: v, setCustomValidity() {} } });
+  });
+}
+act(() => {
+  tree = create(
+    React.createElement(
+      p.Advisory,
+      null,
+      React.createElement(p.Planner, { data }),
+    ),
+  );
+});
+tap(/^Got it$/);
+tap(/^Sacrament Meeting$/);
+assert.equal(data.list.length, 2);
+const pg = data.list[0];
+pg.items[0].notes = "synthetic private note";
+for (const value of ["", "0", "10"]) {
+  change(
+    tree.root
+      .findAllByType("input")
+      .find((n) => n.props.placeholder === "Not recorded"),
+    value,
+  );
+  assert.equal(saved.list[0].attendance, value === "" ? null : Number(value));
+  tap(/^Preview & print$/);
+  tap(/^Print \/ PDF$/);
+  assert.equal(text(printed).includes("Attendance: " + value), !!value);
+  tap(/^Share$/);
+  const panel = tree.root.findByType("share");
+  for (const script of [true, false])
+    for (let lang = 0; lang < 3; lang++) {
+      const d = panel.props.makeDoc(script, lang);
+      assert.equal(
+        d.meta.includes(
+          ["Attendance", "Dumalo", "Mitambong"][lang] + ": " + value,
+        ),
+        !!value,
+      );
+      assert.ok(!JSON.stringify(d).includes("synthetic private note"));
+    }
+  act(() => panel.props.close());
+  tap(/^Back$/);
+}
+tap(/^Conduct$/);
+tap(/^Teleprompter$/);
+const t = tree.root.findByType("prompter");
+assert.ok(t.props.blocks[0].text.includes("Welcome to the sacrament meeting."));
+act(() => t.props.exit());
+tap(/^Edit$/);
+tap(/^Back$/);
+tap(/^Calendar$/);
+tap(/^Members$/);
+tap(/^Templates$/);
+for (const name of p.types) {
+  tap(new RegExp("^" + name.split("|")[0] + "$"));
+  tap(/^Conduct$/);
+  tap(/^Teleprompter$/);
+  assert.ok(tree.root.findByType("prompter").props.blocks.length);
+  act(() => tree.root.findByType("prompter").props.exit());
+  tap(/^Edit$/);
+  tap(/^Back$/);
+  tap(/^Templates$/);
+}
+tap(/^Settings$/);
+act(() => tree.unmount());
+console.log(
+  "React entry paths, 11 templates, handout/script privacy, print, attendance and teleprompter passed",
+);
