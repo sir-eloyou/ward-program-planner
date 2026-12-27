@@ -3,6 +3,7 @@ const babel = require("@babel/core"),
   React = require("react"),
   test = require("react-test-renderer");
 global.IS_REACT_ACT_ENVIRONMENT = true;
+let reducedListener, appListener;
 let dims={width:390,height:844,fontScale:1};
 let App, saved, clipboard='', shared='', rejectUpload=false; const posts=[],barCalls=[];
 const {randomBytes,webcrypto}=require('node:crypto');
@@ -12,6 +13,8 @@ const mock = {
   react: React,
   "react-native": {
     useWindowDimensions: () => dims,
+    AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:(_,fn)=>{reducedListener=fn;return {remove(){}}}},
+    AppState:{currentState:"active",addEventListener:(_,fn)=>{appListener=fn;return {remove(){}}}},
     View: "View",
     Text: "Text",
     Pressable: "Pressable",
@@ -135,7 +138,33 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
   console.log("PASS Conduct compact top toolbar",width,height,fontScale);
  }
  dims={width:390,height:844,fontScale:1};await act(async()=>tree.update(React.createElement(App)));
+ const val=()=>tree.root.findByProps({testID:"ward-countdown-value"}).props.children;
+ const endText=()=>tree.root.findByProps({testID:"ward-countdown-end"}).props.children;
+ const xml=()=>tree.root.findByProps({testID:"ward-hourglass"}).findByType("SvgXml").props.xml;
+ const secs=t=>t.split(":").reduce((a,b)=>60*a+Number(b),0);
+ assert.match(val(),/^\d{2}:\d{2}:\d{2}$/);
+ assert.match(endText(),/^Ends at /);
+ const timeBefore=secs(val()),endBefore=endText(),xmlBefore=xml();
+ assert(xmlBefore.includes("<circle"));
+ await act(async()=>{await new Promise(r=>setTimeout(r,1300))});
+ assert(secs(val())<timeBefore,"remaining countdown did not decrease");
+ assert.equal(endText(),endBefore,"end time should stay fixed during countdown");
+ assert.notEqual(xml(),xmlBefore,"hourglass phase/fill did not advance");
+ await act(async()=>reducedListener(true));assert(!xml().includes("<circle"),"reduced motion should hide moving grains");
+ await act(async()=>reducedListener(false));assert(xml().includes("<circle"));
+ await act(async()=>appListener("background"));assert(!xml().includes("<circle"),"inactive app stopped grain animation");
+ await act(async()=>appListener("active"));assert(xml().includes("<circle"));
  await tap("Increase text size");await tap("Decrease text size");await tap("Reset");
+ assert.equal(val(),"01:00:00","Reset restores the template's actual 60-minute countdown");
+ assert.match(tree.root.findByProps({testID:"ward-live-timer-clock"}).props.children[1],/00:00:00/);
+ const {hourglassSvg}=require("./countdown");
+ const args={remainingMs:30000,durationMs:60000,elapsedMs:30000,motion:true,night:false};
+ assert.notEqual(hourglassSvg(args),hourglassSvg({...args,elapsedMs:31000,remainingMs:29000}));
+ assert(!hourglassSvg({...args,motion:false}).includes("<circle"));
+ assert(!hourglassSvg({...args,remainingMs:0}).includes("<circle"));
+ assert(!hourglassSvg({...args,remainingMs:-1000}).includes("<circle"));
+ assert(hourglassSvg({...args,remainingMs:0,night:true}).includes("#f4bd91"));
+ console.log("PASS actual timer tick and Reset callbacks, fixed calculated end time, hourglass phase, reduced motion, app inactive and overtime states");
  await tap("Toggle night mode");
  assert.equal(tree.root.findAllByType("SafeAreaView")[0].props.style.backgroundColor,"#102d44");
  await tap("Agenda");

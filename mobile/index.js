@@ -16,6 +16,8 @@ import {
   Share,
   useWindowDimensions,
   ActivityIndicator,
+  AccessibilityInfo,
+  AppState,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -34,6 +36,7 @@ import * as Pick from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import * as Print from "expo-print";
 import { serializeDocument, offlineLink, secureProgramLink } from "./share-link";
+import { hourglassSvg } from "./countdown";
 import QR from "react-native-qrcode-svg";
 import { symbols, logo, original } from "./art";
 const navy = "#153650",
@@ -714,18 +717,44 @@ function LiveConductToolbar({items,txt}) {
     {mix(items.slice(1,2),txt,"conduct-timer-host")}
   </View>;
 }
-function LiveTimer({items,txt}) {
-  const breakAt=items.findIndex(x=>x?.props?.tag==="br");
-  const reset=items.find(x=>x?.props?.tag==="button");
-  const before=items.slice(0,breakAt),after=items.slice(breakAt+1).filter(x=>x!==reset);
-  const style={...txt,fontSize:14,lineHeight:20};
-  return <View testID="ward-live-timer" style={{width:"100%",gap:0,alignItems:"stretch"}}>
-    <Text testID="ward-live-timer-clock" style={nativeTextStyle({...style,textAlign:"center"})}>{inlineParts(before,style)}</Text>
-    <View testID="ward-live-timer-details" style={{flexDirection:"row",alignItems:"center",gap:6,minWidth:0}}>
-      <Text style={nativeTextStyle({...style,flex:1,minWidth:0})}>{inlineParts(after,style)}</Text>
-      <View style={{flexShrink:0,minWidth:48}}>{reset&&mix([reset],txt,"conduct-timer-reset")}</View>
+// Countdown presentation only. The original planner owns timer state,
+// wall-clock arithmetic, elapsed time, end time and the Reset callback.
+function LiveCountdown({clock,elapsed,remaining,remainingMs,durationMs,elapsedMs,label,endLabel,endTime,resetLabel,reset}) {
+  const night=useContext(Night),{width,fontScale=1}=useWindowDimensions();
+  const compact=width<360||fontScale>1.2;
+  const [reduced,setReduced]=useState(true),[active,setActive]=useState(AppState?.currentState!=="background"&&AppState?.currentState!=="inactive");
+  useEffect(()=>{
+    let mounted=true;
+    if(AccessibilityInfo?.isReduceMotionEnabled)AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(mounted)setReduced(!!v)}).catch(()=>{});
+    else setReduced(false);
+    const sub=AccessibilityInfo?.addEventListener?.("reduceMotionChanged",setReduced);
+    const app=AppState?.addEventListener?.("change",s=>setActive(s==="active"));
+    return()=>{mounted=false;sub?.remove?.();app?.remove?.()};
+  },[]);
+  const color=night?"#f4f7fa":ink,muted=night?"#c4d4df":"#526b7d",edge=night?"#3e5a70":border;
+  const expired=remainingMs<=0,signal=expired?(night?"#f4bd91":"#934a28"):(night?gold:"#9b6c2e");
+  const hasMotion=active&&!reduced&&!expired;
+  const safeDigits={fontVariant:["tabular-nums"],fontFamily:"SourceBold",color};
+  const resetIcon='<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.4"/><path d="M3 4v8h8"/></svg>';
+  return <View testID="ward-live-timer" style={{width:"100%",alignSelf:"center",maxWidth:540,backgroundColor:night?"#192f42":"#fff",borderWidth:1,borderColor:edge,borderRadius:14,paddingHorizontal:compact?10:13,paddingVertical:10,gap:6}}>
+    <View testID="ward-live-timer-details" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8,minWidth:0}}>
+      <Text testID="ward-live-timer-clock" style={[base,{flex:1,minWidth:0,color:muted,fontSize:14,lineHeight:20,fontVariant:["tabular-nums"]}]}><Text style={[base,safeDigits,{fontSize:14}]}>{clock}</Text>{" · "+elapsed}</Text>
+      <Pressable testID="ward-live-reset" accessibilityRole="button" accessibilityLabel={resetLabel} onPress={reset}
+        style={({pressed})=>({minHeight:48,minWidth:48,flexShrink:0,paddingHorizontal:9,paddingVertical:6,borderRadius:10,borderWidth:1,borderColor:edge,backgroundColor:night?"#2a4154":"#edf3f7",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,opacity:pressed ? 0.72 : 1})}>
+        <SvgXml width={18} height={18} xml={resetIcon}/><Text style={[base,{fontFamily:"SourceSemibold",fontSize:14,color}]}>{resetLabel}</Text>
+      </Pressable>
     </View>
-  </View>
+    <View testID="ward-countdown-focus" style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:compact?8:12,paddingTop:2,paddingBottom:4,minWidth:0}}>
+      <View testID="ward-hourglass" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{width:compact?37:42,height:compact?52:58,flexShrink:0}}>
+        <SvgXml width={compact?37:42} height={compact?52:58} xml={hourglassSvg({remainingMs,durationMs,elapsedMs,motion:hasMotion,night})}/>
+      </View>
+      <View style={{minWidth:0,flexShrink:1,alignItems:"center",gap:2}}>
+        <Text testID="ward-countdown-label" style={[base,{fontFamily:"SourceSemibold",fontSize:13,lineHeight:18,color:expired?signal:muted,textAlign:"center",letterSpacing:.5}]}>{label.toUpperCase()}</Text>
+        <Text testID="ward-countdown-value" style={[base,safeDigits,{fontSize:compact?26:30,lineHeight:compact?33:37,textAlign:"center",color:expired?signal:color}]}>{remaining}</Text>
+        <Text testID="ward-countdown-end" style={[base,{fontSize:14,lineHeight:20,color:muted,textAlign:"center"}]}>{endLabel+" "+endTime}</Text>
+      </View>
+    </View>
+  </View>;
 }
 function LiveSurface({night,children}) {
   const {setMode}=useContext(LiveLayout);
@@ -750,7 +779,7 @@ function Host(p) {
   if (c === "hero") return <Hero items={items} />;
   if (c === "cards") return <Tiles items={items} />;
   if(c==="live-toolbar")return <LiveConductToolbar items={items} txt={txt}/>;
-  if(c==="timer")return <LiveTimer items={items} txt={txt}/>;
+
   if(cls.includes("program-toolbar") && (width<=550 || fontScale>1.25))return <CompactProgramToolbar items={items} txt={txt}/>;
   if(cls.includes("program-list-toolbar"))return <ProgramListToolbar items={items} txt={txt}/>;
   if(cls.includes("week-heading"))return <View testID="ward-week-heading" style={{width:"100%",gap:8,alignItems:"center"}}>{mix(items,txt,"week-heading")}</View>;
@@ -1695,6 +1724,7 @@ const doc = {
   },
 };
 const runtime = {
+  LiveCountdown,
   Design,
   styleOf,
   React,

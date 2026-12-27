@@ -674,29 +674,13 @@ module.exports = function planner(runtime) {
           minute: `2-digit`,
         }),
       l = (e) => new Date(Math.abs(e)).toISOString().slice(11, 19);
-    return W.jsxs(`div`, {
-      className: `timer`,
-      children: [
-        W.jsx(`b`, { children: c(n) }),
-        ` · `,
-        l(n - i),
-        W.jsx(`br`, {}),
-        t(s >= 0 ? `Remaining|Natitira|Nahibilin` : `Over time|Sobra|Sobra`),
-        ` `,
-        l(s),
-        ` · `,
-        t(`End|Tapos|Human`),
-        ` `,
-        c(o),
-        ` `,
-        W.jsx(`button`, {
-          onClick: () => {
-            let e = Date.now();
-            (a(e), r(e));
-          },
-          children: t(`Reset|Ulitin|Usba`),
-        }),
-      ],
+    return W.jsx(runtime.LiveCountdown, {
+      clock: c(n), elapsed:l(n-i), remaining:l(s), remainingMs:s,
+      durationMs:e*6e4, elapsedMs:n-i,
+      label:t(s >= 0 ? `Remaining|Natitira|Nahibilin` : `Over time|Sobra|Sobra`),
+      endLabel:t(`Ends at|Magtatapos sa|Matapos sa`),endTime:c(o),
+      resetLabel:t(`Reset|Ulitin|Usba`),
+      reset:()=>{let e=Date.now();(a(e),r(e));},
     });
   }
   function xa({ text: e, names: t }) {
