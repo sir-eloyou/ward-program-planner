@@ -14,65 +14,53 @@
   if(pieces.length!==2||!tagPattern.test(pieces[0])||pieces[1]!==assetName)return null;
   return {section,link,tag:pieces[0]};
  }
- function text(el,value){if(el.textContent!==value)el.textContent=value}
- function simplify(active){
+ function setText(el,value){if(el.textContent!==value)el.textContent=value}
+ function restoreOriginal(active){
   const {section,link,tag}=active;
-  text(link,"Download Android app");
+  // Preserve the real React section/rows and existing CSS. Only the primary
+  // link needs an explicit original-size box after shortening its text.
+  if(!document.getElementById("apk-counter-original-size")){
+   const style=document.createElement("style");style.id="apk-counter-original-size";
+   style.textContent="#root footer:has(> .planner-footer-contact)>svg.lucide-cloud-off{display:none!important}#android-download{width:min(100%,430px);box-sizing:border-box}#android-download .apk-download{width:min(100%,392px);max-width:100%;box-sizing:border-box;min-height:45px;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}#android-download .apk-download svg{width:23px;height:23px;flex:0 0 23px}@media(max-width:550px){#android-download .apk-download{min-height:64px}}";
+   document.head.append(style);
+  }
+  if(!link.querySelector("svg[data-android-icon]")||link.textContent!=="Download Android app"){
+   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");svg.setAttribute("data-android-icon","true");
+   const path=document.createElementNS(svg.namespaceURI,"path");path.setAttribute("fill","currentColor");path.setAttribute("d","M5.2 8.5c.6-1.9 1.8-3.3 3.2-4.2L6.7 1.8l1.1-.7 1.8 2.6a8 8 0 0 1 4.8 0l1.8-2.6 1.1.7-1.7 2.5a7.2 7.2 0 0 1 3.2 4.2H5.2zm-.7 1.2h15v8.1a1.5 1.5 0 0 1-1.5 1.5h-1v2.3a1.2 1.2 0 0 1-2.4 0v-2.3H9.4v2.3a1.2 1.2 0 0 1-2.4 0v-2.3H6a1.5 1.5 0 0 1-1.5-1.5V9.7zM1.5 11a1.2 1.2 0 0 1 2.4 0v5a1.2 1.2 0 0 1-2.4 0v-5zm18.6 0a1.2 1.2 0 0 1 2.4 0v5a1.2 1.2 0 0 1-2.4 0v-5z");
+   svg.append(path);for(const x of [8.8,15.2]){const eye=document.createElementNS(svg.namespaceURI,"circle");eye.setAttribute("cx",x);eye.setAttribute("cy","6.4");eye.setAttribute("r",".8");eye.setAttribute("fill","#173f60");svg.append(eye)}
+   const label=document.createElement("span");label.textContent="Download Android app";link.replaceChildren(svg,label);
+  }
   const rows=Array.from(section.children).filter(el=>el.tagName==="DIV"&&!el.hasAttribute("data-apk-download-count"));
   const meta=rows.find(el=>Array.from(el.querySelectorAll("a")).some(a=>/Release (and|&) checksums/.test(a.textContent)));
   if(meta){
-   const release=Array.from(meta.querySelectorAll("a")).find(a=>/Release (and|&) checksums/.test(a.textContent));
    const size=meta.textContent.match(/\b\d+(?:\.\d+)?\s*MB\b/i)?.[0];
-   const version=tag.split("-rn-preview.")[0];
-   const label=version+" preview"+(size?" • "+size:"")+" • ";
+   const version=tag.split("-rn-preview.")[0],label=version+" preview"+(size?" · "+size:"")+" · ";
    const prefix=Array.from(meta.childNodes).find(n=>n.nodeType===Node.TEXT_NODE);
    if(prefix&&prefix.nodeValue!==label)prefix.nodeValue=label;
-   if(release)text(release,"Release & checksums");
   }
-  const warning=rows.find(el=>el.textContent.startsWith("Test preview only."));
-  if(warning&&!warning.hidden){warning.hidden=true;warning.style.display="none"}
+  const warning=rows.find(el=>el.textContent.startsWith("Test preview only.")||el.textContent==="Not on Google Play.");
+  if(warning)setText(warning,"Not on Google Play.");
   const safety=rows.find(el=>el.textContent.startsWith("Back up your saved programs first.")||el.textContent.startsWith("Back up your programs before updating."));
-  if(safety){
-   text(safety,"Back up your programs before updating. Install over your current React Native app.");
-   safety.title="Do not uninstall the current React Native app. Flutter can stay installed separately. No automatic sync.";
-  }
-  const old=rows.find(el=>Array.from(el.querySelectorAll("a")).some(a=>a.textContent==="Previous React Native preview")&&Array.from(el.querySelectorAll("a")).some(a=>a.textContent==="Previous Flutter preview"));
-  if(old){
-   let details=section.querySelector("details[data-previous-apk-versions]");
-   if(!details){
-    details=document.createElement("details");details.dataset.previousApkVersions="true";
-    details.style.cssText="margin:6px 0 0;text-align:center";
-    const summary=document.createElement("summary");summary.textContent="Previous versions";summary.style.cssText="cursor:pointer;list-style-position:inside;min-height:36px;display:list-item";
-    details.append(summary);
-    for(const a of old.querySelectorAll("a")){
-     const item=document.createElement("div"),copy=a.cloneNode(true);
-     copy.textContent=a.textContent.includes("Flutter")?"Flutter preview":"React Native preview";
-     item.append(copy);details.append(item);
-    }
-    old.after(details);
-   }
-   if(!old.hidden){old.hidden=true;old.style.display="none"}
-  }
-  return meta||link;
+  if(safety){setText(safety,"Back up your programs before updating. Install over your current React Native app.");safety.title="Do not uninstall the current React Native app. Flutter can stay installed separately. No automatic sync."}
+  // Keep both original fallback anchors in their original row and style.
  }
  function render(){
   const active=currentLink();if(!active)return;
-  const after=simplify(active);
+  restoreOriginal(active);
   let row=active.section.querySelector("[data-apk-download-count]");
   if(!row){
    row=document.createElement("div");row.dataset.apkDownloadCount="true";
-   row.setAttribute("role","status");row.setAttribute("aria-live","polite");
-   row.style.cssText="margin:4px 0;line-height:1.4;overflow-wrap:anywhere;font-size:inherit";
-   const main=document.createElement("span"),note=document.createElement("span");
-   main.style.cssText="font-weight:700";
+   row.setAttribute("role","status");row.setAttribute("aria-live","polite");row.title="GitHub total APK downloads include repeats, not unique installers.";
+   row.style.cssText="margin:6px 0 2px;line-height:1.4;overflow-wrap:anywhere;font-size:inherit";
+   const main=document.createElement("strong"),note=document.createElement("div");
    main.className="apk-download-count-value";note.className="apk-download-count-note";
    note.style.cssText="font-size:0.92em;line-height:1.35";
-   row.title="GitHub total APK downloads include repeats, not unique installers.";
-   row.append(main,note);after.after(row);
+   row.append(main,note);active.link.after(row);
   }
   const entry=result?.counts?.find(x=>x?.tag===active.tag&&Number.isSafeInteger(x.downloads)&&x.downloads>=0);
   const value=!result?"Checking downloads…":entry?(new Intl.NumberFormat().format(entry.downloads)+(entry.downloads===1?" download":" downloads")+(result.status==="stale"?" (last known)":"")):"Downloads unavailable";
-  const note=" · Includes repeats."
+  const note="Includes repeats."
   const one=row.querySelector(".apk-download-count-value"),two=row.querySelector(".apk-download-count-note");
   if(one.textContent!==value)one.textContent=value;
   if(two.textContent!==note)two.textContent=note;
