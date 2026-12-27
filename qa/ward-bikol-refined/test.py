@@ -56,7 +56,7 @@ def run(engine,browser_name,width,height):
  expect(button("Sacrament Meeting")).to_be_visible()
  button("Sacrament Meeting").click()
  select_lang(3)
- expect(page.get_by_text("Draft na pagsalin sa Bikol, dai opisyal.",exact=False)).to_be_visible()
+ expect(page.locator(".fieldHelp").filter(has_text="Draft na pagsalin sa Bikol, dai opisyal.").first).to_be_visible()
  page.get_by_label("Title",exact=True).fill("QA Bikol Review")
  page.get_by_label("Date",exact=True).fill("2026-12-27")
  page.get_by_label("Presiding",exact=True).fill("QA Presider")
@@ -177,7 +177,7 @@ def interface(engine):
  expect(page.get_by_label("Titulo",exact=True)).to_be_visible()
  page.get_by_label("Titulo",exact=True).fill("QA Bikol Interface")
  page.get_by_label("Wika kan programa",exact=True).select_option("3")
- expect(page.get_by_text("Draft na pagsalin sa Bikol, dai opisyal.",exact=False)).to_be_visible()
+ expect(page.locator(".fieldHelp").filter(has_text="Draft na pagsalin sa Bikol, dai opisyal.").first).to_be_visible()
  page.screenshot(path=str(out/"Bikol-interface-editor.png"))
  assert not errors,errors
  c.close();browser.close()
