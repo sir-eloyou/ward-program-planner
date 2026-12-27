@@ -59,8 +59,8 @@ const mock = {
   },
   "@react-native-community/slider": "Slider",
   "react-native-qrcode-svg": "QRCode",
-  "expo-asset": { Asset: { fromModule:()=>({downloadAsync:async()=>({localUri:"church-symbol.png"})}) } },
-  "expo-file-system/legacy": { readAsStringAsync:async()=>fs.readFileSync("church-symbol.png").toString("base64") },
+  "expo-asset": { Asset: { fromModule:()=>{throw Error("Bundled drawable filesystem access is not permitted for print")}} },
+  "expo-file-system/legacy": { readAsStringAsync:async()=>{throw Error("Print must embed the logo without filesystem reads")}},
   "expo-print": {
     printAsync:async(opts)=>{captured.push(opts);},
     printToFileAsync:async(opts)=>{captured.push(opts);return {uri:"mock.pdf"};},
@@ -130,12 +130,14 @@ function field(label) {
   assert.ok(captured.length, "Print adapter didn't deliver HTML");
   let opts=captured.pop();
   assert.equal(opts.html.includes("Attendance: "+value),!!value);
+  if(i===0) assert.ok(opts.html.includes("data:image/png;base64,"+fs.readFileSync("church-symbol.png").toString("base64")));
   fs.writeFileSync(output+`/print-${i}.html`,opts.html);
   await press("Share");
   await press("Share PDF");
   assert.ok(captured.length, "Share adapter didn't deliver HTML");
   opts=captured.pop();
   assert.equal(opts.html.includes("Attendance: "+value),!!value);
+  if(i===0) assert.ok(opts.html.includes("data:image/png;base64,"+fs.readFileSync("church-symbol.png").toString("base64")));
   fs.writeFileSync(output+`/share-${i}.html`,opts.html);
   rows.push({variant:i,value,frame:frames[i],mark:marks[i]});
   await press("Close");await press("Back");

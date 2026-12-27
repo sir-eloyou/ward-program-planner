@@ -58,7 +58,7 @@ const row = {
   alignItems: "center",
   gap: 8,
 };
-const base = { fontFamily: "Source", fontSize: 16, color: ink, flexShrink: 1 };
+const base = { fontFamily: "Source", fontSize: 16, color: ink, flexShrink: 1, minWidth: 0, includeFontPadding: false };
 function nativeTextStyle(style) {
   if (style.fontFamily !== "Source") return style;
   const w = style.fontWeight === "bold" ? 700 : Number(style.fontWeight || 400);
@@ -75,7 +75,8 @@ const primary = {
   paddingHorizontal: 14,
   paddingVertical: 10,
   borderRadius: 8,
-  minHeight: 44,
+  minHeight: 48,
+  maxWidth: "100%",
   justifyContent: "center",
   alignItems: "center",
 };
@@ -106,8 +107,9 @@ function Action({ label, onPress, disabled = false, outline = false }) {
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         primary,
+        pressed && { opacity: 0.82 },
         outline && {
           backgroundColor: "white",
           borderWidth: 1,
@@ -161,6 +163,8 @@ function Dialog({ children, close }) {
 function Lang({ value, label, onSelect }) {
   const [show, set] = useState(false),
     langs = ["English", "Tagalog", "Cebuano"];
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 340 || fontScale > 1.25;
   return (
     <>
       <Pressable
@@ -169,8 +173,12 @@ function Lang({ value, label, onSelect }) {
           {
             borderWidth: 1,
             borderColor: "#678092",
-            paddingHorizontal: 10,
-            height: 44,
+            paddingHorizontal: 9,
+            paddingVertical: 8,
+            minHeight: 48,
+            flexWrap: "nowrap",
+            justifyContent: "center",
+            gap: 5,
             borderRadius: 24,
           },
         ]}
@@ -178,9 +186,7 @@ function Lang({ value, label, onSelect }) {
         onPress={() => set(true)}
       >
         <Glyph name="globe" color="white" size={17} />
-        <Text style={[base, { color: "white", fontSize: 14 }]}>
-          {langs[value]}
-        </Text>
+        {!compact && <Text style={[base, { color: "white", fontSize: 14 }]}>{langs[value]}</Text>}
         <Glyph name="chevron-down" color={gold} size={14} />
       </Pressable>
       {show && (
@@ -216,13 +222,25 @@ const icon = (name) =>
   Object.assign((props) => <Glyph {...props} name={name} />, { glyph: name });
 function Input(p) {
   const [focused, focus] = useState(false);
+  const inputRef=useRef(null);
+  const revealSearch=()=>{
+    focus(true);
+    if(p.type!=="search")return;
+    // Android keyboard resize can otherwise leave the focused hymn search
+    // field below the visible viewport. Bring it into the scroll view without
+    // forcing focus or altering the user's query.
+    setTimeout(()=>{
+      const inner=root?.getInnerViewNode?.();
+      if(inner!=null)inputRef.current?.measureLayout?.(inner,(_x,y)=>root?.scrollTo({y:Math.max(0,y-64),animated:true}),()=>{});
+    },180);
+  };
   const change = (value, checked) =>
     p.onChange?.({
       target: { value, checked, setCustomValidity() {}, reportValidity() {} },
     });
   if (p.type === "checkbox")
     return (
-      <Switch value={!!p.checked} onValueChange={(v) => change(String(v), v)} />
+      <Switch accessibilityLabel={p["aria-label"] || p.caption} value={!!p.checked} trackColor={{false:"#c5d2da", true:"#83aabf"}} thumbColor={p.checked ? blue : "#f4f7fa"} onValueChange={(v) => change(String(v), v)} />
     );
   if (p.type === "file")
     return (
@@ -276,23 +294,26 @@ function Input(p) {
   return (
     <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 100, gap: 4 }}>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={p["aria-label"] || p.caption || p.placeholder}
         placeholder={p.placeholder}
-        placeholderTextColor="#668096"
+        placeholderTextColor="#526b7c"
         value={String(p.value ?? "")}
         maxLength={p.maxLength}
         multiline={area}
         editable={!p.readOnly}
-        onFocus={() => focus(true)}
+        onFocus={revealSearch}
         onBlur={() => setTimeout(() => focus(false), 180)}
         onChangeText={(v) => change(num ? v.replace(/[^0-9]/g, "") : v)}
         keyboardType={num ? "numeric" : "default"}
+        autoCorrect={p.type === "search" ? false : undefined}
+        returnKeyType={p.type === "search" ? "search" : "done"}
         style={[
           base,
           box,
           {
             padding: 10,
-            minHeight: area ? 100 : 46,
+            minHeight: area ? 104 : 48,
             textAlignVertical: area ? "top" : "center",
             borderRadius: 8,
           },
@@ -331,12 +352,13 @@ function Details({ p, items }) {
   }, [id, advanced]);
   return (
     <Record.Provider value={p.itemId || id}>
-      <View style={[box, { padding: 10 }]}>
+      <View style={[box, { padding: 12 }]}>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={textOf(items[0])}
           accessibilityState={{ expanded: open }}
           onPress={() => set(!open)}
-          style={[row, { flexWrap: "nowrap", minHeight: 38 }]}
+          style={[row, { flexWrap: "nowrap", minHeight: 48 }]}
         >
           <Glyph name={open ? "chevron-down" : "chevron-right"} />
           {items[0]}
@@ -355,31 +377,54 @@ const textOf = (v) =>
         ? String(v)
         : "";
 const children = (v) => React.Children.toArray(v).filter((i) => i !== "");
+// DOM inline content must not be translated into separate vertical native
+// Views. Adjacent raw fragments become one Text and inline emphasis stays
+// nested in it, keeping counters, labels, dates and names readable.
+const INLINE = new Set(["span","strong","b","em","small","i"]);
+function inlineTextOnly(x) {
+  if (typeof x === "string" || typeof x === "number") return true;
+  return React.isValidElement(x) && x.type === Host &&
+    INLINE.has(x.props.tag) && x.props.className !== "editions" &&
+    !String(x.props.className||"").startsWith("tone") &&
+    children(x.props.children).every(inlineTextOnly);
+}
+function inlineParts(items, style) {
+  return items.map((x,i) => {
+    if (!React.isValidElement(x)) return x;
+    const tag=x.props.tag;
+    const nested=tag==="strong" || tag==="b" ? {fontWeight:"700"} :
+      tag==="em" ? {fontStyle:"italic"} :
+      tag==="small" ? {fontSize:Math.max(13,(style.fontSize||16)-2)} : {};
+    return <Text key={x.key??i} style={nativeTextStyle({...style,...nested})}>{inlineParts(children(x.props.children), {...style,...nested})}</Text>;
+  });
+}
 function mix(items, style, parent, extra = {}) {
-  return items.map((x, i) =>
-    React.isValidElement(x) ? (
-      x.type === Host ? (
-        React.cloneElement(x, { key:x.key ?? i, parent, ...extra })
-      ) : x.type.glyph ? (
-        React.cloneElement(x, { key:x.key ?? i, color: style.color })
-      ) : (
-        x
-      )
-    ) : (
-      <Text key={i} style={nativeTextStyle(style)}>
-        {x}
-      </Text>
-    ),
-  );
+  const output=[];
+  let raw=[];
+  const flush=()=>{if(raw.length){const group=raw;raw=[];
+    output.push(<Text key={"text-"+output.length} style={nativeTextStyle(style)}>{inlineParts(group,style)}</Text>);
+  }};
+  for(const x of items){
+    if(!React.isValidElement(x)){raw.push(x);continue;}
+    // Inline siblings are kept together only with surrounding text. Standalone
+    // spans in bars/summary can still occupy deliberate layout slots.
+    if(raw.length && inlineTextOnly(x)){raw.push(x);continue;}
+    flush();
+    output.push(x.type===Host?React.cloneElement(x,{key:x.key??output.length,parent,...extra}):
+      x.type.glyph?React.cloneElement(x,{key:x.key??output.length,color:style.color}):x);
+  }
+  flush();
+  return output;
 }
 function Header({ items }) {
   const [brand, nav, tools] = items;
+  const {width} = useWindowDimensions();
   return (
     <View
       style={{
         backgroundColor: navy,
-        paddingHorizontal: 10,
-        paddingTop: 8,
+        paddingHorizontal: width < 360 ? 8 : 12,
+        paddingTop: 4,
         gap: 2,
       }}
     >
@@ -468,7 +513,7 @@ function Hero({ items }) {
           {
             lineHeight: 22,
             color: "#496073",
-            width: narrow ? "53%" : "60%",
+            width: narrow ? "64%" : "60%",
             marginBottom: 24,
           },
         ]}
@@ -480,8 +525,8 @@ function Hero({ items }) {
   );
 }
 function Tiles({ items }) {
-  const w = useWindowDimensions().width,
-    cols = w > 1000 ? 5 : w > 800 ? 3 : 2;
+  const {width:w,fontScale} = useWindowDimensions(),
+    cols = fontScale > 1.45 && w < 450 ? 1 : w > 1000 ? 5 : w >= 720 ? 3 : 2;
   const [width, set] = useState(w - (w <= 360 ? 20 : 28));
   return (
     <View
@@ -497,13 +542,14 @@ function Tiles({ items }) {
             accessibilityRole="button"
             accessibilityLabel={textOf(a[1])}
             onPress={x.props.onClick}
-            style={[
+            style={({pressed})=>[
+              pressed && {opacity:0.82},
               box,
               {
                 width: wide
                   ? "100%"
                   : Math.floor((width - 12 * (cols - 1)) / cols),
-                minHeight: wide ? 98 : 110,
+                minHeight: wide ? 92 : 104,
                 padding: w <= 360 ? 12 : 14,
                 flexDirection: wide ? "row" : "column",
                 alignItems: wide ? "center" : "flex-start",
@@ -548,7 +594,7 @@ function Picker({
           {
             flexWrap: "nowrap",
             justifyContent: "space-between",
-            minHeight: 46,
+            minHeight: 48,
             padding: 10,
           },
         ]}
@@ -590,7 +636,7 @@ function Host(p) {
     color = night ? "#f4f7fa" : ink,
     txt = { ...base, color },
     dark = parent === "tools" || parent === "nav" || c === "brand";
-  if (tag === "option" || tag === "style" || tag === "datalist") return null;
+  if (tag === "option" || tag === "style" || tag === "datalist" || p.id === "android-download") return null;
   if (tag === "header")
     return <Header items={children(items[0].props.children)} />;
   if (c === "hero") return <Hero items={items} />;
@@ -600,7 +646,8 @@ function Host(p) {
     return (
       <View
         style={{
-          minWidth: 140,
+          minWidth: parent === "label" ? 0 : 116,
+          maxWidth: "100%",
           flexShrink: 1,
           borderRadius: 8,
           borderWidth: 1,
@@ -681,13 +728,13 @@ function Host(p) {
       return (
         <Pressable
           accessibilityLabel={label}
+          accessibilityRole="button"
           onPress={run}
-          style={[row, { gap: 2, flexWrap: "nowrap", flexShrink: 1 }]}
+          style={[row, { gap: 5, flexWrap: "nowrap", flexShrink: 1, flexGrow: 1, minHeight:48, minWidth:0 }]}
         >
           <SvgXml xml={logo} width={35} height={35} />
           <Text
-            numberOfLines={1}
-            style={[heading, { color: "white", fontSize: 17 }]}
+            style={[heading, { color: "white", fontSize: width < 360 ? 16 : 17, minWidth: 0 }]}
           >
             {label}
           </Text>
@@ -711,6 +758,7 @@ function Host(p) {
       <Pressable
         accessibilityLabel={label}
         accessibilityRole={tag === "a" ? "link" : "button"}
+        accessibilityState={{disabled:!!p.disabled,selected: active || p["aria-pressed"]===true}}
         disabled={p.disabled}
         onPress={run}
         style={({ pressed }) => [
@@ -719,7 +767,9 @@ function Host(p) {
             gap: 5,
             flexShrink: 1,
             justifyContent: "center",
-            minHeight: linkStyle ? 28 : 42,
+            minHeight: 48,
+            minWidth: linkStyle ? 0 : 48,
+            maxWidth: "100%",
             paddingHorizontal: linkStyle || dark ? 3 : 9,
             paddingVertical: 5,
             borderRadius: 8,
@@ -729,12 +779,16 @@ function Host(p) {
             backgroundColor: solid ? "#173f60" : night ? "#36526b" : "white",
           },
           c === "outline" && { borderWidth: 1, borderColor: border },
+          parent === "week" && { flexGrow: 1, flexBasis: width>=720?"12%":width>=390?"28%":"45%", borderWidth:1, borderColor: p["aria-pressed"]?blue:border, backgroundColor:p["aria-pressed"]?"#e7f1fb":"white", paddingHorizontal:8 },
+          c === "hymnResult" && { flexDirection:"column",alignItems:"flex-start",borderWidth:1,borderColor:border,padding:12,marginVertical:2, width:"100%"},
+          c === "event" && { justifyContent:"flex-start",backgroundColor:"#e7f1fb",width:"100%" },
           nav && {
+            flex: 1,
             borderRadius: 0,
             borderBottomWidth: 3,
             borderBottomColor: active ? gold : "transparent",
           },
-          solid && { paddingHorizontal: 13, minHeight: 44 },
+          solid && { paddingHorizontal: 12, minHeight: 48 },
         ]}
       >
         {mix(
@@ -761,11 +815,11 @@ function Host(p) {
     const check = items.some((x) => x?.props?.type === "checkbox");
     return (
       <View
-        style={
+        style={[width >=720 && parent === "panel grid" ? {flexBasis:"47%",flexGrow:1}:null,
           check
-            ? { ...row, flexWrap: "nowrap", flexShrink: 1 }
-            : { gap: 5, minWidth: 100, flexShrink: 1 }
-        }
+            ? { ...row, flexWrap: "nowrap", flexShrink: 1, minHeight:48 }
+            : { gap: 6, minWidth: 0, flexShrink: 1, width: width>=720 && parent==="panel grid"?"47%":"100%" }
+        ]}
       >
         {mix(items, { ...txt, fontSize: 15, fontWeight: "500" }, "label", {
           caption: textOf(items),
@@ -805,8 +859,8 @@ function Host(p) {
     panel && box,
     panel && night && { backgroundColor: "#192c3d" },
     horizontal && row,
-    cls.includes("bar") && { justifyContent: "space-between" },
-    tag === "nav" && { justifyContent: "space-around", flexWrap: "nowrap" },
+    cls.includes("bar") && { justifyContent: "space-between", alignItems: "center" },
+    tag === "nav" && { justifyContent: "space-around", flexWrap: "nowrap", gap:4 },
     c === "tools" && { flexWrap: "nowrap", gap: 4 },
     c === "tabs" && {
       backgroundColor: night ? "#22394c" : "#e9eef2",
@@ -815,11 +869,20 @@ function Host(p) {
       gap: 1,
     },
     tag === "main" && {
-      paddingHorizontal: width <= 360 ? 10 : 14,
-      paddingVertical: 20,
-      gap: 14,
+      paddingHorizontal: width <= 360 ? 12 : 16,
+      paddingVertical: 16,
+      gap: 12,
+      width: "100%", maxWidth: 1140, alignSelf:"center",
     },
-    cls.includes("heading") && { marginTop: 10 },
+    cls.includes("heading") && { marginTop: 6 },
+    cls.includes("grid") && width >= 720 && { ...row, alignItems:"flex-start" },
+    c === "controls" && { gap:8 },
+    c === "week" && { gap:8,alignItems:"stretch" },
+    c === "editions" && { gap:6, alignItems:"center" },
+    c === "timer" && { justifyContent:"center",gap:6 },
+    c === "attendance-overview" && { gap:6 },
+    c === "results" && { gap:8 },
+    c === "reading" && { width:"100%" },
     tag === "footer" && { padding: 15, marginTop: 24, alignItems: "center" },
     c === "planner-footer-contact" && { alignItems: "center" },
     c === "day" && {
@@ -835,9 +898,12 @@ function Host(p) {
       minHeight: 750,
     },
     tag === "section" && { gap: 4 },
-    tag === "summary" && { flex: 1 },
+    tag === "summary" && { flex: 1, ...row, justifyContent:"space-between", alignItems:"center", minHeight:48, minWidth:0 },
     c === "pad" && { gap: 12 },
-    c === "reading" && { gap: 18 },
+    c === "reading" && { gap: 12 },
+    ((tag==="small" || tag==="span") && items.some(x=>x?.type?.glyph)) && row,
+    parent==="label" && { minWidth:0 },
+    width>=720 && parent==="panel grid" && {flexBasis:"47%",flexGrow:1,minWidth:0},
   ];
   const font = [
     txt,
@@ -855,12 +921,20 @@ function Host(p) {
           lineHeight: p.style.fontSize * 1.45,
         }
       : {},
-    parent === "planner-footer-contact"
-      ? { fontSize: 14, textAlign: "center" }
+    parent === "planner-footer-contact" || tag==="center"
+      ? { fontSize: parent==="planner-footer-contact"?14:16, textAlign: "center" }
       : {},
   ];
+  const effective=Object.assign({},...font);
+  // Keep punctuation, count labels and formatted inline spans on one line.
+  // Wrapping now happens naturally within text rather than at every fragment.
+  const purelyInline=items.length>0 && items.every(inlineTextOnly);
+  if (purelyInline && ((INLINE.has(tag)&&c!=="editions") || tag==="p")) {
+    const enhanced = tag==="em" && c==="cue" ? {backgroundColor:night?"#22394c":"#fbf6ed",padding:10,borderLeftWidth:3,borderColor:"#b48a42"} : {};
+    return <Text style={nativeTextStyle({...effective,...enhanced})}>{inlineParts(items,effective)}</Text>;
+  }
   const result = (
-    <View style={style}>{mix(items, Object.assign({}, ...font), key)}</View>
+    <View style={style}>{purelyInline?<Text style={nativeTextStyle(effective)}>{inlineParts(items,effective)}</Text>:mix(items,effective,key)}</View>
   );
   return cls.includes("live") ? (
     <Night.Provider value={cls.includes("night")}>{result}</Night.Provider>
@@ -903,7 +977,8 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
     ys = useRef([]),
     initial = useRef(pos),
     active = useRef(pos);
-  const height = Math.max(200, useWindowDimensions().height * 0.53);
+  const {height:viewportHeight,width:viewportWidth}=useWindowDimensions();
+  const height = Math.max(180, viewportHeight * (viewportWidth < 400 ? 0.48 : 0.55));
   const dark = useContext(Night);
   useEffect(() => {
     if (!playing) return;
@@ -931,7 +1006,10 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
           {t("Speed|Bilis|Gikusgon")} {Math.round(speed)}
         </Text>
         <Slider
-          style={{ width: 110 }}
+          style={{ flexGrow:1,minWidth:86,maxWidth:164 }}
+          accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")}
+          minimumTrackTintColor={blue}
+          thumbTintColor={blue}
           minimumValue={5}
           maximumValue={80}
           value={speed}
@@ -1041,8 +1119,8 @@ function Paper({ children, program }) {
           borderRadius: 0,
           borderLeftWidth: frame === 6 ? 0 : 1,
           borderRightWidth: frame === 6 ? 0 : 1,
-          paddingHorizontal: 18,
-          paddingVertical: 35,
+          paddingHorizontal: 14,
+          paddingVertical: 22,
           backgroundColor: night ? "#192c3d" : "white",
         },
       ]}
@@ -1208,11 +1286,9 @@ function markup(node) {
   );
 }
 async function printable(content, size = "A4", half = false, program) {
-  const { Asset } = require("expo-asset");
-  const file = await Asset.fromModule(
-    require("./church-symbol.png"),
-  ).downloadAsync();
-  const img = await FS.readAsStringAsync(file.localUri, { encoding: "base64" });
+  // Bundled Android drawables are not file URIs. This module is generated
+  // from the exact approved PNG during build and is available offline.
+  const img = require("./print-logo");
   const { frame, mark } = styleOf(program),
     corner = frame ? corners[frame] : original;
   const pieces = corner

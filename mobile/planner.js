@@ -120,25 +120,36 @@ module.exports = function planner(runtime) {
           e.filter((e) => e?.trim()).map((e) => [wa(e), e.trim()]),
         ).values(),
       ).sort((e, t) => e.localeCompare(t));
+  // Normalize the immutable hymn catalogue once; never rebuild hundreds of
+  // native views for a broad search. Each results page is bounded and all
+  // matches remain reachable, with original cross-language ranking intact.
+  const hymnSearchIndex = ma.map((entry) => ({
+    entry,
+    titles: entry.map((edition) => edition ? wa(edition[1]) : ""),
+  }));
+  const hymnPageSize = 20;
+  function hymnMatches(query, language, localOnly) {
+    if (!query) return [];
+    const rank = (entry) => entry[language]?.[0] === query ? 0 :
+      entry[0]?.[0] === query ? 1 : entry[language] ? 2 : 3;
+    return hymnSearchIndex.filter(({entry,titles}) =>
+      (!localOnly || entry[language]) && entry.some((edition,index) =>
+        edition && (((index === language || index === 0) && edition[0].startsWith(query)) ||
+          titles[index].includes(query))))
+      .map(({entry})=>entry)
+      .sort((a,b)=>rank(a)-rank(b) || Number((a[language]||a[0])[0])-Number((b[language]||b[0])[0]));
+  }
   function ga({ i: e, l: t, save: n, t: r }) {
     let [i, a] = Ca.useState(``),
-      o = wa(i).replace(/^#/, ``),
       [s, c] = Ca.useState(!1),
-      l = ma
-        .filter((e) => !s || e[t])
-        .filter((e) =>
-          e.some(
-            (e, n) =>
-              e &&
-              (((n === t || n === 0) && e[0].startsWith(o)) ||
-                wa(e[1]).includes(o)),
-          ),
-        ),
-      u = (e) => (e[t]?.[0] === o ? 0 : e[0]?.[0] === o ? 1 : e[t] ? 2 : 3);
-    l.sort(
-      (e, n) =>
-        u(e) - u(n) || Number((e[t] || e[0])[0]) - Number((n[t] || n[0])[0]),
-    );
+      [page, setPage] = Ca.useState(0),
+      deferredQuery=Ca.useDeferredValue(i),
+      o = wa(deferredQuery).replace(/^#/, ``),
+      waiting = i !== deferredQuery,
+      l = Ca.useMemo(()=>hymnMatches(o,t,s),[o,t,s]),
+      pages = Math.max(1,Math.ceil(l.length/hymnPageSize)),
+      currentPage = Math.min(page,pages-1),
+      visible = l.slice(currentPage*hymnPageSize,(currentPage+1)*hymnPageSize);
     let d = ma.find((t) =>
         t.some((t, n) => t && t[0] === e.num[n] && t[1] === e.text[n]),
       ),
@@ -169,7 +180,7 @@ module.exports = function planner(runtime) {
             W.jsx(`input`, {
               type: `search`,
               value: i,
-              onChange: (e) => a(e.target.value),
+              onChange: (e) => {a(e.target.value);setPage(0);},
             }),
           ],
         }),
@@ -203,7 +214,7 @@ module.exports = function planner(runtime) {
               W.jsx(`input`, {
                 type: `checkbox`,
                 checked: s,
-                onChange: (e) => c(e.target.checked),
+                onChange: (e) => {c(e.target.checked);setPage(0);},
               }),
               ` `,
               D[t],
@@ -211,15 +222,17 @@ module.exports = function planner(runtime) {
               r(`only|lamang|lamang`),
             ],
           }),
-        o &&
+        waiting && W.jsx(`small`, { children:r(`Searching…|Naghahanap…|Nangita…`) }),
+        o && !waiting &&
           W.jsxs(`div`, {
             className: `results`,
             children: [
+              l.length>0 && W.jsx(`small`, {children: r(`Matches|Mga resulta|Mga resulta`) + ': ' + l.length + ' · ' + r(`Page|Pahina|Panid`) + ' ' + (currentPage+1) + '/' + pages}),
               !l.length &&
                 r(
                   `No match. Enter manually below.|Walang resulta. I-type sa ibaba.|Walay resulta. Isulat sa ubos.`,
                 ),
-              l.map((i) =>
+              visible.map((i) =>
                 W.jsxs(
                   `button`,
                   {
@@ -235,6 +248,7 @@ module.exports = function planner(runtime) {
                         (e.text = i.map((e) => e?.[1] || ``)),
                         (e.stale = e.script.map(Boolean)),
                         a(``),
+                        setPage(0),
                         n());
                     },
                     children: [
@@ -259,6 +273,10 @@ module.exports = function planner(runtime) {
                   i[0][0],
                 ),
               ),
+              pages>1 && W.jsxs(`div`,{className:`buttons`,children:[
+                W.jsx(`button`,{className:`outline`,disabled:currentPage===0,onClick:()=>setPage(Math.max(0,currentPage-1)),children:r(`Previous page|Nakaraang pahina|Miaging panid`)}),
+                W.jsx(`button`,{className:`outline`,disabled:currentPage>=pages-1,onClick:()=>setPage(Math.min(pages-1,currentPage+1)),children:r(`Next page|Susunod na pahina|Sunod nga panid`)}),
+              ]}),
             ],
           }),
       ],
@@ -3112,6 +3130,8 @@ module.exports = function planner(runtime) {
       script: vl,
       item: b,
       hymns: ma,
+      hymnMatches,
+      hymnPageSize,
       initial: () => ({
         id: 1,
         ui: 0,
