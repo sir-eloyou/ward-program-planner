@@ -5,7 +5,30 @@ import 'package:intl/intl.dart';
 import 'model.dart';
 import 'store.dart';
 const navy=Color(0xff153650), ink=Color(0xff173651), gold=Color(0xffe9c588), paper=Color(0xfff7f9fa), border=Color(0xffc5d2da);
+const unofficialAdvisory = 'This is an independent, unofficial planning tool. It is not affiliated with, endorsed by, or an official app of The Church of Jesus Christ of Latter-day Saints.';
+const creatorCredit = 'Vibecoded by Angelo Caringal';
+const supportContact = 'For issues, problems, or suggestions, please email angelobcaringal@gmail.com';
 void main()=>runApp(const WardPlannerApp());
+class PlannerFooter extends StatelessWidget {
+  const PlannerFooter({super.key});
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 22, horizontal: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(color: border),
+        SizedBox(height: 12),
+        Text(creatorCredit, textAlign: TextAlign.center,
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        SizedBox(height: 6),
+        SelectableText(supportContact, textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13)),
+      ],
+    ),
+  );
+}
+
 class WardPlannerApp extends StatelessWidget {
   const WardPlannerApp({super.key, this.store});
   final PlannerStore? store;
@@ -24,7 +47,31 @@ class PlannerHome extends StatefulWidget {
 }
 class _PlannerHomeState extends State<PlannerHome>{
   List<Program> programs=[];bool loading=true;String? loadError;int tab=0;
-  @override void initState(){super.initState();load();}
+  @override void initState(){
+    super.initState();
+    load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            scrollable: true,
+            title: const Text('Independent app notice'),
+            content: const Text(unofficialAdvisory),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Acknowledge'),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
   Future<void> load() async {
     try { final values=await widget.store.load(); if(mounted)setState((){programs=values;loading=false;});}
     catch(_){if(mounted)setState(() {loadError='Saved programs could not be read. No records were changed.';loading=false;});}
@@ -64,7 +111,8 @@ class _PlannerHomeState extends State<PlannerHome>{
           Text('Settings',style:Theme.of(context).textTheme.headlineMedium),const Card(child:ListTile(title:Text('Storage'),subtitle:Text('Programs and attendance are stored locally on this Android device.'),leading:Icon(Icons.cloud_off))),
           const Card(child:ListTile(title:Text('Privacy'),subtitle:Text('Attendance records only a total, not individual names. No account or network requests are needed.'),leading:Icon(Icons.privacy_tip_outlined))),
           Card(child:ListTile(title:const Text('About Ward Program Planner'),subtitle:const Text('Native Flutter Android preview · v0.1.0'),leading:SvgPicture.asset('assets/icon.svg',width:36,height:36))),
-        ]
+        ],
+        const PlannerFooter(),
       ]))))),
       bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,indicatorColor:const Color(0xffe3ebef),selectedIndex:tab,onDestinationSelected:loadError!=null?null:(value)=>setState(()=>tab=value),destinations:const [NavigationDestination(icon:Icon(Icons.dashboard_outlined),label:'Dashboard'),NavigationDestination(icon:Icon(Icons.folder_copy_outlined),label:'Programs'),NavigationDestination(icon:Icon(Icons.dashboard_customize_outlined),label:'Templates'),NavigationDestination(icon:Icon(Icons.settings_outlined),label:'Settings')]));
   }
@@ -95,10 +143,10 @@ class _ProgramEditorState extends State<ProgramEditor>{
     Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Row(children:[Icon(Icons.people_outline),SizedBox(width:8),Text('Attendance',style:TextStyle(fontSize:20,fontFamily:'serif',fontWeight:FontWeight.w600))]),const SizedBox(height:8),const Text('Enter the total number of people who attended. Leave blank if not yet recorded.'),const SizedBox(height:12),TextFormField(controller:attendance,keyboardType:TextInputType.number,inputFormatters:[FilteringTextInputFormatter.digitsOnly,LengthLimitingTextInputFormatter(6)],decoration:const InputDecoration(labelText:'Number attended',hintText:'e.g. 10'),validator:(v)=>v==null||v.isEmpty||(int.tryParse(v)!=null&&Program.validAttendance(int.tryParse(v)))?null:'Enter 0–999999'),if(attendance.text.isNotEmpty)TextButton(onPressed:()=>setState(()=>attendance.clear()),child:const Text('Clear attendance'))]))),
     const SizedBox(height:16),Row(children:[Expanded(child:Text('Program items',style:Theme.of(context).textTheme.titleLarge)),TextButton.icon(onPressed:()=>changeItem(),icon:const Icon(Icons.add),label:const Text('Add item'))]),
     for(var i=0;i<items.length;i++)Card(child:ListTile(title:Text(items[i].heading),subtitle:items[i].detail.isEmpty?null:Text(items[i].detail),onTap:()=>changeItem(index:i),trailing:IconButton(tooltip:'Remove item',icon:const Icon(Icons.delete_outline),onPressed:()=>setState(()=>items.removeAt(i))))),
-    const SizedBox(height:12),FilledButton.icon(onPressed:submit,icon:const Icon(Icons.check),label:const Text('Save program'))
+    const SizedBox(height:12),FilledButton.icon(onPressed:submit,icon:const Icon(Icons.check),label:const Text('Save program')),const PlannerFooter()
   ]))))));
 }
 class ProgramPreview extends StatelessWidget{
   const ProgramPreview({super.key,required this.program});final Program program;
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Agenda')),body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:ListView(padding:const EdgeInsets.all(16),children:[Card(child:Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(border:Border.all(color:gold,width:2),borderRadius:BorderRadius.circular(12)),child:Column(children:[SvgPicture.asset('assets/icon.svg',width:48,height:48),const SizedBox(height:12),Text(program.title,textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),Text(DateFormat.yMMMMd().format(program.date)),Text(program.time),if(program.location.isNotEmpty)Text(program.location),const Divider(color:gold),for(final item in program.items)Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:Text(item.heading,style:const TextStyle(fontWeight:FontWeight.w600))),if(item.detail.isNotEmpty)Expanded(child:Text(item.detail,textAlign:TextAlign.end))]))])))])))));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Agenda')),body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:ListView(padding:const EdgeInsets.all(16),children:[Card(child:Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(border:Border.all(color:gold,width:2),borderRadius:BorderRadius.circular(12)),child:Column(children:[SvgPicture.asset('assets/icon.svg',width:48,height:48),const SizedBox(height:12),Text(program.title,textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),Text(DateFormat.yMMMMd().format(program.date)),Text(program.time),if(program.location.isNotEmpty)Text(program.location),const Divider(color:gold),for(final item in program.items)Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:Text(item.heading,style:const TextStyle(fontWeight:FontWeight.w600))),if(item.detail.isNotEmpty)Expanded(child:Text(item.detail,textAlign:TextAlign.end))]))]))),const PlannerFooter()])))));
 }
