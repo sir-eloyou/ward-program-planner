@@ -3,6 +3,8 @@
  const repoPath="/sir-eloyou/ward-program-planner/releases/download/";
  const tagPattern=/^v\d{1,3}\.\d{1,3}\.\d{1,3}-rn-preview\.\d{1,3}$/;
  const assetName="Ward-Planner-React-Native.apk";
+ const priorTag="v0.2.4-rn-preview.1",publishedTag="v0.2.5-rn-preview.1",publishedBytes=__APK_BYTES__;
+ const releasePrefix="https://github.com/sir-eloyou/ward-program-planner/releases/tag/";
  let result=null, requested=false;
  function currentLink(){
   const section=document.getElementById("android-download");
@@ -12,6 +14,8 @@
   if(u.origin!=="https://github.com"||!u.pathname.startsWith(repoPath)||u.search||u.hash)return null;
   const pieces=u.pathname.slice(repoPath.length).split("/");
   if(pieces.length!==2||!tagPattern.test(pieces[0])||pieces[1]!==assetName)return null;
+  // This exact deployed revision upgrades only the verified prior main link.
+  if(pieces[0]===priorTag){link.href="https://github.com"+repoPath+publishedTag+"/"+assetName;return {section,link,tag:publishedTag};}
   return {section,link,tag:pieces[0]};
  }
  function setText(el,value){if(el.textContent!==value)el.textContent=value}
@@ -35,9 +39,9 @@
   const meta=rows.find(el=>Array.from(el.querySelectorAll("a")).some(a=>/^(Release (and|&) checksums|Release notes)$/.test(a.textContent)));
   if(meta){
    const release=Array.from(meta.querySelectorAll("a")).find(a=>/^(Release (and|&) checksums|Release notes)$/.test(a.textContent));
-   if(release){setText(release,"Release notes");release.title="Release notes and checksums"}
+   if(release){setText(release,"Release notes");release.title="Release notes and checksums";if(tag===publishedTag&&release.href===releasePrefix+priorTag)release.href=releasePrefix+publishedTag}
    meta.title="Android preview · Not on Google Play";
-   const size=meta.textContent.match(/\b\d+(?:\.\d+)?\s*MB\b/i)?.[0];
+   const size=tag===publishedTag?(publishedBytes/1e6).toFixed(1)+" MB":meta.textContent.match(/\b\d+(?:\.\d+)?\s*MB\b/i)?.[0];
    const version=tag.split("-rn-preview.")[0],label=version+" preview"+(size?" · "+size:"")+" · ";
    const prefix=Array.from(meta.childNodes).find(n=>n.nodeType===Node.TEXT_NODE);
    if(prefix&&prefix.nodeValue!==label)prefix.nodeValue=label;
@@ -46,7 +50,12 @@
   if(warning){warning.hidden=true;warning.style.display="none"}
   const safety=rows.find(el=>el.textContent.startsWith("Back up your saved programs first.")||el.textContent.startsWith("Back up your programs before updating.")||el.textContent.startsWith("Back up first."));
   if(safety){setText(safety,"Back up first. Update without uninstalling.");safety.title="Do not uninstall the current React Native app. Flutter can stay installed separately. No automatic sync."}
-  // Keep both original fallback anchors in their original row and style; shorten only their text.
+  // Keep both existing fallback anchors in their original row; add the now-previous verified release.
+  const older=Array.from(section.querySelectorAll("a")).find(a=>a.href===releasePrefix+"v0.2.0-rn-preview.1");
+  if(older&&!Array.from(older.parentElement.querySelectorAll("a")).some(a=>a.href===releasePrefix+priorTag)){
+   const previous=document.createElement("a");previous.href=releasePrefix+priorTag;previous.textContent="Previous v0.2.4";older.before(previous,document.createTextNode(" · "));
+  }
+  // Keep original links/spacing; only shorten wording.
   for(const a of section.querySelectorAll("a")){
    if(a.textContent==="Previous React Native preview")setText(a,"Older React Native");
    if(a.textContent==="Previous Flutter preview")setText(a,"Older Flutter");

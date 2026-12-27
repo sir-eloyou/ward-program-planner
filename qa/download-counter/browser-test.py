@@ -2,7 +2,9 @@ import json,pathlib,re
 from playwright.sync_api import sync_playwright,expect
 OUT=pathlib.Path("counter-evidence");OUT.mkdir(exist_ok=True)
 ORIGIN="http://127.0.0.1:8791"
-TAG="v0.2.4-rn-preview.1"
+TAG="v0.2.5-rn-preview.1"
+VERIFIED=json.loads(pathlib.Path("download-counter-review/verified-release.json").read_text())
+SIZE=f"{VERIFIED['bytes']/1e6:.1f} MB"
 def open_page(c,url,wait_count=False):
  page=c.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
  page.goto(url,wait_until="networkidle")
@@ -48,11 +50,13 @@ with sync_playwright() as p:
   expect(button.locator("svg[data-android-icon]")).to_have_attribute("aria-hidden","true")
   expect(page.locator("#root footer > svg.lucide-cloud-off")).not_to_be_visible()
   expect(page.locator(".planner-footer-contact").get_by_text("Stored on this device · Unofficial planning tool",exact=True)).to_be_visible()
-  expect(footer).to_contain_text("v0.2.4 preview · 65.7 MB")
+  expect(footer).to_contain_text("v0.2.5 preview · "+SIZE)
   expect(footer).to_contain_text("Back up first. Update without uninstalling.")
   expect(footer.get_by_text("Not on Google Play.",exact=True)).not_to_be_visible()
   expect(footer.get_by_role("link",name="Release notes",exact=True)).to_have_attribute("title","Release notes and checksums")
   expect(footer.get_by_role("link",name="Release notes",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/"+TAG)
+  expect(footer.get_by_role("link",name="Previous v0.2.4",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/v0.2.4-rn-preview.1")
+  expect(footer.get_by_role("link",name="Previous v0.2.4",exact=True)).to_be_visible()
   expect(footer.get_by_role("link",name="Older React Native",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/v0.2.0-rn-preview.1")
   expect(footer.get_by_role("link",name="Older React Native",exact=True)).to_be_visible()
   expect(footer.get_by_role("link",name="Older Flutter",exact=True)).to_have_attribute("href","https://github.com/sir-eloyou/ward-program-planner/releases/tag/v0.1.1-preview.2")
@@ -72,12 +76,12 @@ with sync_playwright() as p:
  (OUT/"button-size-comparison.json").write_text(json.dumps(sizes,indent=2))
  c=browser.new_context(viewport={"width":390,"height":844},service_workers="block")
  page=c.new_page();requests=[]
- page.route("**/api/apk-download-count",lambda r:(requests.append(r.request.url),r.fulfill(json={"status":"ok","counts":[{"tag":TAG,"downloads":4},{"tag":"v0.2.5-rn-preview.1","downloads":0}]})))
+ page.route("**/api/apk-download-count",lambda r:(requests.append(r.request.url),r.fulfill(json={"status":"ok","counts":[{"tag":TAG,"downloads":4},{"tag":"v0.2.6-rn-preview.1","downloads":0}]})))
  page.goto(ORIGIN,wait_until="networkidle")
  if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
  count=page.locator("[data-apk-download-count]");expect(count).to_contain_text("4 downloads")
- page.locator("#android-download a.apk-download").evaluate("(el)=>{el.href=el.href.replace('v0.2.4-rn-preview.1','v0.2.5-rn-preview.1')}")
- expect(count).to_contain_text("0 downloads");expect(page.locator("#android-download")).to_contain_text("v0.2.5 preview")
+ page.locator("#android-download a.apk-download").evaluate("(el)=>{el.href=el.href.replace('v0.2.5-rn-preview.1','v0.2.6-rn-preview.1')}")
+ expect(count).to_contain_text("0 downloads");expect(page.locator("#android-download")).to_contain_text("v0.2.6 preview")
  assert len(requests)==1
  c.close()
  c=browser.new_context(viewport={"width":390,"height":844},service_workers="block")
