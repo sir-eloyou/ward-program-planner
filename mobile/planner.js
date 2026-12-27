@@ -155,7 +155,7 @@ module.exports = function planner(runtime) {
         const h=ee(item,3),key=item.k===2?"opening":item.k===5?"sacrament":"closing";
         out=bikolSentence(templates[key+"Hymn"],{[key+"Hymn"]:h.title,[key+"Number"]:h.number});
         if(h.title&&h.number&&h.editionIndex!==3)cue="Using "+h.edition+" hymn edition; original title/number retained.";
-        if(h.editionIndex===3)cue="Bikol edition · "+(h.source||bikolManifest.source);
+        if(h.editionIndex===3)cue="Bikol edition · Official hymn #"+h.number;
         if(!out&&h.title)out=h.title;
       }else if(item.k===3||item.k===11){
         const key=item.k===3?"openingPrayer":"closingPrayer";
@@ -269,17 +269,17 @@ module.exports = function planner(runtime) {
     if(showBikol)return W.jsxs("div",{className:"lookup",children:[
       browseTabs,
       W.jsx("strong",{children:bikolManifest.title+" · 45 official entries"}),
-      W.jsx("a",{href:bikolManifest.source,target:"_blank",rel:"noopener noreferrer",children:"Official Bikol hymnal source"}),
+      W.jsx("a",{className:"link",href:bikolManifest.source,target:"_blank",rel:"noopener noreferrer",children:"Official Bikol hymnal source"}),
       W.jsxs("label",{children:["Search Bikol hymns by number or title",W.jsx("input",{type:"search",value:bikolQuery,onChange:(event)=>{setBikolQuery(event.target.value);setBikolPage(0)}})]}),
       W.jsx("small",{children:"Selected output edition: "+(f.edition||"Not set")}),
-      chosen&&W.jsxs("div",{children:[W.jsx("strong",{children:"#"+chosen.number+" · "+chosen.title}),W.jsx("a",{href:chosen.source,target:"_blank",rel:"noopener noreferrer",children:"Official selected hymn source"}),useBikol]}),
+      chosen&&W.jsxs("div",{children:[W.jsx("strong",{children:"#"+chosen.number+" · "+chosen.title}),W.jsx("a",{className:"link",href:chosen.source,target:"_blank",rel:"noopener noreferrer",children:"Official selected hymn source"}),useBikol]}),
       W.jsx("button",{className:e.hymnEdition==null?"on":"outline",onClick:()=>{delete e.hymnEdition;e.stale=e.script.map(Boolean);n()},children:"Match program language"}),
       W.jsx("small",{children:"Hymn edition is independent of program language. Existing saved hymn details are not overwritten."}),
       W.jsx("small",{children:"Matches: "+results.length+" · Page "+(pageIndex+1)+"/"+bikolPages}),
       !results.length&&W.jsx("small",{children:"No verified Bikol edition match. Keep the original hymn or choose another."}),
       ...results.slice(pageIndex*15,(pageIndex+1)*15).map(entry=>W.jsxs("div",{children:[
         W.jsxs("button",{className:"hymnResult",onClick:async()=>{if(hasHymn(e)&&chosen?.id!==entry.id&&!(await confirm("Use this Bikol hymn? Existing other-edition details are kept.")))return;selectBikol(e,entry);n()},children:[W.jsx("strong",{children:"#"+entry.number+" "+entry.title}),W.jsx("small",{children:bikolManifest.categoryLabels[entry.category]+" · Bikol"})]}),
-        W.jsx("a",{href:entry.source,target:"_blank",rel:"noopener noreferrer",children:"Official source"})
+        W.jsx("a",{className:"link",href:entry.source,target:"_blank",rel:"noopener noreferrer",children:"Official source"})
       ]},entry.id)),
       W.jsxs("div",{className:"buttons",children:[W.jsx("button",{disabled:pageIndex===0,onClick:()=>setBikolPage(pageIndex-1),children:"Previous page"}),W.jsx("button",{disabled:pageIndex+1>=bikolPages,onClick:()=>setBikolPage(pageIndex+1),children:"Next page"})]})
     ]});
@@ -1128,7 +1128,7 @@ module.exports = function planner(runtime) {
               );
               break;
             }
-            _.editionIndex===3&&(S="Bikol edition · "+(_.source||bikolManifest.source));
+            _.editionIndex===3&&(S="Bikol edition · Official hymn #"+_.number);
             _.fallback &&
               (S =
                 o(
@@ -1951,6 +1951,7 @@ module.exports = function planner(runtime) {
                 I.time,
                 ` `,
                 I.place,
+                be===3&&n.jsx("small",{children:"Bikol wording draft · native-speaker review needed"}),
                 attendanceOutput(I, be) &&
                   n.jsx(`div`, {
                     className: `attendance-output`,
