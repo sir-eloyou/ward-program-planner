@@ -31,7 +31,13 @@ css = """<style id="ward-program-form-fit">@media screen{
 #root .columns .panel.grid:has(>label.attendance-field) .attendance-field small{display:block;margin:6px 0 0;font-size:13px;line-height:1.35;font-weight:400;overflow-wrap:anywhere}
 #root .columns .panel.grid:has(>label.attendance-field)>label:has(>input[type=checkbox]){display:flex;gap:7px;align-items:flex-start;padding-top:24px}
 #root .columns .panel.grid:has(>label.attendance-field)>label:has(>input[type=checkbox])>input{margin:2px 0 0;flex:0 0 auto}
-}@media screen and (max-width:550px){#root .columns .panel.grid:has(>label.attendance-field){grid-template-columns:minmax(0,1fr);gap:10px}#root .columns .panel.grid:has(>label.attendance-field)>label:has(>input[type=checkbox]){padding-top:2px}}</style>"""
+}@media screen and (max-width:550px){#root .columns .panel.grid:has(>label.attendance-field){grid-template-columns:minmax(0,1fr);gap:10px}#root .columns .panel.grid:has(>label.attendance-field)>label:has(>input[type=checkbox]){padding-top:2px}
+#root .bar.heading.controls:has(>.buttons>.primary){flex-direction:column;align-items:flex-start;gap:8px}
+#root .bar.heading.controls:has(>.buttons>.primary)>.buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(48px,1fr);align-items:stretch;gap:8px;width:100%;min-width:0}
+#root .bar.heading.controls:has(>.buttons>.primary)>.buttons>button{box-sizing:border-box;width:100%;min-width:0;min-height:48px;justify-content:center;align-items:center;text-align:center;white-space:normal;line-height:1.25;padding:9px 6px;font-size:14px;gap:6px}
+#root .bar.heading.controls:has(>.buttons>.primary)>.buttons>button>svg{flex-shrink:0;width:18px;height:18px}
+#root .bar.heading.controls:has(>.buttons>.primary)>.buttons>button:last-child{grid-column:1/-1}
+}</style>"""
 html = root/'new/index.html'
 html.write_text(html.read_text().replace('<div id="root"></div>',css+'<div id="root"></div>'))
 print(name,sha,hashlib.sha256(html.read_bytes()).hexdigest())

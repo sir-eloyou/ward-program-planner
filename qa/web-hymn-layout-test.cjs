@@ -41,9 +41,11 @@ async function fixture(browser,version,profile){
    const d=el.querySelector("input[type=date]"),t=el.querySelector("input[type=time]"),a=el.querySelector(".attendance-field small"),sel=[...el.querySelectorAll("select")][0],c=el.querySelector("input[type=checkbox]");
    return {date:rect(d),time:rect(t),dateLabel:rect(d.closest("label")),timeLabel:rect(t.closest("label")),helper:rect(a),helperText:a.textContent.trim(),style:rect(sel),checkbox:rect(c),panel:rect(el),viewport:innerWidth,document:document.documentElement.scrollWidth};
   });
-  summary.push({profile:profile.name,version,geometry});
+  const toolbar=await p.locator(".bar.heading.controls:has(>.buttons>.primary)").first().evaluate(el=>{const r=e=>{const b=e.getBoundingClientRect();return{left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height}};return{group:r(el.querySelector(".buttons")),buttons:[...el.querySelectorAll(".buttons>button")].map(b=>({label:b.innerText,...r(b)}))};});
+  summary.push({profile:profile.name,version,geometry,toolbar});
   assert.match(geometry.helperText,/Leave blank until counted/);
   if(candidate){
+   if(profile.width<=550){const [share,preview,conduct]=toolbar.buttons;assert.equal(toolbar.buttons.length,3);assert.ok(Math.abs(share.width-preview.width)<=1,"Share/Preview unequal");assert.ok(Math.abs(share.top-preview.top)<=1&&Math.abs(share.height-preview.height)<=1,"first toolbar row uneven");assert.ok(share.height>=48&&preview.height>=48&&conduct.height>=48,"toolbar tap height");assert.ok(Math.abs(conduct.height-share.height)<=1,"Conduct height differs");assert.ok(Math.abs(conduct.left-share.left)<=1&&Math.abs(conduct.right-preview.right)<=1,"Conduct not stretching full row");assert.ok(Math.abs(share.left-toolbar.group.left)<=1&&Math.abs(preview.right-toolbar.group.right)<=1,"toolbar not stretched");assert.ok(preview.left-share.right>=7&&conduct.top-share.bottom>=7,"toolbar gap too tight");}
    for(const key of ["date","time"]){const c=geometry[key],l=geometry[key+"Label"];assert.ok(c.left>=l.left-1&&c.right<=l.right+1,key+" overflows its column "+JSON.stringify(geometry));}
    assert.ok(Math.abs(geometry.date.width-geometry.time.width)<=2,"date/time width differs");
    if(Math.abs(geometry.date.top-geometry.time.top)<5)assert.ok(geometry.time.left-geometry.date.right>=8,"date/time seam gap too small");
@@ -80,7 +82,7 @@ async function fixture(browser,version,profile){
  } finally{await ctx.close();fs.writeFileSync(path.join(out,"results.json"),JSON.stringify(summary,null,2));}
 }
 (async()=>{
- const cases=[{name:"ipad-1024",width:1024,height:1366,mobile:true,browser:"webkit",full:true},{name:"ipad-768",width:768,height:1024,mobile:true,browser:"webkit",full:true},{name:"iphone-390",width:390,height:844,mobile:true,browser:"webkit",full:false},{name:"desktop-1440",width:1440,height:900,mobile:false,browser:"chromium",full:true}];
+ const cases=[{name:"iphone-320",width:320,height:740,mobile:true,browser:"webkit",full:false},{name:"ipad-1024",width:1024,height:1366,mobile:true,browser:"webkit",full:true},{name:"ipad-768",width:768,height:1024,mobile:true,browser:"webkit",full:true},{name:"iphone-390",width:390,height:844,mobile:true,browser:"webkit",full:false},{name:"desktop-1440",width:1440,height:900,mobile:false,browser:"chromium",full:true}];
  const errors=[];
  for(const profile of cases){
   const browser=await (profile.browser==="webkit"?webkit:chromium).launch({headless:true});
