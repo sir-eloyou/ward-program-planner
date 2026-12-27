@@ -88,6 +88,8 @@ def run(engine,browser_name,width,height):
   clipboard=page.evaluate("navigator.clipboard.readText()")
   assert "An Paratubos Nagadan" in clipboard and "#16" in clipboard,clipboard
   (out/(prefix+"-copied-hymn.txt")).write_text(clipboard)
+  expect(button("PDF")).to_be_enabled(timeout=20000)
+  snap("PDF-ready",button("PDF"))
   with page.expect_download(timeout=20000) as d:button("PDF").click()
   pdf=out/(prefix+"-mixed-Bikol-hymn.pdf");d.value.save_as(str(pdf))
   pdf_text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)

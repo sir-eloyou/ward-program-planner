@@ -16,6 +16,7 @@ const old="assets/index-rn-download-73ce97693e99.js";
 let html=fs.readFileSync(path.join(src,"index.html"),"utf8"),sw=fs.readFileSync(path.join(src,"sw.js"),"utf8");
 if(!html.includes(old)||!sw.includes(old))throw Error('Previous script missing');
 html=html.replace(old,name);sw=sw.replace(old,name).replace(/ward-[a-zA-Z0-9-]+(?=["'])/,"ward-bikol-review-"+digest.slice(0,12));
+if(!sw.includes("/assets/index-3JL4o8XR.js"))sw=sw.replace('"/assets/html2canvas-Bmkslshv.js"','"/assets/index-3JL4o8XR.js","/assets/html2canvas-Bmkslshv.js"');
 fs.writeFileSync(path.join(out,"index.html"),html);fs.writeFileSync(path.join(out,"sw.js"),sw);
 fs.writeFileSync(path.join(out,"review-manifest.json"),JSON.stringify({status:"review-only",source:pins,files:{"index.html":sha(html),"sw.js":sha(sw),[name]:digest}},null,2));
 console.log("Bikol review exact patch",name,digest);
