@@ -57,3 +57,25 @@ jobs:
           name: Ward-Program-Planner-release-bundle-preview
           path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test --update-goldens tool/capture.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboards
+          path: tool/screens/
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libgtk-3-dev ninja-build xvfb
+          scaffold="$(mktemp -d)"
+          flutter create --no-pub --project-name ward_program_planner --platforms=linux "$scaffold"
+          cp -r "$scaffold/linux" linux
+          export XDG_DATA_HOME="$(mktemp -d)"
+          xvfb-run -a flutter test integration_test/planner_test.dart -d linux --dart-define=ISOLATED_CI=true -r expanded
