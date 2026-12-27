@@ -17,6 +17,7 @@ async function fixture(browser,version,profile){
  await ctx.route("**/*",async r=>{
   const u=new URL(r.request().url());
   if(u.origin!==base)return r.abort();
+  if(u.pathname==="/church-symbol.png")return r.fulfill({path:path.resolve("ward-web-hymn/old/church-symbol.png"),contentType:"image/png"});
   if(u.pathname==="/")return r.fulfill({path:path.join(root,"index.html"),contentType:"text/html"});
   if(u.pathname==="/assets/index-rn-download-3ffe56383d5e.js"||u.pathname==="/assets/"+script)return r.fulfill({path:path.join(root,"assets",script),contentType:"application/javascript"});
   if(r.request().method()!=="GET")return r.abort();
@@ -31,6 +32,9 @@ async function fixture(browser,version,profile){
   const panel=p.locator(".columns .panel.grid:has(>label.attendance-field)").first();
   await panel.waitFor({state:"visible",timeout:15000});
   await p.evaluate(()=>document.fonts.ready);
+  const logo=p.locator("article img[src*='church-symbol.png']").first();
+  await logo.waitFor({state:"visible",timeout:15000});
+  await logo.evaluate(async img=>{await img.decode();if(!img.complete||img.naturalWidth!==300||img.naturalHeight!==600)throw Error("Original program symbol not decoded");});
   await p.screenshot({path:path.join(out,pre+"-editor.png")});
   const geometry=await panel.evaluate(el=>{
    const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};

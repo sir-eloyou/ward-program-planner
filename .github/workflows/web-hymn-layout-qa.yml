@@ -1,4 +1,4 @@
-name: Ward Planner isolated web responsive and hymn preview QA (including 1024px iPad)
+name: Ward Planner isolated web responsive and hymn preview QA (including 1024px iPad and decoded logo)
 on:
   push:
     branches: [react-native-preview]
@@ -19,6 +19,8 @@ jobs:
           mkdir -p ward-web-hymn/old/assets
           curl -fSL --retry 2 https://ward-program-planner.vercel.app/ -o ward-web-hymn/old/index.html
           curl -fSL --retry 2 https://ward-program-planner.vercel.app/assets/index-rn-download-3ffe56383d5e.js -o ward-web-hymn/old/assets/index.js
+          curl -fSL --retry 2 https://ward-program-planner.vercel.app/church-symbol.png -o ward-web-hymn/old/church-symbol.png
+          echo 'f0d29b29c060f0fa8fbe509428a955652e6bdd4350588fe486b4bf9986c10e58  ward-web-hymn/old/church-symbol.png' | sha256sum -c -
           python qa/web-hymn-layout-patch.py
           node --check ward-web-hymn/new/assets/*.js
           sha256sum ward-web-hymn/new/index.html ward-web-hymn/new/assets/*.js
