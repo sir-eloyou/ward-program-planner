@@ -10,6 +10,6 @@
       "allowBackup": false
     },
     "plugins": ["expo-font", "expo-sqlite"],
-    "newArchEnabled": true
+    "newArchEnabled": false
   }
 }

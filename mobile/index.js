@@ -21,7 +21,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { SvgXml } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
-import { Picker } from "@react-native-picker/picker";
+
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import Slider from "@react-native-community/slider";
 import * as Crypto from "expo-crypto";
@@ -519,6 +519,62 @@ function Tiles({ items }) {
     </View>
   );
 }
+function Picker({
+  children: options,
+  selectedValue,
+  onValueChange,
+  enabled = true,
+  accessibilityLabel,
+}) {
+  const [open, set] = useState(false);
+  const list = React.Children.toArray(options).map((item) => item.props);
+  const current = list.find((item) => item.value === selectedValue) || list[0];
+  return (
+    <>
+      <Pressable
+        disabled={!enabled}
+        accessibilityRole="button"
+        accessibilityLabel={[accessibilityLabel, current?.label]
+          .filter(Boolean)
+          .join(" · ")}
+        onPress={() => set(true)}
+        style={[
+          row,
+          {
+            flexWrap: "nowrap",
+            justifyContent: "space-between",
+            minHeight: 46,
+            padding: 10,
+          },
+        ]}
+      >
+        <Text style={base}>{current?.label}</Text>
+        <Glyph name="chevron-down" />
+      </Pressable>
+      {open && (
+        <Dialog close={() => set(false)}>
+          {!!accessibilityLabel && (
+            <Text style={heading}>{accessibilityLabel}</Text>
+          )}
+          {list.map((item, i) => (
+            <Action
+              key={i}
+              disabled={item.enabled === false}
+              outline={item.value !== selectedValue}
+              label={item.label}
+              onPress={() => {
+                set(false);
+                onValueChange(item.value);
+              }}
+            />
+          ))}
+          <Action label="Cancel" outline onPress={() => set(false)} />
+        </Dialog>
+      )}
+    </>
+  );
+}
+Picker.Item = () => null;
 function Host(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
