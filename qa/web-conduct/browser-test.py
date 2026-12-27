@@ -111,7 +111,7 @@ def pdf_download(page,path):
  assert "QA Conduct and Share" in body,body
  return body
 def raster(pdf):
- prefix=pdf.with_suffix("")
+ prefix=pdf.parent/("print-raster-"+pdf.stem)
  subprocess.run(["pdftoppm","-r","100","-png",str(pdf),str(prefix)],check=True)
  return [hashlib.sha256(x.read_bytes()).hexdigest() for x in sorted(prefix.parent.glob(prefix.name+"-*.png"))]
 with sync_playwright() as p:
