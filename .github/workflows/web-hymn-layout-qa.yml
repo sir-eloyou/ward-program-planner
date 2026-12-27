@@ -1,4 +1,4 @@
-name: Ward Planner isolated web responsive and hymn preview QA
+name: Ward Planner isolated web responsive and hymn preview QA (including 1024px iPad)
 on:
   push:
     branches: [react-native-preview]

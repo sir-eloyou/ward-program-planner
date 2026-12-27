@@ -76,7 +76,7 @@ async function fixture(browser,version,profile){
  } finally{await ctx.close();fs.writeFileSync(path.join(out,"results.json"),JSON.stringify(summary,null,2));}
 }
 (async()=>{
- const cases=[{name:"ipad-768",width:768,height:1024,mobile:true,browser:"webkit",full:true},{name:"iphone-390",width:390,height:844,mobile:true,browser:"webkit",full:false},{name:"desktop-1440",width:1440,height:900,mobile:false,browser:"chromium",full:true}];
+ const cases=[{name:"ipad-1024",width:1024,height:1366,mobile:true,browser:"webkit",full:true},{name:"ipad-768",width:768,height:1024,mobile:true,browser:"webkit",full:true},{name:"iphone-390",width:390,height:844,mobile:true,browser:"webkit",full:false},{name:"desktop-1440",width:1440,height:900,mobile:false,browser:"chromium",full:true}];
  const errors=[];
  for(const profile of cases){
   const browser=await (profile.browser==="webkit"?webkit:chromium).launch({headless:true});
