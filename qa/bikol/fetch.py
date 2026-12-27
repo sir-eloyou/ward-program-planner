@@ -9,10 +9,6 @@ for name,route in paths.items():
  assert hashlib.sha256(data).hexdigest()==pins[name],f"Exact reviewed live source changed: {name}"
  (src/name).write_bytes(data)
 assets=re.findall(r'"(/[^"]+)"',(src/'sw.js').read_text())
-# The unchanged jsPDF/html2canvas/purify split chunks import this original
-# Vite main chunk for shared runtime exports. It remains on production but
-# is no longer in the newer service-worker precache list.
-assets.append("/assets/index-3JL4o8XR.js")
 def get(route):
  if route in paths.values():return
  file=out/route.lstrip("/")

@@ -57,7 +57,7 @@
         const h=ee(item,3),key=item.k===2?"opening":item.k===5?"sacrament":"closing";
         out=bikolSentence(templates[key+"Hymn"],{[key+"Hymn"]:h.title,[key+"Number"]:h.number});
         if(h.title&&h.number&&h.editionIndex!==3)cue="Using "+h.edition+" hymn edition; original title/number retained.";
-        if(h.editionIndex===3)cue="Bikol edition · "+(h.source||bikolManifest.source);
+        if(h.editionIndex===3)cue="Bikol edition · Official hymn #"+h.number;
         if(!out&&h.title)out=h.title;
       }else if(item.k===3||item.k===11){
         const key=item.k===3?"openingPrayer":"closingPrayer";

@@ -9,6 +9,8 @@ def run(engine,browser_name,width,height):
  if browser_name=="chromium":context.grant_permissions(["clipboard-read","clipboard-write"])
  page=context.new_page();errors=[];external=[]
  page.on("pageerror",lambda e:errors.append(str(e)))
+ unexpected_old_main=[]
+ page.on("request",lambda request:unexpected_old_main.append(request.url) if "/assets/index-3JL4o8XR.js" in request.url else None)
  page.on("dialog",lambda d:d.accept() if any(m in d.message for m in ["Use this Bikol hymn","Replace hymn details","Restore automatic wording"]) else d.dismiss())
  def route(r):
   if r.request.url.startswith(ORIGIN):r.continue_()
@@ -70,10 +72,28 @@ def run(engine,browser_name,width,height):
  expect(p).to_contain_text("Ngunyan, magkantahon kita")
  expect(p).to_contain_text("An Paratubos Nagadan, numero 16")
  expect(p).to_contain_text("Bikol wording draft")
+ expect(p).to_contain_text("Official hymn #16")
+ assert "https://www.churchofjesuschrist.org/study/manual/hymns" not in p.inner_text(),"print preview must use compact source cue"
  assert "undefined" not in p.inner_text() and "{speaker}" not in p.inner_text()
  snap("Bikol-script",p)
  button("Handout").click();expect(p).to_contain_text("An Paratubos Nagadan");snap("Bikol-handout",p)
  button("Back").click()
+ # Test the actual Bikol-language script PDF and copied output separately
+ # from the English program/mixed-hymn rendering.
+ if browser_name=="chromium":
+  button("Share").click();button("Conductor’s script").click()
+  button("Copy text").click()
+  body=page.evaluate("navigator.clipboard.readText()")
+  assert "Bikol wording draft" in body and "An Paratubos Nagadan, numero 16" in body,body
+  (out/(prefix+"-Bikol-script-copied.txt")).write_text(body)
+  expect(button("PDF")).to_be_enabled(timeout=20000)
+  with page.expect_download(timeout=20000) as d:button("PDF").click()
+  pdf=out/(prefix+"-Bikol-script.pdf");d.value.save_as(str(pdf))
+  pdf_text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)
+  assert "An Paratubos Nagadan" in pdf_text and "Bikol wording draft" in pdf_text,pdf_text
+  (out/(prefix+"-Bikol-script.txt")).write_text(pdf_text)
+  snap("Bikol-script-share")
+  button("Close").click()
  select_lang(0)
  p=preview("Script");expect(p).to_contain_text("hymn number 16")
  expect(p).to_contain_text("An Paratubos Nagadan");snap("English-script-Bikol-hymn",p)
@@ -96,6 +116,18 @@ def run(engine,browser_name,width,height):
   assert "An Paratubos Nagadan" in pdf_text and "Attendance: 10" in pdf_text,pdf_text
   (out/(prefix+"-mixed-Bikol-hymn.txt")).write_text(pdf_text)
  button("Close").click()
+ # Existing Tagalog and Cebuano output languages still generate actual PDF
+ # with independent Bikol hymn identity. Do not change global UI language.
+ if browser_name=="chromium":
+  for language,word in [(1,"Dumalo"),(2,"Mitambong")]:
+   select_lang(language);button("Share").click()
+   expect(button("PDF")).to_be_enabled(timeout=20000)
+   with page.expect_download(timeout=20000) as d:button("PDF").click()
+   pdf=out/(prefix+f"-legacy-{language}-mixed-hymn.pdf");d.value.save_as(str(pdf))
+   pdf_text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)
+   assert "An Paratubos Nagadan" in pdf_text and word in pdf_text,pdf_text
+   (out/(prefix+f"-legacy-{language}-mixed-hymn.txt")).write_text(pdf_text)
+   button("Close").click()
  # Retain the selected Bikol identity when switching to the legacy English catalogue.
  select_lang(3);open_hymn("Sacrament hymn")
  button("English / Tagalog / Cebuano hymns").click()
@@ -115,10 +147,73 @@ def run(engine,browser_name,width,height):
  p=preview("Agenda");expect(p).to_contain_text("An Paratubos Nagadan");expect(p).to_contain_text("Attendance")
  snap("reopened-persisted-Bikol",p)
  check_no_overflow()
+ assert not unexpected_old_main,("PDF unexpectedly loaded original main app",unexpected_old_main)
  assert not errors,errors
  assert not external,external
  (out/(prefix+"-result.json")).write_text(json.dumps({"pass":True,"browser":browser_name,"width":width,"height":height,"errors":errors,"externalRequests":external},indent=2))
  browser.close()
+
+def migration(engine):
+ import os,gzip,base64
+ browser=engine.launch()
+ context=browser.new_context(viewport={"width":390,"height":844},accept_downloads=True)
+ page=context.new_page();errors=[]
+ page.on("pageerror",lambda e:errors.append(str(e)))
+ page.goto(ORIGIN,wait_until="networkidle")
+ if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
+ page.get_by_role("button",name="Sacrament Meeting",exact=True).first.click()
+ page.get_by_label("Title",exact=True).fill("QA Existing English Record")
+ page.locator('input[placeholder="Not recorded"]').first.fill("10")
+ page.wait_for_timeout(300)
+ page.get_by_role("button",name="Back",exact=True).first.click()
+ page.get_by_role("button",name="Programs",exact=True).first.click()
+ expect(page.get_by_text("QA Existing English Record",exact=True).first).to_be_visible()
+ # Exact accepted old PWA is running, and the record belongs only to this
+ # synthetic local browser storage. Observe old cache/controller.
+ page.wait_for_function("navigator.serviceWorker.controller !== null",timeout=30000)
+ old=page.evaluate("caches.keys()");assert any(x.startswith("ward-") for x in old),old
+ page.screenshot(path=str(out/"migration-old-record.png"))
+ # Swap only the LOCAL test server's directory to the new review bundle.
+ temporary=pathlib.Path("bikol-serve-new");temporary.symlink_to(pathlib.Path("bikol-output").resolve(),target_is_directory=True)
+ os.replace(temporary,pathlib.Path("bikol-serve"))
+ page.evaluate("async()=>{const reg=await navigator.serviceWorker.getRegistration(); await reg.update()}")
+ page.wait_for_function("caches.keys().then(a=>a.some(k=>k.startsWith('ward-bikol-review-')))",timeout=30000)
+ page.wait_for_function("navigator.serviceWorker.getRegistration().then(async r=>!!r.waiting||!(await caches.keys()).some(k=>k.startsWith('ward-')&&!k.startsWith('ward-bikol-review-')))",timeout=30000)
+ page.close()
+ # Closing the old controlled tab lets the existing SW installation
+ # lifecycle activate naturally; no force bypass or storage clearing.
+ page=context.new_page();page.goto(ORIGIN,wait_until="networkidle")
+ page.reload(wait_until="networkidle")
+ page.wait_for_function("caches.keys().then(a=>a.some(k=>k.startsWith('ward-bikol-review-'))&&!a.some(k=>k.startsWith('ward-')&&!k.startsWith('ward-bikol-review-')))",timeout=30000)
+ if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
+ page.get_by_role("button",name="Programs",exact=True).first.click()
+ expect(page.get_by_text("QA Existing English Record",exact=True).first).to_be_visible()
+ expect(page.get_by_text("Attendance: 10",exact=True).first).to_be_visible()
+ page.get_by_text("QA Existing English Record",exact=True).first.click()
+ expect(page.get_by_label("Program language",exact=True)).to_have_value("-1")
+ page.screenshot(path=str(out/"migration-new-record.png"))
+ # Reopen offline using actual newly installed service-worker caches.
+ context.set_offline(True);page.reload(wait_until="load")
+ if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
+ page.get_by_role("button",name="Programs",exact=True).first.click()
+ expect(page.get_by_text("QA Existing English Record",exact=True).first).to_be_visible()
+ expect(page.get_by_text("Attendance: 10",exact=True).first).to_be_visible()
+ page.screenshot(path=str(out/"migration-offline-record.png"))
+ context.set_offline(False)
+ # Verify the revised local reader accepts the new program-language index;
+ # this is a synthetic self-contained link, not an external service request.
+ shared={"title":"QA Bikol Shared Output","meta":"Bikol wording draft · native-speaker review needed","script":True,"l":3,"rows":[["Himno para sa Sacramento","An Paratubos Nagadan, numero 16."]]}
+ fragment=base64.urlsafe_b64encode(gzip.compress(json.dumps(shared).encode(),mtime=0)).decode().rstrip("=")
+ page.goto(ORIGIN+"/#program-v1="+fragment,wait_until="networkidle")
+ page.reload(wait_until="networkidle")
+ expect(page.get_by_text("QA Bikol Shared Output",exact=True)).to_be_visible()
+ expect(page.get_by_text("An Paratubos Nagadan, numero 16.",exact=True)).to_be_visible()
+ page.screenshot(path=str(out/"local-Bikol-shared-reader.png"))
+ assert not errors,errors
+ (out/"migration-result.json").write_text(json.dumps({"pass":True,"oldCache":old,"newCache":page.evaluate("caches.keys()"),"recordRetained":True,"offline":True,"localBikolReader":True},indent=2))
+ browser.close()
+
 with sync_playwright() as p:
+ migration(p.chromium)
  run(p.chromium,"chromium",390,844)
  run(p.webkit,"webkit",1024,768)
