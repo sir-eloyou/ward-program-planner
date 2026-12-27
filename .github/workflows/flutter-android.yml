@@ -81,3 +81,18 @@ jobs:
           cp -r "$scaffold/linux" linux
           export XDG_DATA_HOME="$(mktemp -d)"
           xvfb-run -a flutter test integration_test/planner_test.dart -d linux --dart-define=ISOLATED_CI=true -r expanded
+      - name: Compare prior preview with identical Sacrament interactions
+        run: |
+          git fetch --depth=1 origin 09488d2e61803a64c7866c0d07189061a78234ae
+          previous="$(mktemp -d)"
+          git archive HEAD lib assets pubspec.yaml test | tar -x -C "$previous"
+          git archive FETCH_HEAD lib | tar -x -C "$previous"
+          cd "$previous"
+          sed -i "/expect(find.text('Ward Planner')/d; /await visible(tester, find.text('20 attended'))/,\$d" test/responsive_flow_test.dart
+          echo ' },); } }' >> test/responsive_flow_test.dart
+          flutter pub get
+          if ! flutter test test/responsive_flow_test.dart -r expanded > baseline.log 2>&1; then
+            grep -E 'dependents|6281|disposed|overflowed|Error:|Expected:|Actual:|exception|failed' baseline.log | head -80 || true
+          else
+            tail baseline.log
+          fi

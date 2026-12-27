@@ -22,6 +22,7 @@ flutter:
   assets:
     - assets/church-symbol.png
     - assets/icon.svg
+    - assets/Lucide-LICENSE.txt
     - assets/valley.webp
     - assets/fonts/Lora-OFL.txt
     - assets/fonts/SourceSans3-OFL.txt

@@ -667,6 +667,12 @@ class _PlannerHomeState extends State<PlannerHome> {
                                           subtitle: const Text(
                                             'Native Flutter Android preview · v0.1.1',
                                           ),
+                                          trailing: Image.asset(
+                                            'assets/church-symbol.png',
+                                            height: 38,
+                                            width: 26,
+                                            fit: BoxFit.contain,
+                                          ),
                                           leading: SvgPicture.asset(
                                             'assets/icon.svg',
                                             width: 36,
@@ -1159,12 +1165,13 @@ class _TemplateGrid extends StatelessWidget {
     Color(0xff7253a0),
     Color(0xffaa593e),
   ];
+  // Dashboard artwork from the website. See assets/Lucide-LICENSE.txt.
   static const icons = [
-    Icons.church_outlined,
-    Icons.menu_book_outlined,
-    Icons.people_outline,
-    Icons.wb_sunny_outlined,
-    Icons.note_add_outlined,
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"25\" height=\"25\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-church\" aria-hidden=\"true\"><path d=\"M10 9h4\"></path><path d=\"M12 7v5\"></path><path d=\"M14 21v-3a2 2 0 0 0-4 0v3\"></path><path d=\"m18 9 3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9\"></path><path d=\"M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14\"></path></svg>",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"25\" height=\"25\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-book-open\" aria-hidden=\"true\"><path d=\"M12 5v16\"></path><path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\"></path></svg>",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"25\" height=\"25\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-users\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"></path><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle></svg>",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"25\" height=\"25\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-sunrise\" aria-hidden=\"true\"><path d=\"M12 3v6\"></path><path d=\"M16 17a4 4 0 0 0-8 0\"></path><path d=\"m19.07 9.93-1.41 1.41\"></path><path d=\"M2 17h2\"></path><path d=\"M20 17h2\"></path><path d=\"M22 21H2\"></path><path d=\"m4.93 9.93 1.41 1.41\"></path><path d=\"m9 6 3-3 3 3\"></path></svg>",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"25\" height=\"25\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-file-plus-corner lucide-file-plus-2\" aria-hidden=\"true\"><path d=\"M11.35 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v5.35\"></path><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"></path><path d=\"M14 19h6\"></path><path d=\"M17 16v6\"></path></svg>",
   ];
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -1199,40 +1206,66 @@ class _TemplateGrid extends StatelessWidget {
                   onTap: () => onChoose(types[i]),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Stack(
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                color: tones[i % 5],
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                icons[i % 5],
-                                size: 26,
-                                color: iconsColors[i % 5],
-                              ),
-                            ),
-                            const Spacer(),
-                            const Icon(
-                              Icons.chevron_right,
-                              color: Color(0xff8498a8),
-                              size: 19,
-                            ),
-                          ],
+                        const Positioned(
+                          top: 0,
+                          right: 0,
+                          child: Icon(
+                            Icons.chevron_right,
+                            color: Color(0xff8498a8),
+                            size: 17,
+                          ),
                         ),
-                        const SizedBox(height: 13),
-                        Text(
-                          tr(context, types[i]),
-                          style: const TextStyle(
-                            color: ink,
-                            fontSize: 16,
-                            letterSpacing: -0.35,
-                            fontWeight: FontWeight.w600,
+                        SizedBox(
+                          width: double.infinity,
+                          child: Flex(
+                            direction:
+                                columns == 2 &&
+                                    i == types.length - 1 &&
+                                    types.length.isOdd
+                                ? Axis.horizontal
+                                : Axis.vertical,
+                            crossAxisAlignment:
+                                columns == 2 &&
+                                    i == types.length - 1 &&
+                                    types.length.isOdd
+                                ? CrossAxisAlignment.center
+                                : CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 46,
+                                height: 46,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: tones[i % 5],
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: SvgPicture.string(
+                                  icons[i % 5],
+                                  width: 25,
+                                  height: 25,
+                                  colorFilter: ColorFilter.mode(
+                                    iconsColors[i % 5],
+                                    BlendMode.srcIn,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 13, width: 14),
+                              Flexible(
+                                fit: FlexFit.loose,
+                                child: Text(
+                                  tr(context, types[i]),
+                                  style: const TextStyle(
+                                    color: ink,
+                                    fontSize: 16,
+                                    letterSpacing: -0.4,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
