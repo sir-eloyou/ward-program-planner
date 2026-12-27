@@ -1,0 +1,1 @@
+{"expo":{"name":"Ward Program Planner","slug":"ward-native","version":"0.2.0","icon":"./launcher.png","android":{"package":"com.angelocaringal.wardplanner.nativepreview","versionCode":3,"allowBackup":false},"plugins":["expo-font","expo-sqlite"],"newArchEnabled":true}}
