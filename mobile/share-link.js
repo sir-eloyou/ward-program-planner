@@ -9,10 +9,9 @@ function publicDocument(d){
   // Whitelist the reader's public document shape. Never carry through local
   // program IDs, member records, private notes, hidden items or backup fields.
   if(!d||typeof d.title!=="string"||typeof d.meta!=="string"||typeof d.script!=="boolean"||
-    ![0,1,2].includes(d.l)||!Array.isArray(d.rows)||!d.rows.every(r=>Array.isArray(r)&&r.length===2&&r.every(x=>typeof x==="string")))
+    ![0,1,2,3].includes(d.l)||!Array.isArray(d.rows)||!d.rows.every(r=>Array.isArray(r)&&r.length===2&&r.every(x=>typeof x==="string")))
     throw Error("Invalid share document.");
-  // The deployed reader understands 0..2. New languages require a coordinated
-  // reader change; until then let users choose a compatible share language.
+  // The verified current public reader accepts language 3 (Bikol).
   const validStyle=n=>Number.isInteger(n)&&n>=0&&n<=6?n:0;
   const frame=validStyle(d.paperStyle?.frame),mark=validStyle(d.paperStyle?.mark);
   return {paperStyle:{frame,mark},title:d.title,meta:d.meta,script:d.script,l:d.l,rows:d.rows.map(r=>[r[0],r[1]])};

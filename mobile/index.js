@@ -181,7 +181,7 @@ function Dialog({ children, close, accessibilityLabel, testID }) {
 }
 function Lang({ value, label, onSelect }) {
   const [show, set] = useState(false),
-    langs = ["English", "Tagalog", "Cebuano"];
+    langs = ["English", "Tagalog", "Cebuano", "Bikol (Bicolano)"];
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 340 || fontScale > 1.25;
   return (
@@ -206,7 +206,7 @@ function Lang({ value, label, onSelect }) {
         accessibilityState={{expanded:show}}
         onPress={() => set(true)}
       >
-        <Text style={[base, { color: "white", fontSize: compact?13:14, lineHeight:20, textAlign:"center", textAlignVertical:"center" }]}>{compact?["EN","TL","CEB"][value]:langs[value]}</Text>
+        <Text style={[base, { color: "white", fontSize: compact?13:14, lineHeight:20, textAlign:"center", textAlignVertical:"center" }]}>{compact?["EN","TL","CEB","BIK"][value]:value===3?"Bikol":langs[value]}</Text>
       </Pressable>
       {show && (
         <Dialog close={() => set(false)} accessibilityLabel={label}>
@@ -222,7 +222,7 @@ function Lang({ value, label, onSelect }) {
               }}
             />
           ))}
-          <Action label={["Cancel","Kanselahin","Kanselahon"][value]||"Cancel"} outline onPress={()=>set(false)}/>
+          <Action label={["Cancel","Kanselahin","Kanselahon","Kanselahon"][value]||"Cancel"} outline onPress={()=>set(false)}/>
         </Dialog>
       )}
     </>

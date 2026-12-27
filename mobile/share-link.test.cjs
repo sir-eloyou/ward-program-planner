@@ -53,7 +53,10 @@ const opts={randomBytes:async n=>new Uint8Array(randomBytes(n)),digest:key=>webc
  assert.notEqual(seenIds.at(-1),seenIds.at(-2));
  const offline=offlineLink(raw);assert(offline.includes("#program-v1="));
  await assert.rejects(secureProgramLink(raw,{...opts,fetchImpl:async()=>new Response(null,{status:403})}),/unavailable/);
- assert.throws(()=>serializeDocument({...publicSample,l:3}),/Invalid share document/);
+ const bikolDoc={...publicSample,l:3,title:"Pagtipon para sa Sacramento",meta:"Synthetic QA · Draft na pagsalin sa Bikol",rows:[["Pag-abiabi","Inaabiabi mi po kamo."],["Himno para sa Sacramento","Bikol (Bicolano) · #16 · An Paratubos Nagadan"]]};
+ const bikolRaw=serializeDocument(bikolDoc),bikolLink=await secureProgramLink(bikolRaw,{...opts,fetchImpl:viaProxy}),bikolOffline=offlineLink(bikolRaw);
+ assert.equal(JSON.parse(Buffer.from(bikolRaw)).l,3);assert(!Buffer.from(bikolRaw).toString().includes("PRIVATE_"));
+ assert.throws(()=>serializeDocument({...publicSample,l:4}),/Invalid share document/);
  console.log("PASS exact live proxy Origin gate, 128-bit encrypted capability, independent decrypt, collision retry, wrong key rejection, whitelist, explicit offline link");
  if(process.env.BROWSER_SHARE_QA==="1"){
   const {chromium}=require("playwright");
@@ -72,19 +75,19 @@ const opts={randomBytes:async n=>new Uint8Array(randomBytes(n)),digest:key=>webc
   });
   try{
    const page=await context.newPage();
-   for(const [name,target,title] of [["short-handout",link,publicSample.title],["short-script",scriptLink,scriptDoc.title],["offline-handout",offline,publicSample.title]]){
+   for(const [name,target,title] of [["short-handout",link,publicSample.title],["short-script",scriptLink,scriptDoc.title],["offline-handout",offline,publicSample.title],["bikol-short",bikolLink,bikolDoc.title],["bikol-offline",bikolOffline,bikolDoc.title]]){
     await page.goto(target,{waitUntil:"domcontentloaded"});
-    assert((await page.locator('script[type="module"]').first().getAttribute("src")).includes("index-bikol-review-323e30082744.js"),"Production reader changed; refresh the exact deployment evidence before claiming compatibility.");
+    assert((await page.locator('script[type="module"]').first().getAttribute("src")).includes("index-conduct-review-5bd64115a652.js"),"Production reader changed; refresh the exact deployment evidence before claiming compatibility.");
     await page.getByRole("heading",{name:title,exact:true}).waitFor({timeout:25000});
     const advisory=page.getByRole("button",{name:"Got it",exact:true});if(await advisory.isVisible())await advisory.click();
-    await page.getByText(name==="short-script"?"Welcome to the synthetic QA meeting.":"Synthetic hymn",{exact:true}).waitFor();
+    await page.getByText(name.startsWith("bikol-")?"Inaabiabi mi po kamo.":name==="short-script"?"Welcome to the synthetic QA meeting.":"Synthetic hymn",{exact:true}).waitFor();
     assert(!(await page.locator("body").innerText()).includes("PRIVATE_"));
     await page.screenshot({path:"../share-evidence/"+name+".png",fullPage:true});
    }
-   assert.equal(reads.length,2,"offline link should not request storage");
+   assert.equal(reads.length,3,"offline link should not request storage");
    await page.goto(SHARE_ORIGIN+"/#s"+wrong.toString("base64url"));
    await page.getByText(/Check your connection and reload/).waitFor({timeout:25000});
-   console.log("PASS deployed public reader: short handout, short script, self-contained offline copy, invalid key rejected; no production POST");
+   console.log("PASS deployed public reader: short handout, short script, self-contained offline copy, Bikol short/offline handout, invalid key rejected; no production POST");
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

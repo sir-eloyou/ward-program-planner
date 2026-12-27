@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "locale": "bik",
+  "displayName": "Bikol (Bicolano)",
+  "reviewStatus": "draft-native-speaker-review-required",
+  "sourceBasis": [
+    "https://www.churchofjesuschrist.org/study/manual/translations-and-downloads/languages/bikolano?lang=eng",
+    "https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs?lang=bik",
+    "https://www.churchofjesuschrist.org/study/manual/general-handbook/29-meetings-in-the-church?lang=eng"
+  ],
+  "officialTranslation": false,
+  "strings": {
+    "programLanguage": "Wika kan programa",
+    "hymnEdition": "Edisyon kan mga himno",
+    "sacramentMeeting": "Pagtipon para sa Sacramento",
+    "sacramentMeetingAgenda": "Programa kan pagtipon para sa Sacramento",
+    "welcome": "Pag-abiabi",
+    "presiding": "Namomoon",
+    "conducting": "Nangnginot sa pagtipon",
+    "date": "Petsa",
+    "time": "Oras",
+    "place": "Lugar",
+    "announcements": "Mga pahibaro",
+    "activities": "Mga aktibidad",
+    "openingHymn": "Himno sa pagbukas",
+    "openingPrayer": "Pamibi sa pagbukas",
+    "musicLeader": "Tagapanginot sa pagkanta",
+    "pianist": "Paratugtog nin piyano",
+    "wardBusiness": "Mga bagay na para sa ward",
+    "sacramentHymn": "Himno para sa Sacramento",
+    "administrationSacrament": "Administration of the sacrament",
+    "speaker": "Tagapagtaram",
+    "speakers": "Mga tagapagtaram",
+    "intermediateHymn": "Himno sa tahaw kan pagtipon",
+    "closingHymn": "Himno sa pagsarado",
+    "closingPrayer": "Pamibi sa pagsarado",
+    "notes": "Mga nota",
+    "preview": "Hilingon an programa",
+    "print": "I-print",
+    "share": "Ibahagi",
+    "edit": "Baguhon",
+    "save": "I-save",
+    "cancel": "Kanselahon",
+    "unassigned": "Mayo pang nakatalaga",
+    "bikolNumber": "Numero sa edisyon na Bikol",
+    "englishFallback": "English (bakas na wika)",
+    "draftReviewNotice": "Draft na pagsalin sa Bikol; kaipuhan repasohon nin parataraam na Bikol.",
+    "officialHymnSource": "Opisyal na reperensya kan himno"
+  },
+  "englishFallbackKeys": [
+    "administrationSacrament"
+  ],
+  "officerNames": {
+    "Bishop": "Bishop",
+    "Bishopric": "Bishopric",
+    "Branch President": "Branch President",
+    "Stake President": "Stake President"
+  },
+  "templates": {
+    "welcome": "Marhay na aga po sa gabos. Inaabiabi mi po kamo sa satuyang pagtipon para sa Sacramento, lalo na an mga bisita.",
+    "welcomeTimeNeutral": "Inaabiabi mi po kamo sa satuyang pagtipon para sa Sacramento, lalo na an mga bisita.",
+    "presiding": "An namomoon po sa pagtipon iyo si {presiding}.",
+    "conducting": "Ako po si {conducting}, na nangnginot sa pagtipon na ini.",
+    "announcements": "May mga pahibaro po kita: {announcements}",
+    "openingHymn": "An satuyang himno sa pagbukas iyo an {openingHymn}, numero {openingNumber}.",
+    "openingPrayer": "Pagkatapos, si {openingPrayer} an mamibi.",
+    "business": "Sunod po an mga bagay na para sa ward: {wardBusiness}",
+    "sacramentHymn": "Ngunyan, magkantahon kita kan himno para sa Sacramento, {sacramentHymn}, numero {sacramentNumber}.",
+    "administrationSacrament": "Administration of the sacrament",
+    "speaker": "An satuyang tagapagtaram iyo si {speaker}.",
+    "intermediateHymn": "Magkantahon kita kan {intermediateHymn}, numero {intermediateNumber}.",
+    "closingHymn": "An satuyang himno sa pagsarado iyo an {closingHymn}, numero {closingNumber}.",
+    "closingPrayer": "Pagkatapos, si {closingPrayer} an mamibi."
+  },
+  "notes": [
+    "Original app-adapted prose, NOT official Church translation. Native review required, especially officer titles and ritual headings.",
+    "Never insert prayer text, sacrament prayers, lyrics, audio, notation, or translated hymn titles.",
+    "Omit each sentence when its required placeholder(s) are absent; never stringify null or present unassigned placeholder as a person. Preserve custom text entered by user. Use time-neutral welcome if start time unknown."
+  ]
+}

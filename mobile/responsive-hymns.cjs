@@ -22,6 +22,7 @@ const mock = {
     BackHandler: { addEventListener: () => ({ remove() {} }) },
     Alert: {
       alert: (...args) => {
+        if(/Use this Bikol hymn|Replace hymn details/.test(String(args[0]))){args[2].find(x=>x.text==="OK").onPress();return;}
         throw Error(args.join(" "));
       },
     },
@@ -267,4 +268,63 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  assert.ok(copied.includes("hymn number 11, “Katotohanan ng Diyos”"),"script share changed selected hymn edition");
  tap("Close");act(()=>tree.unmount());
  console.log("PASS exact native Tagalog catalogue selection preserves English program's selected hymn in preview, script, agenda, handout and copied share text");
+
+ assert.equal(p.bikolManifest.entries.length,45);
+ assert.equal(new Set(p.bikolManifest.entries.map(x=>x.id)).size,45);
+ assert.equal(new Set(p.bikolManifest.entries.map(x=>x.number)).size,45);
+ const b16=p.bikolSearch("#16").find(x=>x.number===16);
+ assert.equal(b16.title,"An Paratubos Nagadan");
+ let sidecarCases=0;
+ for(const k of [2,5,10])for(const entry of p.bikolManifest.entries){
+  const item=p.item(k);item.num=["16","19","20"];item.text=["Original English","Original Tagalog","Original Cebuano"];item.script=["Original custom","",""];
+  const retained=JSON.stringify([item.num,item.text,item.script]);
+  p.selectBikol(item,entry);
+  assert.equal(JSON.stringify([item.num,item.text,item.script]),retained);
+  for(let language=0;language<4;language++){
+   const restored=JSON.parse(JSON.stringify(item));
+   const resolved=p.hymnOutput(restored,language);
+   assert.equal(resolved.number,String(entry.number));assert.equal(resolved.title,entry.title);
+   assert.equal(resolved.editionIndex,3);assert.equal(resolved.source,entry.source);
+   assert.ok(p.itemOutput(restored,language).includes("#"+entry.number+" · "+entry.title));
+   sidecarCases++;
+  }
+  item.hymnEdition=0;
+  assert.equal(p.hymnOutput(item,3).title,"Original English");
+  assert.equal(p.bikolScript({k:0,roles:[]},[item],p.labels.map(v=>p.bikolText(v.split("|")[0])))[0].text,"Original custom");
+ }
+ assert.equal(sidecarCases,540);
+ saved=undefined;act(()=>{tree=test.create(React.createElement(App))});
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ tap("Sacrament Meeting");
+ tap("Program language · Use app defaults");tap("Bikol (Bicolano)");
+ assert.equal(JSON.parse(saved).list[0].programLanguage,3);
+ assert.ok(allText().join(" ").includes("Bikol program wording — draft, native-speaker review needed"));
+ tapNode(search("Sacrament hymn"));
+ type("Search Bikol hymns by number or title","#16");
+ const official=tree.root.findAllByType("Pressable").find(n=>/^#16 An Paratubos Nagadan/.test(n.props.accessibilityLabel||""));
+ assert.ok(official,"official Bikol result missing");
+ await act(async()=>{official.props.onPress()});
+ let record=JSON.parse(saved).list[0];let hymn=record.items.find(v=>v.k===5);
+ assert.equal(hymn.hymnIdentity.entryId,"bik-hcs-16");assert.equal(hymn.hymnEdition,3);
+ assert.deepEqual(hymn.num,["","",""],"did not invent English numbering");
+ tap("Preview & print");tap("Script");
+ assert.ok(allText().join(" ").includes("An Paratubos Nagadan, numero 16"));
+ assert.ok(allText().join(" ").includes("Bikol wording draft"));
+ tap("Agenda");assert.ok(allText().join(" ").includes("Himno para sa Sacramento"));
+ tap("Handout");assert.ok(allText().join(" ").includes("#16 · An Paratubos Nagadan"));
+ tap("Back");tap("Share");
+ const copylink=tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy link");
+ assert.equal(copylink.props.disabled,false,"Bikol output must use existing verified compatible encrypted reader");
+ copied=undefined;await act(async()=>{tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy text").props.onPress()});
+ assert.ok(copied.includes("An Paratubos Nagadan")&&copied.includes("Bikol wording draft"));
+ tap("Close");tap("Program language · Bikol (Bicolano)");tap("English");
+ tap("Preview & print");tap("Script");assert.ok(allText().join(" ").includes("hymn number 16, “An Paratubos Nagadan”"));
+ tap("Back");
+ // Four global languages are opt-in; switching UI must preserve all program data.
+ tap("Dashboard");tap("Language — English");tap("Bikol (Bicolano)");
+ assert.equal(JSON.parse(saved).ui,3);assert.ok(allText().includes("Mga programa ko"));
+ tap("Wika — Bikol (Bicolano)");tap("English");assert.equal(JSON.parse(saved).ui,0);
+ assert.equal(JSON.parse(saved).list[0].items.find(v=>v.k===5).hymnIdentity.entryId,"bik-hcs-16");
+ act(()=>tree.unmount());
+ console.log("PASS 540 exact official Bikol sidecar cases, 4 output language indices, legacy/custom preservation, actual native selector and #16, script/agenda/handout/copy, compatible Bikol link control");
 })().catch(e=>{console.error(e);process.exitCode=1;});
