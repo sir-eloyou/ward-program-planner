@@ -62,7 +62,15 @@ jobs:
           sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
           echo 'reactNativeArchitectures=x86_64' >> android/gradle.properties
       - working-directory: mobile/android
-        run: ./gradlew --max-workers=3 :app:assembleRelease
+        run: |
+          set -o pipefail
+          for delay in 0 30 90; do
+            sleep "$delay"
+            if ./gradlew --max-workers=3 :app:assembleRelease 2>&1 | tee /tmp/ward-share-gradle.log; then exit 0; fi
+            grep -Eq "429|Too Many Requests" /tmp/ward-share-gradle.log || exit 1
+            echo "Maven repository rate-limited; bounded retry with same dependencies."
+          done
+          exit 1
       - run: |
           mkdir out
           cp mobile/android/app/build/outputs/apk/release/app-release.apk out/Ward-Planner-React-Native.apk

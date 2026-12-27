@@ -1089,7 +1089,7 @@ const jsx = (type, props = {}, key) => {
 };
 const { frames, marks, styleOf, corners, logos } = require("./design");
 function SymbolMark({ program }) {
-  const { mark } = styleOf(program);
+  const { mark } = styleOf(program),night=useContext(Night);
   if (mark === 6) return null;
   if (mark)
     return (
@@ -1097,6 +1097,11 @@ function SymbolMark({ program }) {
         <SvgXml xml={logos[mark]} width={58} height={58} />
       </View>
     );
+  if(night)return (
+    <View testID="ward-dark-logo-backing" style={{alignSelf:"center",backgroundColor:"#fffdf7",borderWidth:1,borderColor:"#d9d4c6",borderRadius:6,padding:8,overflow:"hidden"}}>
+      <Image accessibilityLabel="Church symbol" resizeMode="contain" resizeMethod="scale" source={require("./church-symbol.png")} style={{width:76,height:108}}/>
+    </View>
+  );
   return (
     <Image
       resizeMode="contain"

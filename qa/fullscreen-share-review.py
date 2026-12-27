@@ -53,6 +53,12 @@ sh("svc","wifi","disable");sh("svc","data","disable");sh("cmd","connectivity","a
 print(sh("am","start","-W","-n",pkg+"/.MainActivity"),flush=True);time.sleep(5)
 tap("Got it","advisory",start=True);tap("Sacrament Meeting","synthetic-create");tap("Conduct","conduct")
 tap("moon","night-toggle",scroll=False);tap("maximize","fullscreen-toggle",scroll=False)
+tap("Agenda","dark-agenda",scroll=False);agenda=snap(phase+"-dark-agenda-logo")
+if phase=="after":
+ backing=next((n for n in agenda.iter("node") if "ward-dark-logo-backing" in (n.get("resource-id") or "")),None)
+ logo=find(agenda,"Church symbol")
+ assert backing is not None or logo is not None,"Dark logo backing/image missing: "+str(labels(agenda))
+tap("Script","return-script",scroll=False)
 tap("Teleprompter","open-prompter")
 tree=snap(phase+"-fullscreen-night")
 white=dark_edges(phase+"-fullscreen-night");edges=control_edges(tree)
@@ -67,6 +73,9 @@ if phase=="after":
  tap("Pause","prompter-pause",scroll=False);snap("after-scroll-paused")
  tap("Sections","prompter-sections",scroll=False);assert find(snap("after-sections"),"Teleprompter") is not None
  tap("moon","light-toggle",scroll=False)
+ tap("Agenda","light-agenda",scroll=False);light=snap("after-light-agenda-logo")
+ assert not any("ward-dark-logo-backing" in (n.get("resource-id") or "") for n in light.iter("node"))
+ tap("Script","light-return-script",scroll=False)
  tap("Teleprompter","light-prompter")
  tree=snap("after-fullscreen-light");assert find(tree,"Sections") is not None
  tap("Sections","light-sections",scroll=False);tap("maximize","exit-fullscreen",scroll=False)

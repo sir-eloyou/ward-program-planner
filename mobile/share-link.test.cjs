@@ -76,6 +76,8 @@ const opts={randomBytes:async n=>new Uint8Array(randomBytes(n)),digest:key=>webc
     await page.goto(target,{waitUntil:"domcontentloaded"});
     assert((await page.locator('script[type="module"]').first().getAttribute("src")).includes("index-rn-download-73ce97693e99.js"),"Production reader changed; refresh the exact deployment evidence before claiming compatibility.");
     await page.getByRole("heading",{name:title,exact:true}).waitFor({timeout:25000});
+    const advisory=page.getByRole("button",{name:"Got it",exact:true});if(await advisory.isVisible())await advisory.click();
+    await page.getByText(name==="short-script"?"Welcome to the synthetic QA meeting.":"Synthetic hymn",{exact:true}).waitFor();
     assert(!(await page.locator("body").innerText()).includes("PRIVATE_"));
     await page.screenshot({path:"../share-evidence/"+name+".png",fullPage:true});
    }
