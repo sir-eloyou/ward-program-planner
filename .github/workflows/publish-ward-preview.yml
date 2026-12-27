@@ -1,0 +1,56 @@
+name: Publish Ward Planner v0.1.1 preview
+on:
+  push:
+    branches: [flutter-preview-0.1.1]
+    paths: ['.github/workflows/publish-ward-preview.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: '52062620653'
+      TARGET: 'e57e64f131d0f9b980ef9f54c483ff9eea296bd6'
+    steps:
+      - name: Verify build, signatures, versions and digests
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$RUN" --json headSha --jq .headSha)" = "$TARGET"
+          for attempt in {1..60}; do
+            if [ "$(gh run view "$RUN" --json status --jq .status)" = completed ]; then break; fi
+            sleep 20
+          done
+          test "$(gh run view "$RUN" --json conclusion --jq .conclusion)" = success
+          gh run download "$RUN" -p 'Ward-Program-Planner-release-*' --dir packages
+          mkdir verified
+          cp packages/*/*.apk packages/*/*.aab verified/
+          gh run download "$RUN" -n dashboards --dir screenshots
+          cd verified
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="app-$abi-release.apk"
+            "$tools/apksigner" verify --print-certs "$apk" | tee "$abi.cert"
+            "$tools/aapt" dump badging "$apk" > "$abi.info"
+            head -1 "$abi.info"
+            grep -F "versionName='0.1.1'" "$abi.info"
+            grep -F "native-code: '$abi'" "$abi.info"
+            unzip -Z1 "$apk" > "$abi.assets"
+            for asset in icon.svg church-symbol.png valley.webp fonts/lora.ttf fonts/source-sans.ttf; do
+              grep -Fx "assets/flutter_assets/assets/$asset" "$abi.assets"
+            done
+          done
+          test "$(grep -h 'certificate SHA-256 digest' *.cert | sort -u | wc -l)" = 1
+          jarsigner -verify app-release.aab | grep 'jar verified'
+          sha256sum *.apk *.aab | tee SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Publish test builds and native screenshots
+        run: |
+          cd verified
+          gh release create v0.1.1-preview.2 --target "$TARGET" --prerelease --title 'Ward Planner 0.1.1 • Android preview 2' --notes 'Native Flutter preview, release mode with a temporary test certificate. For most current Android phones choose app-arm64-v8a-release.apk. A different signing key may prevent updating the old debug build. Keep the existing installation and its records. Use a separate test device or profile until a verified backup and restore path is available. Never clear storage or uninstall without a verified backup. Website records do not sync. The AAB is test-only. Physical Sacrament Meeting retest is pending. Dashboard language support is partial. Full website feature and visual parity are still in progress.' *.apk *.aab SHA256SUMS.txt ../screenshots/*.png
+          mkdir check
+          gh release download v0.1.1-preview.2 --dir check
+          cd check
+          sha256sum -c ../SHA256SUMS.txt
