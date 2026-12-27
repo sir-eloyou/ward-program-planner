@@ -9,12 +9,19 @@ def adb(*args):return sp.check_output(["adb",*args],stderr=sp.STDOUT,timeout=45)
 def sh(*args):return adb("shell",*args).decode()
 def snap(name):
  time.sleep(.45)
- sh("rm","-f","/data/local/tmp/share-tree.xml")
- sh("uiautomator","dump","/data/local/tmp/share-tree.xml")
- raw=sh("cat","/data/local/tmp/share-tree.xml")
- (root/(name+".xml")).write_text(raw)
  (root/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
- return ET.fromstring(raw)
+ for i in range(3):
+  sh("rm","-f","/data/local/tmp/share-tree.xml")
+  try:
+   result=sh("uiautomator","dump","/data/local/tmp/share-tree.xml")
+   if "dumped to" not in result.lower():raise AssertionError(result)
+   raw=sh("cat","/data/local/tmp/share-tree.xml");tree=ET.fromstring(raw)
+   (root/(name+".xml")).write_text(raw)
+   (root/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
+   return tree
+  except (sp.TimeoutExpired,sp.CalledProcessError,ET.ParseError,AssertionError) as e:
+   print("Fresh hierarchy unavailable; retry",i,str(e),flush=True);time.sleep(.5)
+ raise AssertionError("No fresh accessibility hierarchy; screenshot retained: "+name)
 def labels(tree):return [v for n in tree.iter("node") for v in (n.get("text"),n.get("content-desc")) if v]
 def find(t,label,partial=False):
  return next((n for n in t.iter("node") if any((label.casefold() in v.casefold() if partial else label.casefold()==v.strip().casefold()) for v in [n.get("text") or "",n.get("content-desc") or ""])),None)

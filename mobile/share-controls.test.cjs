@@ -107,6 +107,8 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  rejectUpload=true;const previous=clipboard;
  await tap("Copy link");assert.equal(clipboard,previous);assert(allText().includes("Short link unavailable"));assert.equal(posts.length,2);
  await tap("Copy offline link (long)");assert(clipboard.includes("#program-v1="));assert.equal(posts.length,2);
+ const offline=clipboard;
+ if(tree.root.findAllByType("Pressable").some(x=>x.props.accessibilityLabel==="Offline QR (long)")){await tap("Offline QR (long)");assert.equal(tree.root.findByType("QRCode").props.value,offline);assert.equal(posts.length,2);}
  rejectUpload=false;await tap("Copy link");assert.match(clipboard,/#s[A-Za-z0-9_-]{22}$/);assert.notEqual(clipboard,first);assert.equal(posts.length,3);
  await tap("Close");
  await tap("Back");await tap("Conduct");

@@ -1490,7 +1490,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
     [lang, choose] = useState(initial),
     [message, notify] = useState(""),
     [busy, wait] = useState(false),
-    [qr, toggle] = useState(false),
+    [qr, toggle] = useState(""),
     [links, cache] = useState({});
   const active = useRef(false), code = useRef(),
     doc = makeDoc(script, lang),
@@ -1583,13 +1583,13 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
             outline={script !== !!i}
             onPress={() => {
               set(!!i);
-              toggle(false);
+              toggle("");
               notify("");
             }}
           />
         ))}
       </View>
-      <Picker enabled={!busy} selectedValue={lang} onValueChange={v=>{choose(v);toggle(false);notify("");}}>
+      <Picker enabled={!busy} selectedValue={lang} onValueChange={v=>{choose(v);toggle("");notify("");}}>
         {langs.map((l, i) => (
           <Picker.Item value={i} key={i} label={l} />
         ))}
@@ -1614,7 +1614,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
             [t("Copy text|Kopyahin ang teksto|Kopyaha ang teksto"),"copy",async()=>{await Clipboard.setStringAsync(text);notify(t("Text copied.|Nakopya ang teksto.|Nakopya ang teksto."));}],
             [t("Save PDF|I-save ang PDF|I-save ang PDF"),"download",()=>pdf(false)],
             [t("Share PDF|Ibahagi ang PDF|Ipaambit ang PDF"),"send",()=>pdf(true)],
-            [t("QR code|QR code|QR code"),"qr-code",async()=>{if(qr){toggle(false);return;}const target=await ensureLink();if(target)toggle(true);}],
+            [t("QR code|QR code|QR code"),"qr-code",async()=>{if(qr&&qr===url){toggle("");return;}const target=await ensureLink();if(target)toggle(target);}],
           ].map(([label,glyph,fn])=><Action key={glyph} label={label} glyph={glyph} disabled={busy} outline layout={actionLayout} onPress={()=>act(fn)}/>)}
         </View>
         {busy?<View style={row}><ActivityIndicator color={blue}/><Text style={base}>{t("Preparing…|Inihahanda…|Giandam…")}</Text></View>:!!message&&<Text accessibilityLiveRegion="polite" style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{message}</Text>}
@@ -1624,9 +1624,10 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
         {t("Short links use an encrypted snapshot and need internet. Offline links are longer and are copied only if you choose them.|Naka-encrypt ang maikling link at kailangan ng internet. Mas mahaba ang offline link at kokopyahin lamang kung pinili mo.|Encrypted ang mubo nga link ug kinahanglan ang internet. Mas taas ang offline link ug kopyahon lamang kon pilion nimo.")}
       </Text>
       {!!full&&<Action label={t("Copy offline link (long)|Kopyahin ang offline link (mahaba)|Kopyaha ang offline link (taas)")} glyph="cloud-off" outline disabled={busy} onPress={()=>act(async()=>{await Clipboard.setStringAsync(full);notify(t("Long offline link copied.|Nakopya ang mahabang offline link.|Nakopya ang taas nga offline link."));})}/>}
-      {qr&&url&&(
+      {!!full&&full.length<2300&&<Action label={t("Offline QR (long)|Offline QR (mahaba)|Offline QR (taas)")} glyph="qr-code" outline disabled={busy} onPress={()=>toggle(qr===full?"":full)}/>}
+      {!!qr&&(
         <View style={{alignItems:"center",gap:12}}>
-          <QR value={url} size={214} quietZone={8} getRef={r=>code.current=r}/>
+          <QR value={qr} size={214} quietZone={8} getRef={r=>code.current=r}/>
           <Action label="QR PNG" glyph="download" onPress={()=>code.current?.toDataURL(data=>act(async()=>{const uri=FS.cacheDirectory+"program-qr.png";await FS.writeAsStringAsync(uri,data,{encoding:"base64"});await saveFile("program-qr.png",uri,"image/png");}))}/>
         </View>
       )}
