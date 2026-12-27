@@ -106,14 +106,14 @@ with sync_playwright() as p:
    recipient.close();page.screenshot(path=str(OUT/'share-regression.png'))
   assert not e+ext,(mode,e,ext);c.close()
  result['conductAndShare']='actual timer tick/reset/teleprompter, PDF and encrypted local recipient PASS'
- result['shareFixturePosts']=state['programPost']
+ result['shareFixturePosts']=state['programPost'];(OUT/'partial-result.json').write_text(json.dumps(result,indent=2))
  # Preserve an existing synthetic saved program and exercise actual SW replacement.
  state['old']=True
  c=browser.new_context(viewport={'width':390,'height':844},service_workers='allow')
  page,e,ext=setup(c,allow_sw=True);footer(page,'v0.2.5-rn-preview.1')
  page.wait_for_function("navigator.serviceWorker.ready.then(()=>caches.keys()).then(a=>a.includes('ward-conduct-review-5bd64115a652'))")
  btn(page,'Sacrament Meeting').click();page.get_by_label('Title',exact=True).fill('QA Saved Before Update')
- btn(page,'Back').click();expect(page.get_by_text('QA Saved Before Update',exact=True).first).to_be_visible()
+ btn(page,'Back').click();expect(page.get_by_role('button',name=re.compile(r'^QA Saved Before Update(?: Draft)?).to_be_visible()
  state['old']=False
  page.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())')
  page.wait_for_function("(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting || (await caches.keys()).includes("+json.dumps(M['cacheVersion'])+"))()",timeout=30000)
@@ -123,6 +123,41 @@ with sync_playwright() as p:
  expect(page.get_by_text('QA Saved Before Update',exact=True).first).to_be_visible();footer(page,TAG)
  c.set_offline(True);page.reload(wait_until='domcontentloaded');got(page)
  expect(page.get_by_text('QA Saved Before Update',exact=True).first).to_be_visible()
+ expect(page.locator('#android-download a.apk-download')).to_have_attribute('href',URL)
+ c.set_offline(False);c.close();browser.close()
+ result['migration']='actual prior-cache→new-cache activation; local saved program retained; offline reload shows new APK'
+ result['pass']=True
+(OUT/'result.json').write_text(json.dumps(result,indent=2))
+print(json.dumps(result,indent=2))
+server.shutdown()
+)).first).to_be_visible()
+ state['old']=False
+ page.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())')
+ page.wait_for_function("(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting || (await caches.keys()).includes("+json.dumps(M['cacheVersion'])+"))()",timeout=30000)
+ page.close()
+ page=c.new_page();page.goto(ORIGIN,wait_until='domcontentloaded');expect(page.locator('#android-download')).to_be_visible(timeout=25000);got(page)
+ page.wait_for_function("caches.keys().then(a=>a.includes("+json.dumps(M['cacheVersion'])+")&&!a.includes('ward-conduct-review-5bd64115a652'))",timeout=30000)
+ expect(page.get_by_role('button',name=re.compile(r'^QA Saved Before Update(?: Draft)?).to_be_visible();footer(page,TAG)
+ c.set_offline(True);page.reload(wait_until='domcontentloaded');got(page)
+ expect(page.get_by_text('QA Saved Before Update',exact=True).first).to_be_visible()
+ expect(page.locator('#android-download a.apk-download')).to_have_attribute('href',URL)
+ c.set_offline(False);c.close();browser.close()
+ result['migration']='actual prior-cache→new-cache activation; local saved program retained; offline reload shows new APK'
+ result['pass']=True
+(OUT/'result.json').write_text(json.dumps(result,indent=2))
+print(json.dumps(result,indent=2))
+server.shutdown()
+)).first).to_be_visible();footer(page,TAG)
+ c.set_offline(True);page.reload(wait_until='domcontentloaded');got(page)
+ expect(page.get_by_role('button',name=re.compile(r'^QA Saved Before Update(?: Draft)?).to_be_visible()
+ expect(page.locator('#android-download a.apk-download')).to_have_attribute('href',URL)
+ c.set_offline(False);c.close();browser.close()
+ result['migration']='actual prior-cache→new-cache activation; local saved program retained; offline reload shows new APK'
+ result['pass']=True
+(OUT/'result.json').write_text(json.dumps(result,indent=2))
+print(json.dumps(result,indent=2))
+server.shutdown()
+)).first).to_be_visible()
  expect(page.locator('#android-download a.apk-download')).to_have_attribute('href',URL)
  c.set_offline(False);c.close();browser.close()
  result['migration']='actual prior-cache→new-cache activation; local saved program retained; offline reload shows new APK'
