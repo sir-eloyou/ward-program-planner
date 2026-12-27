@@ -14,6 +14,10 @@ def capture(name):
  time.sleep(.45);p=root/(name+".png");p.write_bytes(adb("exec-out","screencap","-p"));return p
 def ocr_tree(p):
  raw=sp.check_output(["tesseract",str(p),"stdout","--psm","11","tsv"],stderr=sp.DEVNULL,timeout=25).decode()
+ gray=Image.open(p).convert("L");import PIL.ImageOps as ops
+ if np.asarray(gray).mean()<120:
+  q=p.with_name(p.stem+"-inverted.png");ops.invert(gray).save(q)
+  other=sp.check_output(["tesseract",str(q),"stdout","--psm","11","tsv"],stderr=sp.DEVNULL,timeout=25).decode();raw+="\n"+"\n".join(other.splitlines()[1:])
  p.with_suffix(".tsv").write_text(raw);tree=ET.Element("hierarchy");groups={}
  def add(text,coords,conf):
   x,y,x2,y2=coords;ET.SubElement(tree,"node",{"text":text,"bounds":f"[{x},{y}][{x2},{y2}]","confidence":str(conf)})
@@ -51,8 +55,8 @@ def tap(text,name,*,dynamic=False,scrollable=True,partial=False):
   p=capture(name+f"-{i}");t=ocr_tree(p) if dynamic else hierarchy(p)
   el=label(t,text,partial)
   if el is not None:click_box(rect(el));return
-  if label(t,"Quickstep isn't responding",True):
-   close=label(t,"Close app");assert close;click_box(rect(close));sh("am","start","-W","-n",pkg+"/.MainActivity");continue
+  if label(t,"Quickstep isn't responding",True) is not None:
+   close=label(t,"Close app");assert close is not None;click_box(rect(close));sh("am","start","-W","-n",pkg+"/.MainActivity");continue
   if scrollable and i>0:scroll()
   else:time.sleep(.6)
  raise AssertionError("Cannot observe actual "+text)
@@ -64,7 +68,7 @@ def icon(name,state):
   ref=cv2.imdecode(np.frombuffer(base64.b64decode(templates[name]),dtype=np.uint8),cv2.IMREAD_GRAYSCALE)
   # In both modes use the actual pixel foreground, not fixed dark/light assumptions.
   ref=(ref<180).astype(np.uint8)*255
-  area=cv2.cvtColor(rgb[:int(height*.52)],cv2.COLOR_BGR2GRAY)
+  area=cv2.cvtColor(rgb[:int(height*.82)],cv2.COLOR_BGR2GRAY)
   best=(-1,None)
   for dark in (False,True):
    mask=(area>180 if dark else area<180).astype(np.uint8)*255
@@ -99,8 +103,20 @@ adb("install","-r","out/Ward-Planner-React-Native.apk");sh("pm","clear",pkg)
 sh("wm","size",f"{W*2}x{H*2}");sh("wm","density","320");sh("settings","put","system","screen_off_timeout","2147483647")
 sh("svc","wifi","disable");sh("svc","data","disable");sh("cmd","connectivity","airplane-mode","enable")
 sh("am","start","-W","-n",pkg+"/.MainActivity");time.sleep(5)
-tap("Got it","advisory",scrollable=False);tap("Sacrament Meeting","new");tap("Conduct","conduct")
+
+for i in range(5):
+ p=capture("initial-"+str(i));t=ocr_tree(p);it=label(t,"Got it",True)
+ if it is not None:click_box(rect(it));break
+ if label(t,"Sacrament Meeting",True) is not None:break
+ time.sleep(1)
+tap("Sacrament Meeting","new");tap("Conduct","conduct")
 icon("moon","night-glyph");icon("fullscreen","fullscreen-glyph")
+# The system fullscreen advisory can appear late after the transition.
+for i in range(6):
+ p=capture("fullscreen-advisory-"+str(i));t=ocr_tree(p);el=label(t,"Got it",True)
+ if el is not None:click_box(rect(el));time.sleep(1);break
+ time.sleep(.7)
+
 # Record language picker edge while toolbar controls are visible, before inner scroll.
 p=capture(phase+"-fullscreen-before-prompter");language=white_component(p,"English")
 if language is None:
