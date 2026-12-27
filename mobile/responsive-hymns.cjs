@@ -3,7 +3,7 @@ const babel = require("@babel/core"),
   React = require("react"),
   test = require("react-test-renderer");
 global.IS_REACT_ACT_ENVIRONMENT = true;
-let App, saved;
+let App, saved, copied;
 let viewport={width:390,height:844,fontScale:1};
 const mock = {
   react: React,
@@ -34,7 +34,7 @@ const mock = {
   "expo-font": { useFonts: () => [true] },
   "expo-linear-gradient": { LinearGradient: "LinearGradient" },
   "expo-crypto": { randomUUID: () => crypto.randomUUID() },
-  "expo-clipboard": { setStringAsync: async () => {} },
+  "expo-clipboard": { setStringAsync: async (value) => {copied=value;} },
   "expo-keep-awake": {
     activateKeepAwakeAsync: async () => {},
     deactivateKeepAwake() {},
@@ -172,3 +172,62 @@ for(const q of new Set(qs)) for(let l=0;l<3;l++)for(const localOnly of [false,tr
 }
 assert.deepEqual(p.hymnMatches("",0,false),[]);
 console.log("PASS",cases,"indexed-vs-original search ranking cases across all catalog languages; elapsed comparison",Date.now()-start,"ms");
+
+
+// Explicit hymn edition is independent of the program's language. Catalogue
+// numbers differ between editions, so verify number AND title with real data.
+const editions=["English","Tagalog","Cebuano"];
+const exact=p.hymns.find(e=>e[0][0]==="4"&&e[1]?.[0]==="11"&&e[2]);
+assert.ok(exact);
+let mixedCases=0;
+for(const k of [2,5,10])for(let programLang=0;programLang<3;programLang++)for(let edition=0;edition<3;edition++){
+ const item=p.item(k);
+ item.num=exact.map(e=>e?.[0]||"");item.text=exact.map(e=>e?.[1]||"");item.hymnEdition=edition;
+ const program=p.create(0);program.items=[item];
+ const restored=JSON.parse(JSON.stringify(program));const copy=JSON.parse(JSON.stringify(restored.items[0]));
+ const resolved=p.hymnOutput(copy,programLang);
+ assert.equal(resolved.number,exact[edition][0]);assert.equal(resolved.title,exact[edition][1]);assert.equal(resolved.edition,editions[edition]);assert.equal(resolved.fallback,"");
+ assert.ok(p.itemOutput(copy,programLang).includes("#"+exact[edition][0]+" · "+exact[edition][1]));
+ const generated=p.script(restored,[copy],programLang,"QA",p.labels.map(x=>x.split("|")[programLang]))[0].text;
+ assert.ok(generated.includes(exact[edition][0]+", “"+exact[edition][1]+"”"),generated);
+ assert.ok(generated.includes(["hymn number ","himno bilang ","himno numero "][programLang]),generated);
+ mixedCases++;
+}
+const legacyItem=p.item(2);legacyItem.num=exact.map(e=>e?.[0]||"");legacyItem.text=exact.map(e=>e?.[1]||"");
+assert.equal(p.hymnOutput(legacyItem,0).title,exact[0][1]);
+assert.equal(p.hymnOutput(legacyItem,1).number,exact[1][0]);
+const missing=p.hymns.find(e=>!e[1]&&!e[2]);
+legacyItem.num=missing.map(e=>e?.[0]||"");legacyItem.text=missing.map(e=>e?.[1]||"");legacyItem.hymnEdition=1;
+assert.equal(p.hymnOutput(legacyItem,0).title,missing[0][1]);
+assert.equal(p.hymnOutput(legacyItem,0).fallback,"English");
+legacyItem.hymnEdition=99;assert.equal(p.hymnOutput(legacyItem,0).title,missing[0][1]);assert.equal(p.hymnOutput(legacyItem,0).explicit,false);
+console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy records, JSON preservation and unavailable-edition fallback");
+
+
+(async()=>{
+ viewport={width:390,height:844,fontScale:1};saved=undefined;
+ act(()=>{tree=test.create(React.createElement(App))});
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ tap("Sacrament Meeting");tapNode(search("Opening hymn"));
+ // Search using the Tagalog hymn catalogue tab while output remains English.
+ tap("Tagalog");type("Search hymns by number or title","katotohanan ng diyos");
+ let chosen=resultButtons().find(n=>/Katotohanan ng Diyos/.test(n.props.accessibilityLabel));
+ assert.ok(chosen,"Tagalog hymn result unavailable");
+ tapNode(chosen);
+ let selected=JSON.parse(saved).list[0].items.find(i=>i.k===2);
+ assert.equal(selected.hymnEdition,1);
+ assert.equal(selected.num[1],"11");assert.equal(selected.text[1],"Katotohanan ng Diyos");
+ tap("Preview & print");
+ assert.ok(allText().join(" ").includes("hymn number 11, “Katotohanan ng Diyos”"),"English script changed selected hymn edition");
+ for(const mode of ["Agenda","Handout"]){
+  tap(mode);assert.ok(allText().join(" ").includes("#11 · Katotohanan ng Diyos"),mode+" changed selected hymn edition");
+ }
+ tap("Back");tap("Share");copied=undefined;
+ await act(async()=>{tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy text").props.onPress();});
+ assert.ok(copied.includes("#11 · Katotohanan ng Diyos"),"handout share changed selected hymn edition");
+ tap("Conductor’s script");
+ await act(async()=>{tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy text").props.onPress();});
+ assert.ok(copied.includes("hymn number 11, “Katotohanan ng Diyos”"),"script share changed selected hymn edition");
+ tap("Close");act(()=>tree.unmount());
+ console.log("PASS exact native Tagalog catalogue selection preserves English program's selected hymn in preview, script, agenda, handout and copied share text");
+})().catch(e=>{console.error(e);process.exitCode=1;});

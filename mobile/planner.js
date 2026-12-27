@@ -97,12 +97,19 @@ module.exports = function planner(runtime) {
       16: `Ordinance details|Detalye ng ordenansa|Detalye sa ordinansa`,
     };
   function ee(e, t) {
+    // Saved hymn edition is independent from the language of the program.
+    // Legacy items have no explicit edition: preserve their previous behavior.
+    const explicit = Number.isInteger(e.hymnEdition) && e.hymnEdition >= 0 && e.hymnEdition < D.length;
+    const requested = explicit ? e.hymnEdition : t;
     let n = (t) => e.num[t]?.trim() || e.text[t]?.trim(),
-      r = n(t) ? t : D.findIndex((e, t) => n(t));
+      r = n(requested) ? requested : D.findIndex((_, t) => n(t));
     return {
       number: e.num[r]?.trim() || ``,
       title: e.text[r]?.trim() || ``,
-      fallback: r >= 0 && r !== t ? D[r] : ``,
+      fallback: r >= 0 && r !== requested ? D[r] : ``,
+      edition: r >= 0 ? D[r] : ``,
+      editionIndex: r,
+      explicit,
     };
   }
   const ma = JSON.parse(
@@ -185,6 +192,13 @@ module.exports = function planner(runtime) {
           ],
         }),
         d && p(d),
+        W.jsx('small', {children:r('Hymn edition for all outputs|Edisyon ng himno sa lahat ng output|Edisyon sa himno sa tanang output')}),
+        W.jsxs('div', {className:'tabs',children:[
+          W.jsx('button',{className:e.hymnEdition == null ? 'on' : '',onClick:()=>{delete e.hymnEdition;e.stale=e.script.map(Boolean);n();},children:r('Match program language|Itugma sa wika ng programa|Ipares sa pinulongan sa programa')}),
+          ...D.map((language,edition)=>W.jsx('button',{className:e.hymnEdition===edition?'on':'',onClick:()=>{e.hymnEdition=edition;e.stale=e.script.map(Boolean);n();},children:r('Use|Gamitin ang|Gamita ang')+' '+language},'hymn-edition-'+edition))
+        ]}),
+        W.jsx('small',{children:r('Selected output edition|Napiling edisyon ng output|Napiling edisyon sa output')+': '+(f.edition||r('Not set|Hindi pa napili|Wala pa mapili'))}),
+
         f.fallback &&
           W.jsxs(`strong`, {
             children: [
@@ -246,6 +260,7 @@ module.exports = function planner(runtime) {
                         ))) &&
                         ((e.num = i.map((e) => e?.[0] || ``)),
                         (e.text = i.map((e) => e?.[1] || ``)),
+                        (e.hymnEdition = i[t] ? t : i.findIndex(Boolean)),
                         (e.stale = e.script.map(Boolean)),
                         a(``),
                         setPage(0),
@@ -1438,8 +1453,8 @@ module.exports = function planner(runtime) {
     var D = (e, t) => e.title || a(o[e.k], t);
     function O(e, t) {
       if (C(e.k)) {
-        let { number: n, title: r, fallback: i } = ee(e, t);
-        return [i, n && `#` + n, r].filter(Boolean).join(` · `);
+        let { number: n, title: r, fallback: i, edition, editionIndex, explicit } = ee(e, t);
+        return [i || (explicit && editionIndex !== t ? edition : ''), n && `#` + n, r].filter(Boolean).join(` · `);
       }
       return [e.name, e.text[t] || e.text.find(Boolean)]
         .filter(Boolean)
@@ -1781,7 +1796,7 @@ module.exports = function planner(runtime) {
         );
       }
       let wt = (e) =>
-          e.stale[be] || [e.text, e.num].some((e) => !e[be] && e.some(Boolean)),
+          e.stale[be] || (C(e.k) && Number.isInteger(e.hymnEdition) && e.hymnEdition>=0 && e.hymnEdition<D.length ? !!ee(e,be).fallback : [e.text, e.num].some((e) => !e[be] && e.some(Boolean))),
         Et = `Review translation|Suriin ang salin|Susiha ang hubad`,
         en = n.jsxs(`div`, {
           className: `bar controls`,
@@ -3132,6 +3147,8 @@ module.exports = function planner(runtime) {
       hymns: ma,
       hymnMatches,
       hymnPageSize,
+      hymnOutput: ee,
+      itemOutput: O,
       initial: () => ({
         id: 1,
         ui: 0,
