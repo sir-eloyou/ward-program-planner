@@ -7,7 +7,13 @@ permissions:
   contents: read
   actions: read
 jobs:
-  phone-supplemental:
+  phone-responsive:
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [320, 768]
+    env:
+      QA_WIDTH: ${{ matrix.width }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -34,5 +40,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ward-native-v026-pinned-actual-supplemental
+          name: ward-native-v026-pinned-actual-${{ matrix.width }}
           path: screens/

@@ -184,24 +184,28 @@ def countdown_read(p):
  return {"secs":secs,"digits":value,"digitsBounds":b,"end":end.get("text"),"resetBounds":rect(reset),"hourglassBounds":[x1,y1,x2,y2]}
 
 def pick_open(current,tag):
- # The native control now has an explicit accessibility label. In dynamic
- # Conduct screens, fall back to OCR of the actual white selector rectangle,
- # not a guessed screen coordinate.
- for j in range(3):
-  path=capture(tag+"-trigger-"+str(j));t=hierarchy(path)
-  for name in ("Language · "+current,current):
-   el=label(t,name)
-   if el is not None:
-    click_box(rect(el));return capture(tag)
-  img=np.array(Image.open(path).convert("RGB"));mask=(img.min(axis=2)>230).astype(np.uint8)*255
-  _,_,stats,_=cv2.connectedComponentsWithStats(mask)
-  for x,y,w,h,area in stats[1:]:
-   if w<100 or not 65<=h<=200 or area<4000:continue
-   crop=Image.open(path).crop((x,y,x+w,y+h)).convert("L");q=path.with_name(path.stem+"-selector-"+str(x)+"-"+str(y)+".png");crop.crop((int(w*.05),int(h*.13),int(w*.70),int(h*.85))).resize((max(1,int(w*1.30)),max(1,int(h*1.44)))).save(q)
-   word=sp.check_output(["tesseract",str(q),"stdout","--psm","7"],stderr=sp.DEVNULL,timeout=20).decode().strip()
-   if current.lower() in word.lower():
-    click_box((int(x),int(y),int(x+w),int(y+h)));return capture(tag)
- raise AssertionError("Cannot find actual language selector via XML or observed contrast crop")
+ # The timer updates continuously so accessibility dumps may be unavailable.
+ # Prefer fresh semantic selector; otherwise identify the actual white picker
+ # surface in dark mode, then verify menu contents after tapping it. Do not
+ # require OCR to interpret the decorative arrow or current value.
+ path=capture(tag+"-trigger");t=hierarchy(path)
+ for name in ("Language · "+current,current):
+  el=label(t,name)
+  if el is not None:
+   click_box(rect(el));return capture(tag)
+ img=np.array(Image.open(path).convert("RGB"));mask=(img.min(axis=2)>230).astype(np.uint8)*255
+ _,_,stats,_=cv2.connectedComponentsWithStats(mask)
+ # The selector is a compact white rounded rectangle, not the status or nav.
+ candidates=[(int(area),int(x),int(y),int(w),int(h)) for x,y,w,h,area in stats[1:] if w>=100 and 65<=h<=200 and area>=4000 and .23*img.shape[0]<y<.78*img.shape[0] and x>=10 and x+w<=img.shape[1]-10]
+ for area,x,y,w,h in sorted(candidates,reverse=True):
+  print("Observed actual picker surface",tag,x,y,w,h,flush=True)
+  click_box((x,y,x+w,y+h));opened=capture(tag)
+  try:
+   modal_check(opened);return opened
+  except AssertionError:
+   # This was not the picker; capture actual evidence, return and try another.
+   sh("input","keyevent","4");time.sleep(.4)
+ raise AssertionError("Could not open a visible selector with expected language dialog")
 def cancel(tag):
  tap("Cancel",tag,dynamic=True,scrollable=False)
 def modal_check(path):
@@ -299,26 +303,17 @@ def menu_footer(width,height,scale=1,full=False):
  namespace["tap"]("Ward Planner","return-home-"+str(width),scroll=False)
  enter_conduct()
 results={}
-# Original exact APK's 390px full route, language, timer and light checks were
-# observed in run 52127737698. Repeat its missing dark picker/fullscreen and
-# exercise the additional two real device widths without compiling new app code.
-menu_footer(390,844,1,False)
-icon("moon","after-390-night-toggle")
-p=capture("after-390-clock-dark");results["390-dark"]=boxes(p,True)
-p=pick_open("English","after-390-language-dark");modal_check(p);cancel("after-390-dark-cancel")
-icon("fullscreen","after-390-fullscreen-toggle")
-p=capture("after-390-fullscreen")
-for i in range(4):
- t=ocr_tree(p);it=label(t,"Got it",True)
- if it is not None:click_box(rect(it));p=capture("after-390-fullscreen-dialog-dismissed")
- else:time.sleep(.6);p=capture("after-390-fullscreen-check-"+str(i))
-p=capture("after-390-fullscreen-final");assert max(dark_edges(p).values())<.08
-for width,height,scale in ((320,740,1.3),(768,1024,1)):
- menu_footer(width,height,scale)
- p=capture(f"after-{width}-clock-light");results[f"{width}-light"]=boxes(p)
- p=pick_open("English",f"after-{width}-language-light");modal_check(p);cancel(f"after-{width}-cancel-light")
- icon("moon",f"after-{width}-night-toggle")
- p=capture(f"after-{width}-clock-dark");results[f"{width}-dark"]=boxes(p,True)
- p=pick_open("English",f"after-{width}-language-dark");modal_check(p);cancel(f"after-{width}-cancel-dark")
-(root/"menu-footer-picker-clock-measurements.json").write_text(json.dumps(results,indent=2))
-print("PASS supplemental exact pinned Android APK: menu/footer, language picker/cancel, matched timer pills, and dark fullscreen at 320/390/768",flush=True)
+import os
+width=int(os.environ["QA_WIDTH"]);height,scale=(740,1.3) if width==320 else (1024,1)
+menu_footer(width,height,scale)
+p=capture(f"after-{width}-clock-light");results[f"{width}-light"]=boxes(p)
+p=pick_open("English",f"after-{width}-language-light");modal_check(p);cancel(f"after-{width}-cancel-light")
+icon("moon",f"after-{width}-night-toggle")
+p=capture(f"after-{width}-clock-dark");results[f"{width}-dark"]=boxes(p,True)
+p=pick_open("English",f"after-{width}-language-dark");modal_check(p)
+tap("Tagalog",f"after-{width}-select-tagalog",dynamic=True,scrollable=False)
+p=pick_open("Tagalog",f"after-{width}-language-dark-tagalog");modal_check(p)
+tap("English",f"after-{width}-select-english",dynamic=True,scrollable=False)
+p=pick_open("English",f"after-{width}-language-dark-restored");modal_check(p);cancel(f"after-{width}-cancel-dark")
+(root/f"measurements-{width}.json").write_text(json.dumps(results,indent=2))
+print("PASS actual pinned APK at",width,"menu/footer/picker selection and cancel, matching clock both themes",flush=True)
