@@ -1,0 +1,416 @@
+"""Exercise a release APK on a clean synthetic Android emulator.
+Recover only from the emulator's Quickstep/launcher ANR, never app failures.
+"""
+import subprocess as sp, time, pathlib, xml.etree.ElementTree as ET, re, csv, io
+path=pathlib.Path("screens")
+path.mkdir(exist_ok=True)
+PKG='com.angelocaringal.wardplanner.nativepreview'
+ACTIVITY=PKG+'/.MainActivity'
+def adb(*args):return sp.check_output(["adb",*args],stderr=sp.STDOUT,timeout=35)
+def shell(*args):return adb("shell",*args).decode()
+capture_source={}
+def ocr_tree(k):
+ # Fast visual observation on continuously updated timer screens; bounds are
+ # derived from the current screenshot, never the old accessibility dump.
+ png=path/(k+'.png')
+ png.write_bytes(adb('exec-out','screencap','-p'))
+ raw=sp.check_output(['tesseract',str(png),'stdout','--psm','11','tsv'],stderr=sp.DEVNULL).decode()
+ (path/(k+'.ocr.tsv')).write_text(raw)
+ root=ET.Element('hierarchy')
+ groups={}
+ def add(text,rect,confidence):
+  if not text:return
+  x,y,X,Y=rect
+  ET.SubElement(root,'node',{'text':text,'content-desc':'','bounds':f'[{x},{y}][{X},{Y}]','confidence':str(confidence),'source':'fresh-screenshot-ocr'})
+ for row in csv.DictReader(io.StringIO(raw),delimiter='\t'):
+  text=(row.get('text') or '').strip()
+  conf=float(row.get('conf') or -1)
+  if row.get('level')!='5' or not text or conf<40:continue
+  x,y,w,h=(int(row[k]) for k in ['left','top','width','height'])
+  box=(x,y,x+w,y+h)
+  add(text,box,conf)
+  key=(row['page_num'],row['block_num'],row['par_num'],row['line_num'])
+  groups.setdefault(key,[]).append((text,box,conf))
+ for line in groups.values():
+  if len(line)<2:continue
+  add(' '.join(e[0] for e in line),(min(e[1][0] for e in line),min(e[1][1] for e in line),max(e[1][2] for e in line),max(e[1][3] for e in line)),min(e[2] for e in line))
+
+ # Tesseract's sparse-text mode may omit white-on-blue labels. For the
+ # live prompter, anchor to the recognized Sections control, identify the
+ # actual dark-blue rectangular control in the same row, and OCR its
+ # contrast-normalized pixels at 3x. Never tap a guessed coordinate.
+ sections=next((el for el in root.iter('node') if el.get('text','').casefold()=='sections'),None)
+ if sections is not None:
+  from PIL import Image, ImageOps
+  img=Image.open(png).convert('RGB')
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',sections.get('bounds')))
+  w,h=img.size
+  def blue(x,y):
+   r,g,b=img.getpixel((x,y))
+   return abs(r-25)<=11 and abs(g-81)<=12 and abs(b-118)<=14
+  # Sample several rows above the label's center where the filled button
+  # background is uninterrupted by its text; find the actual blue segment.
+  best=None
+  for yy in range(max(0,y1-28),min(h,y1+1),3):
+   start=None
+   for xx in range(0,min(w,x1)):
+    hit=blue(xx,yy)
+    if hit and start is None:start=xx
+    if (not hit or xx==min(w,x1)-1) and start is not None:
+     end=xx if not hit else xx+1
+     if end-start>45 and (best is None or end-start>best[2]-best[0]):best=(start,yy,end)
+     start=None
+  if best:
+   left,yy,right=best
+   sample=left+min(14,(right-left)//5)
+   top=yy
+   while top>0 and blue(sample,top-1):top-=1
+   bottom=yy+1
+   while bottom<h and blue(sample,bottom):bottom+=1
+   if bottom-top>35:
+    pad=10
+    inner=(left+pad,top+pad,right-pad,bottom-pad)
+    if inner[2]>inner[0] and inner[3]>inner[1]:
+     crop=ImageOps.invert(img.crop(inner).convert('L')).point(lambda p:0 if p<128 else 255)
+     crop=crop.resize((crop.width*3,crop.height*3))
+     crop=ImageOps.expand(crop,border=20,fill=255)
+     output=path/(k+'-button-contrast.png');crop.save(output)
+     result=sp.check_output(['tesseract',str(output),'stdout','--psm','7','tsv'],stderr=sp.DEVNULL).decode()
+     (path/(k+'-button-contrast.tsv')).write_text(result)
+     for r in csv.DictReader(io.StringIO(result),delimiter='\t'):
+      label=(r.get('text') or '').strip()
+      conf=float(r.get('conf') or -1)
+      if label.casefold() in ('scroll','pause') and conf>=60:
+       add(label,(left,top,right,bottom),conf)
+       print('Fresh contrasted OCR',label,conf,(left,top,right,bottom),flush=True)
+ capture_source[k]='fresh screenshot OCR'
+ (path/(k+'.xml')).write_text(ET.tostring(root,encoding='unicode'))
+ return root
+def snap(k):
+ time.sleep(0.6)
+ dynamic=k.startswith(('conduct','teleprompter','scrolling','paused','sections','edit-conduct-after','back-to-conduct'))
+ if dynamic:return ocr_tree(k)
+ # Delete previous dump so a timer/ANR/idle failure can never serve stale XML.
+ shell('rm','-f','/sdcard/window.xml')
+ result=shell('uiautomator','dump','/sdcard/window.xml')
+ try:
+  if 'dumped to' not in result.lower():raise AssertionError(result.strip())
+  xml=shell('cat','/sdcard/window.xml')
+  tree=ET.fromstring(xml)
+ except (sp.CalledProcessError,ET.ParseError,AssertionError) as err:
+  print('Fresh XML unavailable, using screenshot OCR:',str(err),flush=True)
+  return ocr_tree(k)
+ (path/(k+'.png')).write_bytes(adb('exec-out','screencap','-p'))
+ (path/(k+'.xml')).write_text(xml)
+ capture_source[k]='fresh accessibility XML'
+ return tree
+def nodes(tree):
+ return list(tree.iter('node'))
+def labels(tree):
+ return [v for n in nodes(tree) for v in (n.get('text'),n.get('content-desc')) if v]
+def click(el):
+ x,y,X,Y=map(int,re.findall(r'\d+',el.get('bounds')))
+ shell('input','tap',str((x+X)//2),str((y+Y)//2))
+def find(tree,label):
+ return next((n for n in nodes(tree) if any(label.casefold()==(v or '').strip().casefold() for v in [n.get('text'),n.get('content-desc')])),None)
+def recover_launcher(tree,k):
+ texts=labels(tree)
+ if any("Quickstep isn't responding" in s for s in texts):
+  (path/(k+'-launcher-anr.png')).write_bytes(adb('exec-out','screencap','-p'))
+  close=find(tree,'Close app')
+  assert close is not None,'Quickstep ANR shown without close control'
+  click(close)
+  time.sleep(2)
+  print('Dismissed Android emulator Quickstep ANR (not Ward Planner)',flush=True)
+  print(shell('am','start','-W','-n',ACTIVITY))
+  time.sleep(2)
+  return True
+ if any("isn't responding" in s or "keeps stopping" in s for s in texts):
+  raise AssertionError('Unexpected app/system crash dialog: '+str(texts))
+ return False
+def tap(label,k,startup=False):
+ for retry in range(12 if startup else 9):
+  tree=snap(k)
+  if recover_launcher(tree,k):
+   continue
+  el=find(tree,label)
+  if el is not None:
+   click(el)
+   return
+  if not shell('pidof '+PKG+' || true').strip():
+   raise AssertionError('Planner process stopped while looking for '+label)
+  if startup:
+   if retry in [2,5,8]:
+    print(shell('am','start','-W','-n',ACTIVITY))
+   time.sleep(1.6)
+  else:
+   # The 390dp profile is configured at a reduced physical pixel density.
+   shell('input','swipe','390','1350','390','550','350')
+ raise AssertionError('Missing control '+label+'; last labels: '+str(labels(tree)))
+def transition(label,k,expected):
+ # Some Android Modal/ScrollView transitions may expose their accessibility
+ # tree before input has settled; re-check the expected screen after one tap.
+ tap(label,k)
+ time.sleep(2)
+ for attempt in range(2):
+  tree=snap(k+'-after')
+  if recover_launcher(tree,k):
+   if attempt==0:continue
+   raise AssertionError('Emulator launcher interrupted '+label)
+  if find(tree,expected) is not None:return
+  if attempt==0 and find(tree,label) is not None:
+   if not shell('pidof '+PKG+' || true').strip():raise AssertionError('Planner process stopped')
+   print('Navigation did not settle; retrying visible '+label+' once',flush=True)
+   click(find(tree,label))
+   time.sleep(2)
+   continue
+  raise AssertionError('After '+label+' expected '+expected+'; labels '+str(labels(tree)))
+import os, json, hashlib, sys
+W=int(os.environ.get('AUDIT_WIDTH','390'))
+H=int(os.environ.get('AUDIT_HEIGHT','844'))
+SCALE=os.environ.get('AUDIT_SCALE','1.0')
+detail=os.environ.get('AUDIT_DETAIL','core')=='full'
+results=[]
+sequence=0
+def capture(name):
+ global sequence
+ sequence+=1
+ key=f'{sequence:03d}-{name}'
+ # dynamic route markers must precede sequence for OCR.
+ if name.startswith(('conduct','teleprompter','sections')):
+  key=name.split('-')[0]+'-'+key
+ t=snap(key)
+ shown=labels(t)
+ results.append({'state':name,'file':key+'.png','labels':shown,'observation':capture_source.get(key)})
+ print('CAPTURE',name,shown[:30],flush=True)
+ return t
+def swipe(forward=True):
+ x=W
+ a,b=int(H*1.55),int(H*.50)
+ if not forward:a,b=b,a
+ shell('input','swipe',str(x),str(a),str(x),str(b),'420')
+def match(t,label,partial=False):
+ candidates=[]
+ q=label.casefold()
+ for node in nodes(t):
+  for value in (node.get('text'),node.get('content-desc')):
+   if value and (value.strip().casefold()==q or (partial and q in value.casefold())) and node.get('bounds'):
+    bounds=list(map(int,re.findall(r'\d+',node.get('bounds'))))
+    if len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]:
+     candidates.append(node);break
+ clickable=next((n for n in candidates if n.get('clickable')=='true'),None)
+ return clickable if clickable is not None else (candidates[0] if candidates else None)
+def press(label,name,partial=False,scroll=True,up=True):
+ # Capture each distinct viewport; stop after bounded movement.
+ for i in range(8 if scroll else 2):
+  t=capture(f'{name}-find-{i}')
+  if recover_launcher(t,name):continue
+  el=match(t,label,partial)
+  if el is not None:
+   click(el);time.sleep(.9);return
+  if not shell('pidof '+PKG+' || true').strip():raise RuntimeError('App stopped')
+  if scroll:swipe(up)
+  else:time.sleep(.6)
+ raise RuntimeError('Control not visible: '+label)
+def go(label,name,expected,partial=False,scroll=True):
+ press(label,name,partial=partial,scroll=scroll)
+ t=capture(name+'-opened')
+ if not match(t,expected,True):
+  raise RuntimeError('Unverified route '+name+' expected '+expected)
+ return t
+def back(name):
+ shell('input','keyevent','4');time.sleep(.9);return capture(name)
+def top(name):
+ for _ in range(4):swipe(False)
+ return capture(name)
+def home():
+ shell('am','force-stop',PKG)
+ print(shell('am','start','-W','-n',ACTIVITY),flush=True)
+ time.sleep(2)
+ for attempt in range(5):
+  t=capture('startup')
+  if recover_launcher(t,'startup'):continue
+  g=match(t,'Got it')
+  if g is not None:
+   click(g);time.sleep(.8);t=capture('dashboard')
+  if match(t,'Ward Program Planner',True) or match(t,'Quick start',True) or match(t,'Sacrament Meeting',True):return
+  time.sleep(1)
+ raise RuntimeError('Dashboard unavailable')
+def group(name,fn):
+ try:fn();results.append({'group':name,'status':'captured'})
+ except Exception as err:
+  print('BLOCKED',name,type(err).__name__,str(err),flush=True)
+  results.append({'group':name,'status':'blocked','reason':str(err)})
+  try:capture('blocked-'+name)
+  except Exception:pass
+ finally:(path/'audit.json').write_text(json.dumps(results,indent=2))
+def editor():
+ home()
+ go('Sacrament Meeting','sacrament-editor','Preview & print')
+def navigation():
+ home()
+ press('Programs','programs',scroll=False);capture('programs-page')
+ for l in ['Past','Archived','Upcoming']:
+  press(l,'programs-'+l.lower());capture('programs-'+l.lower()+'-open')
+ press('Calendar','calendar');capture('calendar-open');swipe();capture('calendar-lower')
+ top('programs-top')
+ press('Members','members');capture('directory-open');swipe();capture('directory-lower')
+ top('directory-top')
+ press('Templates','templates',scroll=False);capture('templates-page');swipe();capture('templates-lower')
+ top('templates-top')
+ press('Settings','settings',scroll=False);capture('settings-page');swipe();capture('settings-lower')
+def agenda():
+ editor()
+ for i in range(6 if detail else 3):
+  swipe();capture(f'editor-scroll-{i+1}')
+ top('editor-top')
+ press('Program order','editor-program-order',partial=True)
+ capture('agenda-order')
+ press('Welcome','agenda-item',partial=True);capture('agenda-item-expanded')
+ if detail:
+  press('Advanced options','agenda-advanced',partial=True);capture('agenda-advanced-open')
+def preview():
+ editor()
+ go('Preview & print','preview','Print / PDF')
+ for label in ['Script','Agenda','Handout']:
+  press(label,'preview-'+label.lower());capture('preview-'+label.lower()+'-open')
+ press('Program design','preview-design');capture('preview-design-open');swipe();capture('preview-design-lower')
+ if detail:
+  top('preview-top')
+  press('Print / PDF','preview-print');time.sleep(1.8);capture('android-print-dialog');back('preview-return')
+def share():
+ editor()
+ go('Share','share','Close')
+ capture('share-handout')
+ for _ in range(2):swipe();capture('share-lower')
+ if detail:
+  top('share-top')
+  press('Conductor script','share-script',partial=True,scroll=True);capture('share-script-open')
+def conduct():
+ editor()
+ go('Conduct','conduct','Teleprompter')
+ capture('conduct-timer')
+ press('Teleprompter','conduct-open',scroll=False);capture('teleprompter-default')
+ press('Scroll','teleprompter-scroll',scroll=False);time.sleep(1.5);capture('teleprompter-scrolling')
+ press('Pause','teleprompter-pause',scroll=False);capture('teleprompter-paused')
+ press('Sections','teleprompter-sections',scroll=False);capture('sections-list')
+TYPES=['Sacrament Meeting','Fast & Testimony','Ward Activity','Devotional','Custom Program','Baptismal Service','Youth Activity','Relief Society','Elders Quorum','Primary','Fireside']
+def template(label):
+ home()
+ press('Templates','template-nav',scroll=False)
+ press(label,'template-'+label.replace(' ','-').replace('&','and'))
+ capture('editor-'+label.replace(' ','-').replace('&','and'));swipe();capture('editor-'+label.replace(' ','-').replace('&','and')+'-lower')
+def backup():
+ home()
+ press('Settings','settings-nav',scroll=False)
+ press('Download backup','backup-download');capture('backup-system-picker');back('settings-after-backup')
+ press('Restore backup','restore-picker',partial=True);capture('restore-system-picker');back('settings-after-restore')
+
+def show_raw(name):
+ # Screenshot is taken immediately, before any idle-sensitive accessibility call.
+ f=path/(name+'.png');f.write_bytes(adb('exec-out','screencap','-p'))
+ results.append({'state':name,'file':f.name,'observation':'raw Android screen'})
+ print('RAW',name,flush=True)
+def key(*keys):
+ for k in keys:shell('input','keyevent',k)
+def type_text(value):
+ shell('input','text',value)
+def assert_alive():
+ assert shell('pidof '+PKG+' || true').strip(),'Planner process stopped'
+def capture_pdf(name):
+ files=shell('find','/sdcard/Download','/sdcard/Documents','-type','f','-iname','*.pdf')
+ print('PDF inventory:',files,flush=True)
+ for item in files.splitlines():
+  if item.endswith('.pdf'):
+   dest=path/(name+'-'+pathlib.Path(item).name)
+   adb('pull',item,str(dest))
+   assert dest.read_bytes()[:5]==b'%PDF-','Invalid PDF header'
+   results.append({'state':name,'pdf':dest.name,'bytes':dest.stat().st_size})
+def hymn():
+ editor()
+ top('hymn-editor-top')
+ press('Opening hymn','hymn-item',partial=True)
+ capture('hymn-item-open')
+ press('Search hymns by number or title','hymn-search-field',partial=True)
+ show_raw('hymn-keyboard')
+ # Broad query, rapid query mutation and zero-match query. All inputs are
+ # synthetic, no program/member data is transmitted.
+ for i,value in enumerate(['a','m','a','z','i','n','g']):
+  begin=time.monotonic()
+  type_text(value)
+  show_raw(f'hymn-rapid-{i}')
+  assert_alive()
+  print('INPUT_AND_CAPTURE_MS',value,int((time.monotonic()-begin)*1000),flush=True)
+ time.sleep(1)
+ capture('hymn-query-settled')
+ # Clear typed text, verify query input handling and select an exact index.
+ key('KEYCODE_MOVE_END',*(['KEYCODE_DEL']*7))
+ show_raw('hymn-cleared')
+ type_text('1')
+ time.sleep(1)
+ show_raw('hymn-number-results')
+ key('4') # dismiss keyboard, not the app
+ assert_alive()
+ # Use visible title within actual result button.
+ press('The Morning Breaks','hymn-select',partial=True)
+ capture('hymn-selected')
+ assert_alive()
+ # Reopen input and search for no-result string; confirm manual fallback.
+ press('Search hymns by number or title','hymn-search-again',partial=True)
+ type_text('zzzz99999');time.sleep(1);show_raw('hymn-no-match')
+ key('4');back('hymn-return')
+ assert_alive()
+def print_direct():
+ editor()
+ go('Preview & print','pdf-preview','Print / PDF')
+ press('Print / PDF','pdf-print');time.sleep(3)
+ show_raw('pdf-native-dialog')
+ t=capture('pdf-native-dialog-tree')
+ if match(t,'Ward Planner',True) and match(t,'OK',True):
+  raise RuntimeError('App error dialog: '+str(labels(t)))
+ if not (match(t,'Save as PDF',True) or match(t,'Print',False) or match(t,'Save',True)):
+  raise RuntimeError('Native Android Print UI not confirmed: '+str(labels(t)))
+ # On AOSP printer chooser the Save PDF floating action has an accessible
+ # content description. Use only observed system control, do not print.
+ press('Save PDF','pdf-save-button',partial=True,scroll=False)
+ time.sleep(2);show_raw('pdf-system-file-dialog')
+ press('Save','pdf-file-save',partial=False,scroll=False)
+ time.sleep(2);capture('pdf-save-return')
+ capture_pdf('direct-print')
+ assert_alive()
+def share_pdf():
+ editor()
+ go('Share','share-pdf','Close')
+ press('Share PDF','share-pdf-button',partial=False)
+ time.sleep(3);show_raw('share-pdf-system-chooser')
+ t=capture('share-pdf-system-tree')
+ if match(t,'Ward Planner',True) and match(t,'OK',True):
+  raise RuntimeError('Share PDF app error: '+str(labels(t)))
+ # No external communication: capture system chooser and cancel.
+ key('4');time.sleep(1);assert_alive();capture('share-pdf-return')
+ press('Save PDF','save-pdf-button',partial=False)
+ time.sleep(2);show_raw('save-pdf-system-picker')
+ t=capture('save-pdf-system-picker-tree')
+ if match(t,'Ward Planner',True) and match(t,'OK',True):
+  raise RuntimeError('Save PDF app error: '+str(labels(t)))
+ key('4');time.sleep(1);assert_alive()
+try:
+ apk=pathlib.Path('out/Ward-Planner-React-Native.apk')
+ expected='40fa6861d0bd95026a088245e3ae5cf414fbd4e45acac50d22d69074686258dc'
+ assert hashlib.sha256(apk.read_bytes()).hexdigest()==expected
+ print('Verified exact published APK SHA256',expected,flush=True)
+ adb('install',str(apk))
+ shell('wm','size','780x1688');shell('wm','density','320')
+ shell('settings','put','system','font_scale','1.0')
+ shell('settings','put','system','screen_off_timeout','2147483647')
+ time.sleep(5)
+ shell('logcat','-c')
+ if os.environ.get('FUNCTION')=='hymn':
+  group('hymn-search',hymn)
+ else:
+  group('native-print',print_direct)
+  group('share-save-pdf',share_pdf)
+finally:
+ (path/'audit.json').write_text(json.dumps(results,indent=2))
+ (path/'run.log').write_bytes(adb('logcat','-d'))
+ print('BLOCKED GROUPS', [x for x in results if x.get('status')=='blocked'],flush=True)
