@@ -70,7 +70,9 @@ const heading = {
   fontSize: 22,
   letterSpacing: -0.6,
 };
+const buttonCenter={ flexWrap:"nowrap", alignItems:"center", alignContent:"center", justifyContent:"center" };
 const primary = {
+  ...buttonCenter,
   backgroundColor: blue,
   paddingHorizontal: 14,
   paddingVertical: 10,
@@ -119,7 +121,7 @@ function Action({ label, onPress, disabled = false, outline = false }) {
       ]}
     >
       <Text
-        style={[base, { color: outline ? ink : "white", fontFamily: "SourceSemibold" }]}
+        style={[base, { color: outline ? ink : "white", fontFamily: "SourceSemibold", lineHeight:22, textAlign:"center", textAlignVertical:"center" }]}
       >
         {label}
       </Text>
@@ -176,8 +178,7 @@ function Lang({ value, label, onSelect }) {
             paddingHorizontal: 9,
             paddingVertical: 8,
             minHeight: 48,
-            flexWrap: "nowrap",
-            justifyContent: "center",
+            ...buttonCenter,
             gap: 5,
             borderRadius: 24,
           },
@@ -186,7 +187,7 @@ function Lang({ value, label, onSelect }) {
         onPress={() => set(true)}
       >
         <Glyph name="globe" color="white" size={17} />
-        {!compact && <Text style={[base, { color: "white", fontSize: 14 }]}>{langs[value]}</Text>}
+        <Text style={[base, { color: "white", fontSize: compact?13:14, lineHeight:20, textAlign:"center", textAlignVertical:"center" }]}>{compact?["EN","TL","CEB"][value]:langs[value]}</Text>
         <Glyph name="chevron-down" color={gold} size={14} />
       </Pressable>
       {show && (
@@ -384,7 +385,7 @@ const INLINE = new Set(["span","strong","b","em","small","i"]);
 function inlineTextOnly(x) {
   if (typeof x === "string" || typeof x === "number") return true;
   return React.isValidElement(x) && x.type === Host &&
-    INLINE.has(x.props.tag) && x.props.className !== "editions" &&
+    INLINE.has(x.props.tag) && !["editions","draft","ready"].includes(x.props.className) &&
     !String(x.props.className||"").startsWith("tone") &&
     children(x.props.children).every(inlineTextOnly);
 }
@@ -418,25 +419,18 @@ function mix(items, style, parent, extra = {}) {
 }
 function Header({ items }) {
   const [brand, nav, tools] = items;
-  const {width} = useWindowDimensions();
-  return (
-    <View
-      style={{
-        backgroundColor: navy,
-        paddingHorizontal: width < 360 ? 8 : 12,
-        paddingTop: 4,
-        gap: 2,
-      }}
-    >
-      <View
-        style={[row, { flexWrap: "nowrap", justifyContent: "space-between" }]}
-      >
-        {brand}
-        {tools}
-      </View>
-      {nav}
-    </View>
-  );
+  const {width,height}=useWindowDimensions();
+  const compactLandscape=width>=700 && height<500;
+  const shell={backgroundColor:navy,paddingHorizontal:width<360?8:12,paddingTop:4,gap:2};
+  if(compactLandscape) return <View style={[shell,row,{flexWrap:"nowrap",justifyContent:"space-between",alignItems:"center"}]}>
+    <View style={{maxWidth:220,flexShrink:1}}>{brand}</View>
+    <View style={{flex:1,minWidth:0}}>{nav}</View>
+    {tools}
+  </View>;
+  return <View style={shell}>
+    <View style={[row,{flexWrap:"nowrap",justifyContent:"space-between"}]}>{brand}{tools}</View>
+    {nav}
+  </View>;
 }
 function Hero({ items }) {
   const narrow = useWindowDimensions().width <= 550;
@@ -630,7 +624,7 @@ function Host(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
     submit = useContext(Submit),
-    { width } = useWindowDimensions();
+    { width, fontScale = 1 } = useWindowDimensions();
   const items = children(raw),
     cls = c.split(" "),
     color = night ? "#f4f7fa" : ink,
@@ -641,6 +635,29 @@ function Host(p) {
     return <Header items={children(items[0].props.children)} />;
   if (c === "hero") return <Hero items={items} />;
   if (c === "cards") return <Tiles items={items} />;
+  // Date and state are distinct semantic badges, not a flat string.
+  if(c==="day") return <View style={{backgroundColor:"#e7f1fb",borderRadius:9,minWidth:62,minHeight:68,padding:8,alignItems:"center",justifyContent:"center",gap:1}}>
+    <Text style={[base,{fontFamily:"SourceBold",fontSize:12,color:blue,letterSpacing:1,textAlign:"center"}]}>{textOf(items[0]).toUpperCase()}</Text>
+    <Text style={[heading,{color:blue,fontSize:24,textAlign:"center"}]}>{textOf(items[1])}</Text>
+  </View>;
+  if(c==="entry") return <View style={[box,{gap:10,width:"100%"}]}>
+    <View style={{flexDirection:"row",alignItems:"flex-start",gap:12}}>
+      {mix(items.slice(0,1),txt,"entry")}
+      <View style={{flex:1,minWidth:0}}>{mix(items.slice(1,2),txt,"entry")}</View>
+    </View>
+    {mix(items.slice(2),txt,"entry")}
+  </View>;
+  // Explicit pairs ensure Yoga computes each row's full natural height; no
+  // percent-basis wrap or flexShrink overlap at tablet/landscape widths.
+  if(cls.includes("grid") && width>=720 && fontScale<=1.25) {
+    const rows=[];
+    for(let i=0;i<items.length;i+=2) rows.push(items.slice(i,i+2));
+    return <View testID="ward-field-grid" style={[box,{width:"100%",gap:12}]}>
+      {rows.map((pair,i)=><View key={i} style={{flexDirection:"row",alignItems:"flex-start",gap:12}}>
+        {pair.map((field,j)=><View key={j} style={{flex:1,minWidth:0}}>{mix([field],txt,"grid-cell")}</View>)}
+      </View>)}
+    </View>;
+  }
   if (tag === "input" || tag === "textarea") return <Input {...p} />;
   if (tag === "select")
     return (
@@ -705,10 +722,11 @@ function Host(p) {
     );
   }
   if (tag === "button" || tag === "a") {
+    const semanticLabel=parent==="week"?[textOf(items[0]),textOf(items[1])].filter(Boolean).join(" · "):items.some(x=>["draft","ready"].includes(x?.props?.className))?items.map(textOf).filter(Boolean).join(" · "):textOf(items).trim();
     const label =
       p["aria-label"] ||
       p.title ||
-      textOf(items).trim() ||
+      semanticLabel ||
       items[0]?.type?.glyph ||
       "Action";
     const run = () => {
@@ -764,14 +782,14 @@ function Host(p) {
         style={({ pressed }) => [
           row,
           {
-            gap: 5,
+            gap: 6,
             flexShrink: 1,
-            justifyContent: "center",
+            ...buttonCenter,
             minHeight: 48,
             minWidth: linkStyle ? 0 : 48,
             maxWidth: "100%",
             paddingHorizontal: linkStyle || dark ? 3 : 9,
-            paddingVertical: 5,
+            paddingVertical: 8,
             borderRadius: 8,
             opacity: p.disabled ? 0.42 : pressed ? 0.7 : 1,
           },
@@ -779,7 +797,8 @@ function Host(p) {
             backgroundColor: solid ? "#173f60" : night ? "#36526b" : "white",
           },
           c === "outline" && { borderWidth: 1, borderColor: border },
-          parent === "week" && { flexGrow: 1, flexBasis: width>=720?"12%":width>=390?"28%":"45%", borderWidth:1, borderColor: p["aria-pressed"]?blue:border, backgroundColor:p["aria-pressed"]?"#e7f1fb":"white", paddingHorizontal:8 },
+          parent === "week" && { flexGrow: 1, flexBasis: width>=720?"12%":width>=390?"28%":"45%", minHeight:68, borderWidth:1, borderColor: p["aria-pressed"]?blue:border, backgroundColor:p["aria-pressed"]?"#e7f1fb":"white", paddingHorizontal:8 },
+          parent === "desc" && {justifyContent:"flex-start",paddingHorizontal:0},
           c === "hymnResult" && { flexDirection:"column",alignItems:"flex-start",borderWidth:1,borderColor:border,padding:12,marginVertical:2, width:"100%"},
           c === "event" && { justifyContent:"flex-start",backgroundColor:"#e7f1fb",width:"100%" },
           nav && {
@@ -791,12 +810,18 @@ function Host(p) {
           solid && { paddingHorizontal: 12, minHeight: 48 },
         ]}
       >
-        {mix(
+        {parent==="week" ? <View style={{alignItems:"center",justifyContent:"center",gap:3}}>
+          <Text style={[base,{fontFamily:"SourceSemibold",lineHeight:20,textAlign:"center"}]}>{textOf(items[0])}</Text>
+          <Text style={[base,{fontSize:13,color:blue,lineHeight:17,textAlign:"center",fontFamily:"SourceBold"}]}>{textOf(items[1])}</Text>
+        </View> : mix(
           displayed,
           {
             ...txt,
             fontSize: nav || linkStyle || parent === "tabs" ? 14 : 15,
             fontWeight: "600",
+            lineHeight:20,
+            textAlign: parent==="desc" || c==="hymnResult" || c==="event" ? "left":"center",
+            textAlignVertical:"center",
             color: tone,
           },
           "button",
@@ -815,10 +840,10 @@ function Host(p) {
     const check = items.some((x) => x?.props?.type === "checkbox");
     return (
       <View
-        style={[width >=720 && parent === "panel grid" ? {flexBasis:"47%",flexGrow:1}:null,
+        style={[
           check
             ? { ...row, flexWrap: "nowrap", flexShrink: 1, minHeight:48 }
-            : { gap: 6, minWidth: 0, flexShrink: 1, width: width>=720 && parent==="panel grid"?"47%":"100%" }
+            : { gap: 6, minWidth: 0, flexShrink: 1, width: parent==="bar controls" && width>=390 && fontScale<=1.1?"auto":"100%" }
         ]}
       >
         {mix(items, { ...txt, fontSize: 15, fontWeight: "500" }, "label", {
@@ -875,7 +900,6 @@ function Host(p) {
       width: "100%", maxWidth: 1140, alignSelf:"center",
     },
     cls.includes("heading") && { marginTop: 6 },
-    cls.includes("grid") && width >= 720 && { ...row, alignItems:"flex-start" },
     c === "controls" && { gap:8 },
     c === "week" && { gap:8,alignItems:"stretch" },
     c === "editions" && { gap:6, alignItems:"center" },
@@ -898,12 +922,14 @@ function Host(p) {
       minHeight: 750,
     },
     tag === "section" && { gap: 4 },
-    tag === "summary" && { flex: 1, ...row, justifyContent:"space-between", alignItems:"center", minHeight:48, minWidth:0 },
+    tag === "summary" && { flex:1,...buttonCenter,flexDirection:"row",justifyContent:"space-between", minHeight:48,minWidth:0,gap:8 },
     c === "pad" && { gap: 12 },
     c === "reading" && { gap: 12 },
     ((tag==="small" || tag==="span") && items.some(x=>x?.type?.glyph)) && row,
     parent==="label" && { minWidth:0 },
-    width>=720 && parent==="panel grid" && {flexBasis:"47%",flexGrow:1,minWidth:0},
+    parent==="desc" && tag==="div" && { ...row,gap:6,alignItems:"center" },
+    c==="desc" && { gap:4,minWidth:0 },
+    parent==="attendance-overview" && tag==="div" && { ...row,gap:10,alignItems:"center" },
   ];
   const font = [
     txt,
@@ -929,12 +955,14 @@ function Host(p) {
   // Keep punctuation, count labels and formatted inline spans on one line.
   // Wrapping now happens naturally within text rather than at every fragment.
   const purelyInline=items.length>0 && items.every(inlineTextOnly);
+  const hasRaw=items.some(x=>!React.isValidElement(x));
+  if(tag==="small" && ["draft","ready"].includes(c)) return <Text style={[base,{fontSize:13,fontFamily:"SourceSemibold",color:c==="draft"?"#795010":"#215b48",backgroundColor:c==="draft"?"#fff1d4":"#dcefe6",borderRadius:10,paddingHorizontal:8,paddingVertical:3,textAlign:"center",lineHeight:18}]}>{textOf(items)}</Text>;
   if (purelyInline && ((INLINE.has(tag)&&c!=="editions") || tag==="p")) {
     const enhanced = tag==="em" && c==="cue" ? {backgroundColor:night?"#22394c":"#fbf6ed",padding:10,borderLeftWidth:3,borderColor:"#b48a42"} : {};
     return <Text style={nativeTextStyle({...effective,...enhanced})}>{inlineParts(items,effective)}</Text>;
   }
   const result = (
-    <View style={style}>{purelyInline?<Text style={nativeTextStyle(effective)}>{inlineParts(items,effective)}</Text>:mix(items,effective,key)}</View>
+    <View style={style}>{purelyInline&&hasRaw?<Text style={nativeTextStyle(effective)}>{inlineParts(items,effective)}</Text>:mix(items,effective,key)}</View>
   );
   return cls.includes("live") ? (
     <Night.Provider value={cls.includes("night")}>{result}</Night.Provider>
@@ -964,7 +992,7 @@ function SymbolMark({ program }) {
     <Image
       resizeMode="contain"
       source={require("./church-symbol.png")}
-      style={{ alignSelf: "center", width: 48, height: 68 }}
+      style={{ alignSelf: "center", width: 62, height: 88 }}
     />
   );
 }
@@ -977,7 +1005,8 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
     ys = useRef([]),
     initial = useRef(pos),
     active = useRef(pos);
-  const {height:viewportHeight,width:viewportWidth}=useWindowDimensions();
+  const {height:viewportHeight,width:viewportWidth,fontScale=1}=useWindowDimensions();
+  const compactToolbar=viewportWidth<380||fontScale>1.15;
   const height = Math.max(180, viewportHeight * (viewportWidth < 400 ? 0.48 : 0.55));
   const dark = useContext(Night);
   useEffect(() => {
@@ -997,30 +1026,21 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
   }, [playing, speed]);
   return (
     <View style={{ gap: 8 }}>
-      <View style={row}>
-        <Action
-          label={t(playing ? "Pause|Ihinto|Hunong" : "Scroll|Simulan|Sugdi")}
-          onPress={() => play(!playing)}
-        />
-        <Text style={[base, { color: dark ? "white" : ink }]}>
-          {t("Speed|Bilis|Gikusgon")} {Math.round(speed)}
-        </Text>
-        <Slider
-          style={{ flexGrow:1,minWidth:86,maxWidth:164 }}
-          accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")}
-          minimumTrackTintColor={blue}
-          thumbTintColor={blue}
-          minimumValue={5}
-          maximumValue={80}
-          value={speed}
-          onValueChange={setSpeed}
-        />
-        <Action
-          outline
-          label={t("Sections|Mga bahagi|Mga bahin")}
-          onPress={exit}
-        />
-      </View>
+      {compactToolbar ? <>
+        <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+          <View style={{flex:1,minWidth:0}}><Action label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
+          <View style={{flex:1,minWidth:0}}><Action outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
+        </View>
+        <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+          <Text style={[base,{color:dark?"white":ink}]}>{t("Speed|Bilis|Gikusgon")} {Math.round(speed)}</Text>
+          <Slider style={{flex:1,minWidth:48}} accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")} minimumTrackTintColor={blue} thumbTintColor={blue} minimumValue={5} maximumValue={80} value={speed} onValueChange={setSpeed}/>
+        </View>
+      </> : <View style={{flexDirection:"row",alignItems:"center",gap:8,flexWrap:"nowrap"}}>
+        <View style={{width:82}}><Action label={t(playing?"Pause|Ihinto|Hunong":"Scroll|Simulan|Sugdi")} onPress={()=>play(!playing)}/></View>
+        <Text style={[base,{color:dark?"white":ink}]}>{t("Speed|Bilis|Gikusgon")} {Math.round(speed)}</Text>
+        <Slider style={{flex:1,minWidth:44,maxWidth:160}} accessibilityLabel={t("Scroll speed|Bilis|Gikusgon")} minimumTrackTintColor={blue} thumbTintColor={blue} minimumValue={5} maximumValue={80} value={speed} onValueChange={setSpeed}/>
+        <View style={{width:96}}><Action outline label={t("Sections|Mga bahagi|Mga bahin")} onPress={exit}/></View>
+      </View>}
       <ScrollView
         ref={ref}
         nestedScrollEnabled
@@ -1192,7 +1212,9 @@ function Design({ program, save, t }) {
                       box,
                       {
                         width: "47%",
+                        minHeight: 96,
                         alignItems: "center",
+                        justifyContent:"center",
                         padding: 8,
                         backgroundColor: active ? "#e7f1fb" : "white",
                         borderColor: active ? blue : border,
@@ -1233,7 +1255,7 @@ function Design({ program, save, t }) {
                         />
                       ) : null}
                     </View>
-                    <Text style={[base, { fontSize: 14 }]}>{name}</Text>
+                    <Text style={[base, { fontSize: 14,textAlign:"center",textAlignVertical:"center",lineHeight:18 }]}>{name}</Text>
                   </Pressable>
                 );
               })}
