@@ -28,6 +28,8 @@ jobs:
           git fetch --depth=1 origin e57e64f131d0f9b980ef9f54c483ff9eea296bd6
           git archive FETCH_HEAD assets/fonts assets/Lucide-LICENSE.txt | tar -x -C mobile --strip-components=1
           cp mobile/fonts/*.ttf mobile/
+          python -m pip install --disable-pip-version-check 'fonttools==4.61.1'
+          (cd mobile && python font_instances.py)
           sudo apt-get update -qq && sudo apt-get install -y librsvg2-bin
           rsvg-convert -w 1024 -h 1024 assets/icon.svg -o mobile/launcher.png
       - name: Verify source and generate native Android project
@@ -39,6 +41,7 @@ jobs:
           NODE_ENV=test node flow.cjs
           NODE_ENV=test node native-smoke.cjs
           NODE_ENV=test node extended.cjs
+          PDF_CAPTURE_DIR=/tmp/ward-native-print NODE_ENV=test node pdf-proof.cjs
           npx expo prebuild -p android --no-install
           sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
           echo 'reactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64' >> android/gradle.properties

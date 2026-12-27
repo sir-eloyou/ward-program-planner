@@ -1,6 +1,8 @@
 name: Flutter Android preview
 on:
   push:
+    branches-ignore: [react-native-preview]
+    tags: ['**']
   pull_request:
   workflow_dispatch:
 permissions:

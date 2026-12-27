@@ -59,6 +59,11 @@ const row = {
   gap: 8,
 };
 const base = { fontFamily: "Source", fontSize: 16, color: ink, flexShrink: 1 };
+function nativeTextStyle(style) {
+  if (style.fontFamily !== "Source") return style;
+  const w = style.fontWeight === "bold" ? 700 : Number(style.fontWeight || 400);
+  return {...style,fontFamily:w>=700?"SourceBold":w>=500?"SourceSemibold":"Source",fontWeight:"normal"};
+}
 const heading = {
   ...base,
   fontFamily: "Lora",
@@ -112,7 +117,7 @@ function Action({ label, onPress, disabled = false, outline = false }) {
       ]}
     >
       <Text
-        style={[base, { color: outline ? ink : "white", fontWeight: "600" }]}
+        style={[base, { color: outline ? ink : "white", fontFamily: "SourceSemibold" }]}
       >
         {label}
       </Text>
@@ -124,7 +129,7 @@ function Dialog({ children, close }) {
     <Modal
       visible
       transparent
-      animationType="fade"
+      animationType="none"
       onRequestClose={close || (() => {})}
     >
       <View
@@ -354,14 +359,14 @@ function mix(items, style, parent, extra = {}) {
   return items.map((x, i) =>
     React.isValidElement(x) ? (
       x.type === Host ? (
-        React.cloneElement(x, { parent, ...extra })
+        React.cloneElement(x, { key:x.key ?? i, parent, ...extra })
       ) : x.type.glyph ? (
-        React.cloneElement(x, { color: style.color })
+        React.cloneElement(x, { key:x.key ?? i, color: style.color })
       ) : (
         x
       )
     ) : (
-      <Text key={i} style={style}>
+      <Text key={i} style={nativeTextStyle(style)}>
         {x}
       </Text>
     ),
@@ -507,7 +512,7 @@ function Tiles({ items }) {
             ]}
           >
             {a[0]}
-            <Text style={[base, { fontWeight: "600", letterSpacing: -0.3 }]}>
+            <Text style={[base, { fontFamily: "SourceSemibold", letterSpacing: -0.3 }]}>
               {textOf(a[1])}
             </Text>
             <View style={{ position: "absolute", top: 15, right: 12 }}>
@@ -1491,7 +1496,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
         <Text style={base}>{doc.meta}</Text>
         {doc.rows.map(([a, b], i) => (
           <View key={i}>
-            <Text style={[base, { fontWeight: "bold" }]}>{a}</Text>
+            <Text style={[base, { fontFamily:"SourceBold" }]}>{a}</Text>
             <Text style={base}>{b}</Text>
           </View>
         ))}
@@ -1570,7 +1575,9 @@ const { Planner, Advisory, initial } = require("./planner")(runtime);
 function App() {
   const [ready, fontError] = useFonts({
     Lora: require("./lora.ttf"),
-    Source: require("./source-sans.ttf"),
+    Source: require("./source-sans-regular.ttf"),
+    SourceSemibold: require("./source-sans-semibold.ttf"),
+    SourceBold: require("./source-sans-bold.ttf"),
   });
   const [data, load] = useState(),
     [error, fail] = useState(),

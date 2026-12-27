@@ -1,0 +1,146 @@
+const assert = require("node:assert/strict");
+const babel = require("@babel/core"),
+  React = require("react"),
+  test = require("react-test-renderer");
+global.IS_REACT_ACT_ENVIRONMENT = true;
+const fs = require("node:fs");
+let App, saved, captured=[];
+const output = process.env.PDF_CAPTURE_DIR || "../live-qa/rn-html";
+fs.mkdirSync(output,{recursive:true});
+const mock = {
+  react: React,
+  "react-native": {
+    useWindowDimensions: () => ({ width: 390, height: 844 }),
+    View: "View",
+    Text: "Text",
+    Pressable: "Pressable",
+    TextInput: "TextInput",
+    ScrollView: "ScrollView",
+    Modal: "Modal",
+    Switch: "Switch",
+    Image: "Image",
+    StatusBar: "StatusBar",
+    ActivityIndicator: "ActivityIndicator",
+    BackHandler: { addEventListener: () => ({ remove() {} }) },
+    Alert: {
+      alert: (...args) => {
+        throw Error(args.join(" "));
+      },
+    },
+  },
+  "react-native-safe-area-context": {
+    SafeAreaView: "SafeAreaView",
+    SafeAreaProvider: "SafeAreaProvider",
+  },
+  "react-native-svg": { SvgXml: "SvgXml" },
+  "expo-font": { useFonts: () => [true] },
+  "expo-linear-gradient": { LinearGradient: "LinearGradient" },
+  "expo-crypto": { randomUUID: () => crypto.randomUUID() },
+  "expo-clipboard": { setStringAsync: async () => {} },
+  "expo-keep-awake": {
+    activateKeepAwakeAsync: async () => {},
+    deactivateKeepAwake() {},
+  },
+  "expo-sqlite": {
+    openDatabaseSync: () => ({
+      execSync() {},
+      getFirstSync() {
+        return saved && { data: saved };
+      },
+      withTransactionSync: (fn) => fn(),
+      runSync(_, s) {
+        saved = s;
+      },
+    }),
+  },
+  expo: { registerRootComponent: (app) => (App = app) },
+  "@react-native-picker/picker": {
+    Picker: Object.assign(() => null, { Item: () => null }),
+  },
+  "@react-native-community/slider": "Slider",
+  "react-native-qrcode-svg": "QRCode",
+  "expo-asset": { Asset: { fromModule:()=>({downloadAsync:async()=>({localUri:"church-symbol.png"})}) } },
+  "expo-file-system/legacy": { readAsStringAsync:async()=>fs.readFileSync("church-symbol.png").toString("base64") },
+  "expo-print": {
+    printAsync:async(opts)=>{captured.push(opts);},
+    printToFileAsync:async(opts)=>{captured.push(opts);return {uri:"mock.pdf"};},
+  },
+  "expo-sharing": {shareAsync:async()=>{}},
+};
+function compile(path) {
+  const code = babel.transformFileSync(path, {
+    plugins: [
+      "@babel/plugin-transform-react-jsx",
+      "@babel/plugin-transform-modules-commonjs",
+    ],
+  }).code;
+  const exports = {};
+  new Function("require", "exports", code)(
+    (n) =>
+      mock[n] ||
+      (/\.(ttf|png|webp)$/.test(n)
+        ? 1
+        : /^expo-|^@react-native/.test(n)
+          ? {}
+          : require(n)),
+    exports,
+  );
+  return exports;
+}
+mock["./art"] = compile("art.js");
+compile("index.js");
+let tree;
+const act = test.act;
+function tap(label) {
+  let buttons = tree.root.findAllByType("Pressable");
+  let b = buttons.find((b) => b.props.accessibilityLabel === label);
+  if (!b) console.log(JSON.stringify(tree.toJSON()).slice(0, 350));
+  assert.ok(
+    b,
+    label +
+      " missing among " +
+      buttons.map((b) => b.props.accessibilityLabel).join(","),
+  );
+  act(() => {
+    b.props.onPress();
+  });
+}
+
+async function press(label) {
+ let b=tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel===label);
+ assert.ok(b, "Missing "+label);
+ await act(async()=>{b.props.onPress(); await new Promise(resolve=>setImmediate(resolve));});
+}
+function field(label) {
+ const x=tree.root.findAllByType("TextInput").find(n=>n.props.placeholder===label);
+ assert.ok(x,"Missing "+label);return x;
+}
+(async()=>{
+ await act(async()=>{tree=test.create(React.createElement(App));});
+ await press("Got it");await press("Sacrament Meeting");
+ const frames=require("./design").frames,marks=require("./design").marks;
+ const rows=[];
+ for(let i=0;i<7;i++){
+  const value=["","0","10"][i%3];
+  await act(async()=>field("Not recorded").props.onChangeText(value));
+  await press("Preview & print");await press("Program design");
+  await press(frames[i]);await press(marks[i]);
+  assert.deepEqual(JSON.parse(saved).list[0].paperStyle,{frame:i,mark:i});
+  await press("Print / PDF");
+  assert.ok(captured.length, "Print adapter didn't deliver HTML");
+  let opts=captured.pop();
+  assert.equal(opts.html.includes("Attendance: "+value),!!value);
+  fs.writeFileSync(output+`/print-${i}.html`,opts.html);
+  await press("Share");
+  await press("Share PDF");
+  assert.ok(captured.length, "Share adapter didn't deliver HTML");
+  opts=captured.pop();
+  assert.equal(opts.html.includes("Attendance: "+value),!!value);
+  fs.writeFileSync(output+`/share-${i}.html`,opts.html);
+  rows.push({variant:i,value,frame:frames[i],mark:marks[i]});
+  await press("Close");await press("Back");
+ }
+ fs.writeFileSync(output+"/cases.json",JSON.stringify(rows));
+ await act(async()=>tree.unmount());
+ console.log("14 exact native print / share HTML cases captured");
+})().catch(e=>{console.error(e);process.exitCode=1;});

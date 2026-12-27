@@ -58,6 +58,22 @@ def tap(label,k,startup=False):
    # The 390dp profile is configured at a reduced physical pixel density.
    shell('input','swipe','390','1350','390','550','350')
  raise AssertionError('Missing control '+label+'; last labels: '+str(labels(tree)))
+def transition(label,k,expected):
+ # Some Android Modal/ScrollView transitions may expose their accessibility
+ # tree before input has settled; re-check the expected screen after one tap.
+ tap(label,k)
+ time.sleep(2)
+ for attempt in range(2):
+  tree=snap(k+'-after')
+  if recover_launcher(tree,k):continue
+  if find(tree,expected) is not None:return
+  if attempt==0 and find(tree,label) is not None:
+   if not shell('pidof '+PKG+' || true').strip():raise AssertionError('Planner process stopped')
+   print('Navigation did not settle; retrying visible '+label+' once',flush=True)
+   click(find(tree,label))
+   time.sleep(2)
+   continue
+  raise AssertionError('After '+label+' expected '+expected+'; labels '+str(labels(tree)))
 try:
  adb('install','out/Ward-Planner-React-Native.apk')
  # 390 logical pixels without the expensive 1080x2337 framebuffer resize.
@@ -73,9 +89,9 @@ try:
  tap('Preview & print','editor')
  tap('Back','preview')
  tap('Share','edit-share')
- tap('Close','share')
- tap('Conduct','edit-conduct')
- tap('Teleprompter','conduct')
+ transition('Close','share','Conduct')
+ transition('Conduct','edit-conduct','Teleprompter')
+ transition('Teleprompter','conduct','Scroll')
  tap('Scroll','teleprompter')
  time.sleep(2)
  tap('Pause','scrolling')
