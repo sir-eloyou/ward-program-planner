@@ -1,0 +1,50 @@
+name: Ward Planner verified PWA cache upgrade and offline review
+on:
+  push:
+    branches: [react-native-preview]
+    paths: ['.github/workflows/web-pwa-cache-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  web-pwa-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require exact reviewed toolbar candidate
+        run: |
+          test "$(gh run view 52086204453 --json headSha --jq .headSha)" = "0df77e6e0b22396a336a1c934d344269fa45d619"
+          test "$(gh run view 52086204453 --json conclusion --jq .conclusion)" = success
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52086204453
+          github-token: ${{ github.token }}
+          name: web-hymn-layout-before-after
+          path: web-checked
+      - name: Recover exact public cache assets and prepare deploy map
+        run: |
+          python qa/web-pwa-cache-prep.py
+          node --check pwa-qa/deploy-map/sw.js
+      - name: Install isolated exact browser
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/ward-pwa-qa playwright@1.57.0
+          node /tmp/ward-pwa-qa/node_modules/playwright/cli.js install --with-deps chromium
+      - name: Test returning user upgrade and offline reload
+        env:
+          NODE_PATH: /tmp/ward-pwa-qa/node_modules
+        run: node qa/web-pwa-cache-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verified-web-deploy-map-and-pwa-evidence
+          path: |
+            pwa-qa/deploy-map/
+            pwa-qa/deploy-sha256.json
+            pwa-qa/evidence/
