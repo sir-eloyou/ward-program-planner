@@ -1,0 +1,52 @@
+name: Ward Planner Android BEFORE visual audit
+on:
+  push:
+    branches: [react-native-preview]
+    paths: ['.github/workflows/native-before-audit.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { width: 320, height: 740, scale: '1.0', detail: core }
+          - { width: 360, height: 800, scale: '1.0', detail: core }
+          - { width: 390, height: 844, scale: '1.0', detail: full }
+          - { width: 768, height: 1024, scale: '1.0', detail: core }
+          - { width: 360, height: 800, scale: '1.3', detail: core }
+    env:
+      AUDIT_WIDTH: ${{ matrix.width }}
+      AUDIT_HEIGHT: ${{ matrix.height }}
+      AUDIT_SCALE: ${{ matrix.scale }}
+      AUDIT_DETAIL: ${{ matrix.detail }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52070753485
+          github-token: ${{ github.token }}
+          name: ward-native
+          path: out
+      - run: echo '40fa6861d0bd95026a088245e3ae5cf414fbd4e45acac50d22d69074686258dc  out/Ward-Planner-React-Native.apk' | sha256sum -c -
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0'
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: python mobile/before-audit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: before-${{ matrix.width }}-font-${{ matrix.scale }}
+          path: screens/
