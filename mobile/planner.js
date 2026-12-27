@@ -2963,7 +2963,7 @@ module.exports = function planner(runtime) {
                   className: `live ` + (pe ? `night` : ``),
                   children: [
                     n.jsxs(`div`, {
-                      className: `bar`,
+                      className: `live-toolbar`,
                       children: [
                         n.jsxs(`button`, {
                           onClick: () => nt(`edit`),
@@ -2980,18 +2980,22 @@ module.exports = function planner(runtime) {
                           className: `buttons`,
                           children: [
                             n.jsx(`button`, {
+                              "aria-label": F(`Decrease text size|Liitan ang teksto|Gamay nga teksto`),
                               onClick: () => fe(Math.max(18, de - 3)),
                               children: `A−`,
                             }),
                             n.jsx(`button`, {
+                              "aria-label": F(`Increase text size|Lakihan ang teksto|Dako nga teksto`),
                               onClick: () => fe(Math.min(54, de + 3)),
                               children: `A+`,
                             }),
                             n.jsx(`button`, {
+                              "aria-label": F(`Toggle night mode|Gabi na mode|Night mode`),
                               onClick: () => me(!pe),
                               children: n.jsx(_r, {}),
                             }),
                             n.jsx(`button`, {
+                              "aria-label": F(`Toggle fullscreen|Buong screen|Tibuok screen`),
                               onClick: () =>
                                 document.fullscreenElement
                                   ? document.exitFullscreen()

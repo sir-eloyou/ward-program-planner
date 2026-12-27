@@ -697,6 +697,36 @@ function ProgramEntryCard({items,txt}) {
     {mix(items.slice(3),txt,"entry")}
   </View>;
 }
+// Native Conduct chrome: keep fullscreen reachable at the very top; never
+// squeeze a timed live screen into Yoga's wrapping generic web bar.
+function LiveConductToolbar({items,txt}) {
+  const {width,fontScale=1}=useWindowDimensions();
+  const compact=width<360||fontScale>1.2;
+  const actions=children(items[2]?.props?.children);
+  const slot=Math.min(56,Math.max(48,Math.ceil(48*fontScale)));
+  const controls=(list)=>list.map((action,j)=><View key={j} testID="ward-conduct-control-slot" style={{width:slot,minHeight:48,flexShrink:0}}>{mix([action],txt,"conduct-toolbar-action")}</View>);
+  return <View testID="ward-live-toolbar" style={{width:"100%",gap:4}}>
+    <View testID="ward-live-toolbar-header" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:6}}>
+      <View testID="ward-live-toolbar-edit" style={{flexShrink:1,minWidth:0}}>{mix(items.slice(0,1),txt,"conduct-toolbar-edit")}</View>
+      <View testID="ward-conduct-top-actions" style={{flexDirection:"row",flexShrink:0,gap:3,alignItems:"center"}}>{controls(compact?actions.slice(3):actions)}</View>
+    </View>
+    {compact&&<View testID="ward-conduct-secondary-actions" style={{flexDirection:"row",justifyContent:"flex-end",gap:3,width:"100%"}}>{controls(actions.slice(0,3))}</View>}
+    {mix(items.slice(1,2),txt,"conduct-timer-host")}
+  </View>;
+}
+function LiveTimer({items,txt}) {
+  const breakAt=items.findIndex(x=>x?.props?.tag==="br");
+  const reset=items.find(x=>x?.props?.tag==="button");
+  const before=items.slice(0,breakAt),after=items.slice(breakAt+1).filter(x=>x!==reset);
+  const style={...txt,fontSize:14,lineHeight:20};
+  return <View testID="ward-live-timer" style={{width:"100%",gap:0,alignItems:"stretch"}}>
+    <Text testID="ward-live-timer-clock" style={nativeTextStyle({...style,textAlign:"center"})}>{inlineParts(before,style)}</Text>
+    <View testID="ward-live-timer-details" style={{flexDirection:"row",alignItems:"center",gap:6,minWidth:0}}>
+      <Text style={nativeTextStyle({...style,flex:1,minWidth:0})}>{inlineParts(after,style)}</Text>
+      <View style={{flexShrink:0,minWidth:48}}>{reset&&mix([reset],txt,"conduct-timer-reset")}</View>
+    </View>
+  </View>
+}
 function LiveSurface({night,children}) {
   const {setMode}=useContext(LiveLayout);
   useEffect(()=>{setMode(night?"night":"light");},[night,setMode]);
@@ -719,6 +749,8 @@ function Host(p) {
     return <Header items={children(items[0].props.children)} />;
   if (c === "hero") return <Hero items={items} />;
   if (c === "cards") return <Tiles items={items} />;
+  if(c==="live-toolbar")return <LiveConductToolbar items={items} txt={txt}/>;
+  if(c==="timer")return <LiveTimer items={items} txt={txt}/>;
   if(cls.includes("program-toolbar") && (width<=550 || fontScale>1.25))return <CompactProgramToolbar items={items} txt={txt}/>;
   if(cls.includes("program-list-toolbar"))return <ProgramListToolbar items={items} txt={txt}/>;
   if(cls.includes("week-heading"))return <View testID="ward-week-heading" style={{width:"100%",gap:8,alignItems:"center"}}>{mix(items,txt,"week-heading")}</View>;
@@ -911,6 +943,9 @@ function Host(p) {
           },
           solid && { paddingHorizontal: 12, minHeight: 48 },
           parent==="compact-toolbar-action"&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:6},
+          parent==="conduct-toolbar-action"&&{width:"100%",minWidth:48,minHeight:48,paddingHorizontal:2,paddingVertical:6,flexShrink:0},
+          parent==="conduct-toolbar-edit"&&{alignSelf:"flex-start",minHeight:48,paddingHorizontal:3,justifyContent:"flex-start"},
+          parent==="conduct-timer-reset"&&{minHeight:48,minWidth:48,paddingHorizontal:6,flexShrink:0},
           parent==="compact-toolbar-back"&&{alignSelf:"flex-start",paddingHorizontal:4,minHeight:44,justifyContent:"flex-start"},
           parent==="week-arrow"&&{width:"100%",minWidth:0,minHeight:48,paddingHorizontal:4},
           ["entry-action","entry-action-labeled"].includes(parent)&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:5,borderWidth:solid?0:1,borderColor:border,backgroundColor:solid?"#173f60":night?"#36526b":"white"},

@@ -3,6 +3,7 @@ const babel = require("@babel/core"),
   React = require("react"),
   test = require("react-test-renderer");
 global.IS_REACT_ACT_ENVIRONMENT = true;
+let dims={width:390,height:844,fontScale:1};
 let App, saved, clipboard='', shared='', rejectUpload=false; const posts=[],barCalls=[];
 const {randomBytes,webcrypto}=require('node:crypto');
 const originalFetch=global.fetch;
@@ -10,7 +11,7 @@ global.fetch=async(url,init)=>{assert.match(url,/https:\/\/ward-program-planner\
 const mock = {
   react: React,
   "react-native": {
-    useWindowDimensions: () => ({ width: 390, height: 844 }),
+    useWindowDimensions: () => dims,
     View: "View",
     Text: "Text",
     Pressable: "Pressable",
@@ -112,17 +113,40 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  rejectUpload=false;await tap("Copy link");assert.match(clipboard,/#s[A-Za-z0-9_-]{22}$/);assert.notEqual(clipboard,first);assert.equal(posts.length,3);
  await tap("Close");
  await tap("Back");await tap("Conduct");
- await tap("moon");
+ // Verify the toolbar's actual component grouping at common widths and
+ // accessibility font scales; emulator evidence separately measures pixels.
+ const labels=n=>n.findAllByType("Pressable").map(x=>x.props.accessibilityLabel);
+ for(const [width,height,fontScale] of [[320,740,1],[360,800,1],[390,844,1],[768,1024,1],[844,390,1],[390,844,1.4]]){
+  dims={width,height,fontScale};
+  await act(async()=>tree.update(React.createElement(App)));
+  const shell=tree.root.findByProps({testID:"ward-live-toolbar"});
+  const top=shell.findByProps({testID:"ward-conduct-top-actions"});
+  const head=shell.findByProps({testID:"ward-live-toolbar-header"});
+  assert.equal(head.props.style.flexDirection,"row");
+  assert.deepEqual(labels(shell.findByProps({testID:"ward-live-toolbar-edit"})),["Edit"]);
+  const compact=width<360||fontScale>1.2;
+  assert.deepEqual(labels(top),compact?["Toggle fullscreen"]:["Decrease text size","Increase text size","Toggle night mode","Toggle fullscreen"]);
+  const second=shell.findAllByProps({testID:"ward-conduct-secondary-actions"});
+  assert.equal(second.length,compact?1:0);
+  if(compact)assert.deepEqual(labels(second[0]),["Decrease text size","Increase text size","Toggle night mode"]);
+  for(const slot of shell.findAllByProps({testID:"ward-conduct-control-slot"}))assert(slot.props.style.width>=48);
+  assert.equal(shell.findByProps({testID:"ward-live-timer"}).props.style.width,"100%");
+  assert.deepEqual(labels(shell.findByProps({testID:"ward-live-timer-details"})),["Reset"]);
+  console.log("PASS Conduct compact top toolbar",width,height,fontScale);
+ }
+ dims={width:390,height:844,fontScale:1};await act(async()=>tree.update(React.createElement(App)));
+ await tap("Increase text size");await tap("Decrease text size");await tap("Reset");
+ await tap("Toggle night mode");
  assert.equal(tree.root.findAllByType("SafeAreaView")[0].props.style.backgroundColor,"#102d44");
  await tap("Agenda");
  const backing=tree.root.findByProps({testID:"ward-dark-logo-backing"});assert.equal(backing.props.style.backgroundColor,"#fffdf7");
  const logo=backing.findByType("Image");assert.equal(logo.props.resizeMode,"contain");assert.deepEqual(logo.props.style,{width:76,height:108});
  await tap("Script");
- await tap("maximize");assert(barCalls.some(x=>x[0]==="status"&&x[1]===true));
+ await tap("Toggle fullscreen");assert(barCalls.some(x=>x[0]==="status"&&x[1]===true));
  await tap("Teleprompter");
  const toolbar=tree.root.findByProps({testID:"ward-prompter-toolbar"});assert.equal(toolbar.props.style.width,"100%");
  const slider=tree.root.findByType("Slider");assert.equal(slider.props.style.flex,1);assert.equal(slider.props.style.maxWidth,undefined);
- await tap("Sections");await tap("maximize");await tap("moon");
+ await tap("Sections");await tap("Toggle fullscreen");await tap("Toggle night mode");
  assert.equal(tree.root.findAllByType("SafeAreaView")[0].props.style.backgroundColor,"#f7f9fa");
  await tap("Agenda");assert.equal(tree.root.findAllByProps({testID:"ward-dark-logo-backing"}).length,0);
  await tap("Script");await tap("Edit");

@@ -74,7 +74,7 @@ const opts={randomBytes:async n=>new Uint8Array(randomBytes(n)),digest:key=>webc
    const page=await context.newPage();
    for(const [name,target,title] of [["short-handout",link,publicSample.title],["short-script",scriptLink,scriptDoc.title],["offline-handout",offline,publicSample.title]]){
     await page.goto(target,{waitUntil:"domcontentloaded"});
-    assert((await page.locator('script[type="module"]').first().getAttribute("src")).includes("index-rn-download-73ce97693e99.js"),"Production reader changed; refresh the exact deployment evidence before claiming compatibility.");
+    assert((await page.locator('script[type="module"]').first().getAttribute("src")).includes("index-bikol-review-323e30082744.js"),"Production reader changed; refresh the exact deployment evidence before claiming compatibility.");
     await page.getByRole("heading",{name:title,exact:true}).waitFor({timeout:25000});
     const advisory=page.getByRole("button",{name:"Got it",exact:true});if(await advisory.isVisible())await advisory.click();
     await page.getByText(name==="short-script"?"Welcome to the synthetic QA meeting.":"Synthetic hymn",{exact:true}).waitFor();
