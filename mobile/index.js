@@ -19,7 +19,7 @@ import {
   AccessibilityInfo,
   AppState,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { SvgXml } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
@@ -443,6 +443,9 @@ function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",
   const [brand,nav,tools]=items;
   const {width,height,fontScale=1}=useWindowDimensions();
   const compact=width<360||fontScale>1.2;
+  const insets=useSafeAreaInsets?.()||{top:0,bottom:0};
+  const [headerHeight,setHeaderHeight]=useState(compact?106:56);
+  const menuTop=Math.min(Math.max(0,height-145),Math.ceil((insets.top||0)+Math.max(headerHeight,compact?106:56)+4));
   const [open,setOpen]=useState(false);
   const entries=children(nav?.props?.children),toolEntries=children(tools?.props?.children);
   const settings=toolEntries[1], options=settings?[...entries,settings]:entries;
@@ -458,7 +461,7 @@ function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",
   </View>;
   const close=()=>setOpen(false);
   const choose=entry=>{close();try{Promise.resolve(entry?.props?.onClick?.({stopPropagation(){}})).catch(onError)}catch(error){onError(error)}};
-  return <View testID="ward-native-header" style={{backgroundColor:navy,paddingHorizontal:width<360?8:12,paddingVertical:4,gap:2}}>
+  return <View testID="ward-native-header" onLayout={({nativeEvent:{layout}})=>setHeaderHeight(old=>Math.abs(old-layout.height)>1?layout.height:old)} style={{backgroundColor:navy,paddingHorizontal:width<360?8:12,paddingVertical:4,gap:2}}>
     <View testID="ward-native-header-top" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:4,minHeight:48}}>
       <View style={{flex:1,minWidth:0,flexShrink:1}}>{brand}</View>
       {!compact&&languageAndGear}
@@ -468,7 +471,7 @@ function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",
     {open&&<Modal testID="ward-native-menu-modal" visible transparent animationType="none" onRequestClose={close} accessibilityLabel={navLabel}>
       <View style={{flex:1,backgroundColor:"#102c4577"}}>
         <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={close} style={{position:"absolute",left:0,right:0,top:0,bottom:0}} />
-        <View testID="ward-native-menu-panel" accessibilityViewIsModal style={{alignSelf:"flex-end",marginTop:compact?112:62,marginRight:12,width:Math.min(310,width-24),maxHeight:Math.max(140,height-(compact?140:90)),backgroundColor:"white",borderWidth:1,borderColor:border,borderRadius:14,padding:10,shadowColor:"#102c45",shadowOpacity:.13,shadowRadius:8,elevation:5}}>
+        <View testID="ward-native-menu-panel" accessibilityViewIsModal style={{alignSelf:"flex-end",marginTop:menuTop,marginRight:12,width:Math.min(310,width-24),maxHeight:Math.max(120,height-menuTop-(insets.bottom||0)-12),backgroundColor:"white",borderWidth:1,borderColor:border,borderRadius:14,padding:10,shadowColor:"#102c45",shadowOpacity:.13,shadowRadius:8,elevation:5}}>
           <ScrollView style={{flexGrow:0}} contentContainerStyle={{gap:4}} keyboardShouldPersistTaps="handled">
             <Text style={[base,{color:"#526b7d",fontFamily:"SourceSemibold",fontSize:14,paddingHorizontal:7,paddingVertical:4}]}>{navLabel}</Text>
             {options.map((entry,i)=>{
@@ -683,7 +686,7 @@ function Picker({
         ]}
       >
         <Text style={base}>{current?.label}</Text>
-        <Glyph name="chevron-down" />
+        <Glyph name="chevron-down" color={blue} />
       </Pressable>
       {open && (
         <Dialog close={() => set(false)} accessibilityLabel={hideTitle?accessibilityLabel:undefined} testID={hideTitle?"ward-live-language-dialog":undefined}>

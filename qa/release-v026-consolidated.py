@@ -184,8 +184,24 @@ def countdown_read(p):
  return {"secs":secs,"digits":value,"digitsBounds":b,"end":end.get("text"),"resetBounds":rect(reset),"hourglassBounds":[x1,y1,x2,y2]}
 
 def pick_open(current,tag):
- tap(current,tag+"-trigger",dynamic=True,scrollable=False)
- return capture(tag)
+ # The native control now has an explicit accessibility label. In dynamic
+ # Conduct screens, fall back to OCR of the actual white selector rectangle,
+ # not a guessed screen coordinate.
+ for j in range(3):
+  path=capture(tag+"-trigger-"+str(j));t=hierarchy(path)
+  for name in ("Language · "+current,current):
+   el=label(t,name)
+   if el is not None:
+    click_box(rect(el));return capture(tag)
+  img=np.array(Image.open(path).convert("RGB"));mask=(img.min(axis=2)>230).astype(np.uint8)*255
+  _,_,stats,_=cv2.connectedComponentsWithStats(mask)
+  for x,y,w,h,area in stats[1:]:
+   if w<100 or not 65<=h<=200 or area<4000:continue
+   crop=Image.open(path).crop((x,y,x+w,y+h)).convert("L");q=path.with_name(path.stem+"-selector-"+str(x)+"-"+str(y)+".png");crop.resize((w*2,h*2)).save(q)
+   word=sp.check_output(["tesseract",str(q),"stdout","--psm","7"],stderr=sp.DEVNULL,timeout=20).decode().strip()
+   if current.lower() in word.lower():
+    click_box((int(x),int(y),int(x+w),int(y+h)));return capture(tag)
+ raise AssertionError("Cannot find actual language selector via XML or observed contrast crop")
 def cancel(tag):
  tap("Cancel",tag,dynamic=True,scrollable=False)
 def modal_check(path):
@@ -244,14 +260,25 @@ def footer_capture(tag):
  for i in range(10):
   t=xml_snap(tag if i==9 else tag+"-"+str(i))
   names=namespace["labels"](t)
-  if any("Vibecoded by Angelo Caringal" in v for v in names) and any("angelobcaringal@gmail.com" in v for v in names):
+  if any("Vibecoded by Angelo Caringal" in v for v in names) and any("angelobcaringal@gmail.com" in v for v in names) and any("GitHub project repository" in v for v in names):
    capture(tag);return
   sh("input","swipe",str(W),str(int(H*1.65)),str(W),str(int(H*.50)),"350")
  raise AssertionError("Footer not observed in actual viewport")
 def menu_footer(width,height,scale=1,full=False):
  start_home("out/Ward-Planner-React-Native.apk",width,height,scale)
- capture(f"after-{width}-dashboard")
- menu_open(f"after-{width}-menu")
+ dashboard=capture(f"after-{width}-dashboard")
+ menu_tree=menu_open(f"after-{width}-menu")
+ # Measure the actual right panel top against the real navy header bottom.
+ im=np.array(Image.open(dashboard).convert("RGB"));navy=np.array((21,54,80));col=np.max(np.abs(im[:int(im.shape[0]*.3),5].astype(np.int16)-navy),axis=1)<=3
+ yy=np.where(col)[0];assert len(yy)>20,"Header pixels not identified"
+ header_bottom=int(yy.max()+1)
+ menu_label=namespace["find"](menu_tree,"Go to");assert menu_label is not None,"Menu title not observed"
+ tx,ty,tx2,ty2=tuple(map(int,re.findall(r"\d+",menu_label.get("bounds"))))
+ menu_path=root/f"after-{width}-menu.png";img=np.array(Image.open(menu_path).convert("RGB"));mask=(img.min(axis=2)>235).astype(np.uint8)*255
+ _,_,stats,_=cv2.connectedComponentsWithStats(mask);panels=[(area,x,y,w,h) for x,y,w,h,area in stats[1:] if x<=tx<=x+w and y<=ty<=y+h and w>=200 and h>=200]
+ assert panels,"Could not observe actual white menu panel"
+ _,x,y,w,h=max(panels);assert y>=header_bottom-5,(width,header_bottom,y)
+ print("MENU ANCHOR EVIDENCE",width,header_bottom,int(y),flush=True)
  if full:
   for name in ("Programs","Templates","Settings","Dashboard"):
    menu_choose(name,"navigate-"+name)

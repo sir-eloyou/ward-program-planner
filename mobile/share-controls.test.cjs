@@ -36,6 +36,7 @@ const mock = {
   "react-native-safe-area-context": {
     SafeAreaView: "SafeAreaView",
     SafeAreaProvider: "SafeAreaProvider",
+    useSafeAreaInsets:()=>({top:24,bottom:0,left:0,right:0}),
   },
   "react-native-svg": { SvgXml: "SvgXml" },
   "expo-font": { useFonts: () => [true] },
@@ -121,7 +122,7 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
   assert(footer.findByProps({testID:"ward-footer-privacy"}));assert.deepEqual(footer.findAllByType("Pressable").map(x=>x.props.accessibilityLabel),["angelobcaringal@gmail.com","GitHub project repository"]);
   await openNav();assert.equal(menuOptions()[0].props.accessibilityState.selected,true);
   assert.equal(menuOptions().filter(x=>x.props.accessibilityState.selected).length,1);
-  const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-native-menu-modal");assert(modal);await act(async()=>modal.props.onRequestClose());assert.equal(menuOptions().length,0);
+  const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-native-menu-modal");assert(modal);const panel=modal.findByProps({testID:"ward-native-menu-panel"});assert(panel.props.style.marginTop>=(width<360||fontScale>1.2?130:80),"menu must start below header + safe area");await act(async()=>modal.props.onRequestClose());assert.equal(menuOptions().length,0);
   console.log("PASS native header/menu/footer responsive component",width,height,fontScale);
  }
  dims={width:390,height:844,fontScale:1};await act(async()=>tree.update(React.createElement(App)));
