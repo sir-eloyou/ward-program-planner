@@ -158,7 +158,7 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
 }
 // Compare all original ranking logic to indexed search for broad, numeric,
 // translated and unmatched queries. Empty query intentionally returns no results.
-const p=require("./planner")({React,jsx:{},icon:()=>()=>null});
+const p=require("./planner")({React,jsx:{},icon:()=>()=>null,crypto:require("node:crypto")});
 const norm=v=>v.toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f’']/g,"");
 function legacy(q,t,localOnly){
  const rank=e=>e[t]?.[0]===q?0:e[0]?.[0]===q?1:e[t]?2:3;
