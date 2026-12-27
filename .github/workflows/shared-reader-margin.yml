@@ -1,0 +1,41 @@
+name: Shared reader mobile spacing review (no deployment)
+on:
+  push:
+    branches: [shared-reader-margin-review]
+    paths: ['qa/shared-reader/**','.github/workflows/shared-reader-margin.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Capture exact source and apply screen-only CSS
+        run: |
+          python qa/shared-reader/patch.py
+          node --check shared-reader-review/public/sw.js
+      - name: Install browser and PDF test tools
+        run: |
+          pip install 'playwright==1.51.0'
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+      - name: Test actual screenshot layouts and printed pages
+        run: |
+          node qa/shared-reader/serve.mjs > reader-server.log 2>&1 &
+          sleep 2
+          python qa/shared-reader/browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-shared-reader-margin-review
+          path: |
+            reader-evidence/
+            reader-server.log
+            shared-reader-review/

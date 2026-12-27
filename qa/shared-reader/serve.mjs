@@ -1,0 +1,16 @@
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import path from "node:path";
+const root=path.resolve("shared-reader-review/public");
+const types={".html":"text/html",".js":"application/javascript",".css":"text/css",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".woff2":"font/woff2",".ttf":"font/ttf",".webmanifest":"application/manifest+json"};
+createServer(async(req,res)=>{
+ const u=new URL(req.url,"http://127.0.0.1:8792");
+ if(req.method!=="GET")return res.writeHead(405).end();
+ if(u.pathname==="/__before")return res.writeHead(200,{"Content-Type":"text/html","Cache-Control":"no-store"}).end(await readFile(path.resolve("shared-reader-review/before-index.html")));
+ if(u.pathname==="/api/apk-download-count")return res.writeHead(200,{"Content-Type":"application/json","Cache-Control":"no-store"}).end(JSON.stringify({status:"ok",counts:[{tag:"v0.2.5-rn-preview.1",downloads:0}]}));
+ if(u.pathname.startsWith("/api/"))return res.writeHead(404).end();
+ const f=path.resolve(root,"."+ (u.pathname==="/"?"/index.html":u.pathname));
+ if(!f.startsWith(root+path.sep)){res.writeHead(403).end();return}
+ try{const b=await readFile(f);res.writeHead(200,{"Content-Type":types[path.extname(f)]||"application/octet-stream","Cache-Control":"no-store"}).end(b)}
+ catch{res.writeHead(404).end()}
+}).listen(8792,"127.0.0.1");
