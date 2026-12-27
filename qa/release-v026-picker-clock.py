@@ -117,9 +117,27 @@ def start(apk,width,height,scale=1):
  # disposable test device. This is not permission or security bypass.
  sh("settings","put","secure","immersive_mode_confirmations","confirmed")
  sh("svc","wifi","disable");sh("svc","data","disable");sh("cmd","connectivity","airplane-mode","enable")
- print(sh("am","start","-W","-n",pkg+"/.MainActivity"),flush=True);time.sleep(5)
  namespace["W"]=W;namespace["H"]=H
- namespace["tap"]("Got it",f"initial-{width}-{scale}",start=True)
+ # A fresh runner sometimes returns to Quickstep launcher after "Status: ok".
+ # Observe actual visible app state and re-launch only the test app, bounded.
+ ready=False
+ for attempt in range(5):
+  print(sh("am","start","-W","-n",pkg+"/.MainActivity"),flush=True);time.sleep(4)
+  name=f"startup-{width}-{scale}-{attempt}"
+  try:tree=namespace["snap"](name)
+  except AssertionError:continue
+  ls=namespace["labels"](tree)
+  if any("Quickstep isn't responding" in x for x in ls):
+   close=namespace["find"](tree,"Close app")
+   if close is not None:namespace["click"](close);time.sleep(1)
+   continue
+  if any("keeps stopping" in x or "isn't responding" in x for x in ls):raise AssertionError("Unexpected crash "+str(ls))
+  got=namespace["find"](tree,"Got it")
+  if got is not None:namespace["click"](got);ready=True;break
+  if namespace["find"](tree,"Sacrament Meeting") is not None:ready=True;break
+  print("App not visible yet; bounded relaunch",ls,flush=True)
+  sh("am","force-stop",pkg)
+ assert ready,"Android test app not visible after bounded startup retries"
  namespace["tap"]("Sacrament Meeting",f"new-{width}-{scale}")
  namespace["tap"]("Conduct",f"conduct-{width}-{scale}")
  time.sleep(1)
