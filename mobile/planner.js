@@ -23,7 +23,7 @@ module.exports = function planner(runtime) {
   const structuredClone = (value) => JSON.parse(JSON.stringify(value));
   const W = n,
     Ca = e,
-    D = ["English", "Tagalog", "Cebuano"];
+    D = ["English", "Tagalog", "Cebuano", "Bikol (Bicolano)"];
   const xe = icon("archive"),
     we = icon("arrow-down"),
     et = icon("arrow-left"),
@@ -96,13 +96,88 @@ module.exports = function planner(runtime) {
       15: `Program item description|Paglalarawan ng bahagi|Deskripsiyon sa bahin`,
       16: `Ordinance details|Detalye ng ordenansa|Detalye sa ordinansa`,
     };
+
+  // Independent review-only locale. The first three persisted locale indices stay
+  // unchanged. The official collection is metadata, not lyrics or scores.
+  const bikolManifest={"schemaVersion":1,"editionId":"bik-hymns-and-childrens-songs","languageCode":"bik","title":"Manga Himno asin Manga Kantang Pang-aki","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs?lang=bik","metadataOnly":true,"categoryLabels":{"opening":"Pangbukas","sacrament":"Pangsacramento","closing":"Pangsarado","themes":"Mga Piniling Tema","children":"Manga Kantang Pang-aki"},"numberLabel":"Number (Bikol edition)","entries":[{"id":"bik-hcs-2","number":2,"title":"Madia Kamo","category":"opening","churchSongSlug":"come-come-ye-saints","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/come-come-ye-saints?lang=bik"},{"id":"bik-hcs-4","number":4,"title":"Manga Akin Nin Dios","category":"opening","churchSongSlug":"come-ye-children-of-the-lord","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/come-ye-children-of-the-lord?lang=bik"},{"id":"bik-hcs-5","number":5,"title":"Paratubos kan Israel","category":"opening","churchSongSlug":"redeemer-of-israel","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/redeemer-of-israel?lang=bik"},{"id":"bik-hcs-6","number":6,"title":"Sandigan Uya","category":"opening","churchSongSlug":"how-firm-a-foundation","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/how-firm-a-foundation?lang=bik"},{"id":"bik-hcs-8","number":8,"title":"Bilangon Manga Biyaya Mo","category":"opening","churchSongSlug":"count-your-blessings","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/count-your-blessings?lang=bik"},{"id":"bik-hcs-10","number":10,"title":"Ipadagos an Gibo","category":"opening","churchSongSlug":"let-us-all-press-on","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/let-us-all-press-on?lang=bik"},{"id":"bik-hcs-12","number":12,"title":"Kaipuhan Taka Kagurangnan","category":"opening","churchSongSlug":"i-need-thee-every-hour","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/i-need-thee-every-hour?lang=bik"},{"id":"bik-hcs-13","number":13,"title":"Maogma Na Gibo","category":"opening","churchSongSlug":"sweet-is-the-work","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/sweet-is-the-work?lang=bik"},{"id":"bik-hcs-14","number":14,"title":"Enot na Pamibi ni Joseph Smith","category":"opening","churchSongSlug":"joseph-smiths-first-prayer","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/joseph-smiths-first-prayer?lang=bik"},{"id":"bik-hcs-16","number":16,"title":"An Paratubos Nagadan","category":"sacrament","churchSongSlug":"behold-the-great-redeemer-die","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/behold-the-great-redeemer-die?lang=bik"},{"id":"bik-hcs-18","number":18,"title":"O Dios, Amang Sagkod Man","category":"sacrament","churchSongSlug":"o-god-the-eternal-father","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/o-god-the-eternal-father?lang=bik"},{"id":"bik-hcs-19","number":19,"title":"Kadonungan asin Pagkamoot","category":"sacrament","churchSongSlug":"how-great-the-wisdom-and-the-love","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/how-great-the-wisdom-and-the-love?lang=bik"},{"id":"bik-hcs-20","number":20,"title":"Si Jesus Inaking Dukha","category":"sacrament","churchSongSlug":"jesus-once-of-humble-birth","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/jesus-once-of-humble-birth?lang=bik"},{"id":"bik-hcs-21","number":21,"title":"Dios, Ama, Dangoda Man","category":"sacrament","churchSongSlug":"god-our-father-hear-us-pray","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/god-our-father-hear-us-pray?lang=bik"},{"id":"bik-hcs-22","number":22,"title":"Ako Nangangalas","category":"sacrament","churchSongSlug":"i-stand-all-amazed","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/i-stand-all-amazed?lang=bik"},{"id":"bik-hcs-24","number":24,"title":"Sa Harayo Digding Bulod","category":"sacrament","churchSongSlug":"there-is-a-green-hill-far-away","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/there-is-a-green-hill-far-away?lang=bik"},{"id":"bik-hcs-25","number":25,"title":"Magkanta Mag-omaw Kita sa Ngaran ni Jesus","category":"sacrament","churchSongSlug":"well-sing-all-hail-to-jesus-name","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/well-sing-all-hail-to-jesus-name?lang=bik"},{"id":"bik-hcs-26","number":26,"title":"Sa Mababang Boot","category":"sacrament","churchSongSlug":"in-humility-our-savior","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/in-humility-our-savior?lang=bik"},{"id":"bik-hcs-28","number":28,"title":"An Espiritu Nin Dios","category":"closing","churchSongSlug":"the-spirit-of-god","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/the-spirit-of-god?lang=bik"},{"id":"bik-hcs-30","number":30,"title":"Sa Toktok nin Bulod","category":"closing","churchSongSlug":"high-on-the-mountain-top","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/high-on-the-mountain-top?lang=bik"},{"id":"bik-hcs-31","number":31,"title":"Sabihon, Ano an Katotohanan","category":"closing","churchSongSlug":"oh-say-what-is-truth","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/oh-say-what-is-truth?lang=bik"},{"id":"bik-hcs-32","number":32,"title":"Mag-ogma Gabos","category":"closing","churchSongSlug":"now-let-us-rejoice","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/now-let-us-rejoice?lang=bik"},{"id":"bik-hcs-34","number":34,"title":"Panahon na Gibohon an Tama","category":"closing","churchSongSlug":"do-what-is-right","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/do-what-is-right?lang=bik"},{"id":"bik-hcs-36","number":36,"title":"Salamat, O Dios, Sa Propeta","category":"closing","churchSongSlug":"we-thank-thee-o-god-for-a-prophet","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/we-thank-thee-o-god-for-a-prophet?lang=bik"},{"id":"bik-hcs-38","number":38,"title":"An Paratubos Ko Buhay Na","category":"closing","churchSongSlug":"i-know-that-my-redeemer-lives","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/i-know-that-my-redeemer-lives?lang=bik"},{"id":"bik-hcs-40","number":40,"title":"An Dios Mapasaimo Lugod","category":"closing","churchSongSlug":"god-be-with-you-till-we-meet-again","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/god-be-with-you-till-we-meet-again?lang=bik"},{"id":"bik-hcs-42","number":42,"title":"O Ama Ko","category":"closing","churchSongSlug":"o-my-father","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/o-my-father?lang=bik"},{"id":"bik-hcs-44","number":44,"title":"Harong na May Pagyaba","category":"themes","churchSongSlug":"love-at-home","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/love-at-home?lang=bik"},{"id":"bik-hcs-46","number":46,"title":"Minsan Sain","category":"themes","churchSongSlug":"ill-go-where-you-want-me-to-go","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/ill-go-where-you-want-me-to-go?lang=bik"},{"id":"bik-hcs-48","number":48,"title":"Namibi Ka Daw?","category":"themes","churchSongSlug":"did-you-think-to-pray","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/did-you-think-to-pray?lang=bik"},{"id":"bik-hcs-50","number":50,"title":"Omaw sa Nikihuron ki Jehova","category":"themes","churchSongSlug":"praise-to-the-man","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/praise-to-the-man?lang=bik"},{"id":"bik-hcs-52","number":52,"title":"Sa Kapatagan Kan Judea","category":"themes","churchSongSlug":"far-far-away-on-judeas-plains","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/far-far-away-on-judeas-plains?lang=bik"},{"id":"bik-hcs-53","number":53,"title":"Bangging Matuninong","category":"themes","churchSongSlug":"silent-night","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/silent-night?lang=bik"},{"id":"bik-hcs-54","number":54,"title":"Si Cristo Buhay Ngonian","category":"themes","churchSongSlug":"christ-the-lord-is-risen-today","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/christ-the-lord-is-risen-today?lang=bik"},{"id":"bik-hcs-55","number":55,"title":"Buhay Na Siya!","category":"themes","churchSongSlug":"he-is-risen","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/he-is-risen?lang=bik"},{"id":"bik-hcs-58","number":58,"title":"Aki Ako nin Dios","category":"children","churchSongSlug":"i-am-a-child-of-god","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/i-am-a-child-of-god?lang=bik"},{"id":"bik-hcs-59","number":59,"title":"An Ama Ko Buhay","category":"children","churchSongSlug":"i-know-my-father-lives","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/i-know-my-father-lives?lang=bik"},{"id":"bik-hcs-60","number":60,"title":"Inisip Ko An Istoriang Nabasa Ko","category":"children","churchSongSlug":"i-think-when-i-read-that-sweet-story","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/i-think-when-i-read-that-sweet-story?lang=bik"},{"id":"bik-hcs-61","number":61,"title":"Salamat, Mahal na Ama","category":"children","churchSongSlug":"i-thank-thee-dear-father","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/i-thank-thee-dear-father?lang=bik"},{"id":"bik-hcs-62","number":62,"title":"Tinawan Ako kan Kagurangnan nin Templo","category":"children","churchSongSlug":"the-lord-gave-me-a-temple","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/the-lord-gave-me-a-temple?lang=bik"},{"id":"bik-hcs-63","number":63,"title":"Gusto Kong Maboot sa Kapwa","category":"children","churchSongSlug":"kindness-begins-with-me","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/kindness-begins-with-me?lang=bik"},{"id":"bik-hcs-64","number":64,"title":"Tama Nanggad an Gibohon","category":"children","churchSongSlug":"dare-to-do-right","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/dare-to-do-right?lang=bik"},{"id":"bik-hcs-65","number":65,"title":"Manga Plake na Bulawan","category":"children","churchSongSlug":"the-golden-plates","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/the-golden-plates?lang=bik"},{"id":"bik-hcs-66","number":66,"title":"Tukduan Mo Ako na Maglakaw","category":"children","churchSongSlug":"teach-me-to-walk-in-the-light","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/teach-me-to-walk-in-the-light?lang=bik"},{"id":"bik-hcs-67","number":67,"title":"Magtiripon Lumuhod Man","category":"children","churchSongSlug":"family-prayer","source":"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/family-prayer?lang=bik"}]};
+  const bikolDraft={"schemaVersion":1,"locale":"bik","displayName":"Bikol (Bicolano)","reviewStatus":"draft-native-speaker-review-required","sourceBasis":["https://www.churchofjesuschrist.org/study/manual/translations-and-downloads/languages/bikolano?lang=eng","https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs?lang=bik","https://www.churchofjesuschrist.org/study/manual/general-handbook/29-meetings-in-the-church?lang=eng"],"officialTranslation":false,"strings":{"programLanguage":"Wika kan programa","hymnEdition":"Edisyon kan mga himno","sacramentMeeting":"Pagtipon para sa Sacramento","sacramentMeetingAgenda":"Programa kan pagtipon para sa Sacramento","welcome":"Pag-abiabi","presiding":"Namomoon","conducting":"Nangnginot sa pagtipon","date":"Petsa","time":"Oras","place":"Lugar","announcements":"Mga pahibaro","activities":"Mga aktibidad","openingHymn":"Himno sa pagbukas","openingPrayer":"Pamibi sa pagbukas","musicLeader":"Tagapanginot sa pagkanta","pianist":"Paratugtog nin piyano","wardBusiness":"Mga bagay na para sa ward","sacramentHymn":"Himno para sa Sacramento","administrationSacrament":"Administration of the sacrament","speaker":"Tagapagtaram","speakers":"Mga tagapagtaram","intermediateHymn":"Himno sa tahaw kan pagtipon","closingHymn":"Himno sa pagsarado","closingPrayer":"Pamibi sa pagsarado","notes":"Mga nota","preview":"Hilingon an programa","print":"I-print","share":"Ibahagi","edit":"Baguhon","save":"I-save","cancel":"Kanselahon","unassigned":"Mayo pang nakatalaga","bikolNumber":"Numero sa edisyon na Bikol","englishFallback":"English (bakas na wika)","draftReviewNotice":"Draft na pagsalin sa Bikol; kaipuhan repasohon nin parataraam na Bikol.","officialHymnSource":"Opisyal na reperensya kan himno"},"englishFallbackKeys":["administrationSacrament"],"officerNames":{"Bishop":"Bishop","Bishopric":"Bishopric","Branch President":"Branch President","Stake President":"Stake President"},"templates":{"welcome":"Marhay na aga po sa gabos. Inaabiabi mi po kamo sa satuyang pagtipon para sa Sacramento, lalo na an mga bisita.","welcomeTimeNeutral":"Inaabiabi mi po kamo sa satuyang pagtipon para sa Sacramento, lalo na an mga bisita.","presiding":"An namomoon po sa pagtipon iyo si {presiding}.","conducting":"Ako po si {conducting}, na nangnginot sa pagtipon na ini.","announcements":"May mga pahibaro po kita: {announcements}","openingHymn":"An satuyang himno sa pagbukas iyo an {openingHymn}, numero {openingNumber}.","openingPrayer":"Pagkatapos, si {openingPrayer} an mamibi.","business":"Sunod po an mga bagay na para sa ward: {wardBusiness}","sacramentHymn":"Ngunyan, magkantahon kita kan himno para sa Sacramento, {sacramentHymn}, numero {sacramentNumber}.","administrationSacrament":"Administration of the sacrament","speaker":"An satuyang tagapagtaram iyo si {speaker}.","intermediateHymn":"Magkantahon kita kan {intermediateHymn}, numero {intermediateNumber}.","closingHymn":"An satuyang himno sa pagsarado iyo an {closingHymn}, numero {closingNumber}.","closingPrayer":"Pagkatapos, si {closingPrayer} an mamibi."},"notes":["Original app-adapted prose, NOT official Church translation. Native review required, especially officer titles and ritual headings.","Never insert prayer text, sacrament prayers, lyrics, audio, notation, or translated hymn titles.","Omit each sentence when its required placeholder(s) are absent; never stringify null or present unassigned placeholder as a person. Preserve custom text entered by user. Use time-neutral welcome if start time unknown."]};
+  const bikolLabels={
+    "Sacrament Meeting":"sacramentMeeting","Welcome":"welcome","Announcements":"announcements",
+    "Opening hymn":"openingHymn","Opening prayer":"openingPrayer","Ward business":"wardBusiness",
+    "Sacrament hymn":"sacramentHymn","Administration of the sacrament":"administrationSacrament",
+    "Speaker":"speaker","Speakers":"speakers","Closing hymn":"closingHymn","Closing prayer":"closingPrayer",
+    "Activity":"activities","Presiding":"presiding","Conducting":"conducting","Music leader":"musicLeader",
+    "Accompanist":"pianist","Date":"date","Time":"time","Location":"place"
+  };
+  const bikolText=(value)=>{
+    const key=bikolLabels[value];
+    return key&&!bikolDraft.englishFallbackKeys.includes(key)?bikolDraft.strings[key]:value+" (English)";
+  };
+  const bikolEntry=(item)=>{
+    const identity=item?.hymnIdentity;
+    return identity?.editionId===bikolManifest.editionId
+      ? bikolManifest.entries.find(entry=>entry.id===identity.entryId&&entry.number===identity.number&&entry.title===identity.title)||null
+      : null;
+  };
+  const hasHymn=item=>!!bikolEntry(item)||[...(item.num||[]),...(item.text||[])].some(Boolean);
+  const selectBikol=(item,entry)=>{
+    item.hymnIdentity={editionId:bikolManifest.editionId,entryId:entry.id,number:entry.number,title:entry.title,churchSongSlug:entry.churchSongSlug};
+    item.hymnEdition=3;
+    item.stale=item.script.map(Boolean);
+  };
+  const bikolSearch=query=>{
+    const q=String(query||"").trim().toLocaleLowerCase().replace(/^#/,"");
+    return bikolManifest.entries.filter(entry=>!q||String(entry.number).startsWith(q)||entry.title.toLocaleLowerCase().includes(q)||entry.category.includes(q));
+  };
+  const bikolSentence=(template,values={})=>{
+    if(!template)return "";
+    let missing=false;
+    const value=template.replace(/\{(\w+)\}/g,(_,key)=>{
+      if(values[key]===undefined||values[key]===null||String(values[key]).trim()===""){missing=true;return "";}
+      return String(values[key]);
+    });
+    return missing?"":value;
+  };
+  function bikolScript(program,items,labels){
+    const templates=bikolDraft.templates;
+    const join=(...parts)=>parts.filter(Boolean).join("\n\n");
+    return items.filter(item=>!item.hidden).map(item=>{
+      const label=labels[item.k]||"Program item (English)";
+      const name=String(item.name||"").trim();
+      const text=(item.text?.[3]||item.text?.find(Boolean)||"").trim();
+      const custom=item.script?.[3]?.trim()||item.script?.find(value=>value?.trim())||"";
+      let cue="",out="";
+      if(custom){out=custom;if(!item.script?.[3]?.trim())cue="Original custom script retained (English/previous language)";}
+      else if(item.k===0){
+        const roles=program.roles||[];
+        out=join(program.k===0?bikolSentence(templates.welcomeTimeNeutral):"Inaabiabi mi po kamo.",bikolSentence(templates.presiding,{presiding:roles[0]}),bikolSentence(templates.conducting,{conducting:roles[1]}),text);
+      }else if([2,5,10].includes(item.k)){
+        const h=ee(item,3),key=item.k===2?"opening":item.k===5?"sacrament":"closing";
+        out=bikolSentence(templates[key+"Hymn"],{[key+"Hymn"]:h.title,[key+"Number"]:h.number});
+        if(h.title&&h.number&&h.editionIndex!==3)cue="Using "+h.edition+" hymn edition; original title/number retained.";
+        if(h.editionIndex===3)cue="Bikol edition · "+(h.source||bikolManifest.source);
+        if(!out&&h.title)out=h.title;
+      }else if(item.k===3||item.k===11){
+        const key=item.k===3?"openingPrayer":"closingPrayer";
+        out=join(bikolSentence(templates[key],{[key]:name}),text);
+      }else if(item.k===7){
+        out=join(bikolSentence(templates.speaker,{speaker:name}),text);
+      }else if(item.k===1){out=bikolSentence(templates.announcements,{announcements:text});}
+      else if(item.k===4){out=bikolSentence(templates.business,{wardBusiness:text});}
+      else if(item.k===6){cue="Administration of the sacrament (English fallback)";out=text;}
+      else out=join(name,text);
+      return {...item,label,cue,text:out};
+    });
+  }
   function ee(e, t) {
     // Saved hymn edition is independent from the language of the program.
     // Legacy items have no explicit edition: preserve their previous behavior.
     const explicit = Number.isInteger(e.hymnEdition) && e.hymnEdition >= 0 && e.hymnEdition < D.length;
     const requested = explicit ? e.hymnEdition : t;
+    const bik=bikolEntry(e);
+    if(requested===3&&bik)return {number:String(bik.number),title:bik.title,fallback:"",edition:D[3],editionIndex:3,explicit,source:bik.source,identity:e.hymnIdentity};
     let n = (t) => e.num[t]?.trim() || e.text[t]?.trim(),
-      r = n(requested) ? requested : D.findIndex((_, t) => n(t));
+      r = requested<3&&n(requested) ? requested : D.slice(0,3).findIndex((_, t) => n(t));
     return {
       number: e.num[r]?.trim() || ``,
       title: e.text[r]?.trim() || ``,
@@ -148,6 +223,11 @@ module.exports = function planner(runtime) {
       .sort((a,b)=>rank(a)-rank(b) || Number((a[language]||a[0])[0])-Number((b[language]||b[0])[0]));
   }
   function ga({ i: e, l: t, save: n, t: r }) {
+    const selectedLanguage=t;
+    t=t===3?0:t;
+    const [showBikol,setShowBikol]=Ca.useState(selectedLanguage===3||e.hymnEdition===3);
+    const [bikolQuery,setBikolQuery]=Ca.useState("");
+    const [bikolPage,setBikolPage]=Ca.useState(0);
     let [i, a] = Ca.useState(``),
       [s, c] = Ca.useState(!1),
       [page, setPage] = Ca.useState(0),
@@ -161,7 +241,7 @@ module.exports = function planner(runtime) {
     let d = ma.find((t) =>
         t.some((t, n) => t && t[0] === e.num[n] && t[1] === e.text[n]),
       ),
-      f = ee(e, t);
+      f = ee(e, selectedLanguage);
     function p(e) {
       return W.jsx(`span`, {
         className: `editions`,
@@ -177,9 +257,37 @@ module.exports = function planner(runtime) {
         ),
       });
     }
+    const chosen=bikolEntry(e);
+    const results=bikolSearch(bikolQuery);
+    const bikolPages=Math.max(1,Math.ceil(results.length/15));
+    const pageIndex=Math.min(bikolPage,bikolPages-1);
+    const browseTabs=W.jsxs("div",{className:"tabs",children:[
+      W.jsx("button",{className:!showBikol?"on":"",onClick:()=>setShowBikol(false),children:"English / Tagalog / Cebuano hymns"}),
+      W.jsx("button",{className:showBikol?"on":"",onClick:()=>setShowBikol(true),children:"Browse Bikol hymns"})
+    ]});
+    const useBikol=chosen&&W.jsx("button",{className:e.hymnEdition===3?"on":"outline",onClick:()=>{e.hymnEdition=3;e.stale=e.script.map(Boolean);n()},children:"Use selected Bikol hymn"});
+    if(showBikol)return W.jsxs("div",{className:"lookup",children:[
+      browseTabs,
+      W.jsx("strong",{children:bikolManifest.title+" · 45 official entries"}),
+      W.jsx("a",{href:bikolManifest.source,target:"_blank",rel:"noopener noreferrer",children:"Official Bikol hymnal source"}),
+      W.jsxs("label",{children:["Search Bikol hymns by number or title",W.jsx("input",{type:"search",value:bikolQuery,onChange:(event)=>{setBikolQuery(event.target.value);setBikolPage(0)}})]}),
+      W.jsx("small",{children:"Selected output edition: "+(f.edition||"Not set")}),
+      chosen&&W.jsxs("div",{children:[W.jsx("strong",{children:"#"+chosen.number+" · "+chosen.title}),W.jsx("a",{href:chosen.source,target:"_blank",rel:"noopener noreferrer",children:"Official selected hymn source"}),useBikol]}),
+      W.jsx("button",{className:e.hymnEdition==null?"on":"outline",onClick:()=>{delete e.hymnEdition;e.stale=e.script.map(Boolean);n()},children:"Match program language"}),
+      W.jsx("small",{children:"Hymn edition is independent of program language. Existing saved hymn details are not overwritten."}),
+      W.jsx("small",{children:"Matches: "+results.length+" · Page "+(pageIndex+1)+"/"+bikolPages}),
+      !results.length&&W.jsx("small",{children:"No verified Bikol edition match. Keep the original hymn or choose another."}),
+      ...results.slice(pageIndex*15,(pageIndex+1)*15).map(entry=>W.jsxs("div",{children:[
+        W.jsxs("button",{className:"hymnResult",onClick:async()=>{if(hasHymn(e)&&chosen?.id!==entry.id&&!(await confirm("Use this Bikol hymn? Existing other-edition details are kept.")))return;selectBikol(e,entry);n()},children:[W.jsx("strong",{children:"#"+entry.number+" "+entry.title}),W.jsx("small",{children:bikolManifest.categoryLabels[entry.category]+" · Bikol"})]}),
+        W.jsx("a",{href:entry.source,target:"_blank",rel:"noopener noreferrer",children:"Official source"})
+      ]},entry.id)),
+      W.jsxs("div",{className:"buttons",children:[W.jsx("button",{disabled:pageIndex===0,onClick:()=>setBikolPage(pageIndex-1),children:"Previous page"}),W.jsx("button",{disabled:pageIndex+1>=bikolPages,onClick:()=>setBikolPage(pageIndex+1),children:"Next page"})]})
+    ]});
     return W.jsxs(`div`, {
       className: `lookup`,
       children: [
+        browseTabs,
+        useBikol,
         W.jsxs(`label`, {
           children: [
             r(
@@ -196,7 +304,7 @@ module.exports = function planner(runtime) {
         W.jsx('small', {children:r('Hymn edition for all outputs|Edisyon ng himno sa lahat ng output|Edisyon sa himno sa tanang output')}),
         W.jsxs('div', {className:'tabs',children:[
           W.jsx('button',{className:e.hymnEdition == null ? 'on' : '',onClick:()=>{delete e.hymnEdition;e.stale=e.script.map(Boolean);n();},children:r('Match program language|Itugma sa wika ng programa|Ipares sa pinulongan sa programa')}),
-          ...D.map((language,edition)=>W.jsx('button',{className:e.hymnEdition===edition?'on':'',onClick:()=>{e.hymnEdition=edition;e.stale=e.script.map(Boolean);n();},children:r('Use|Gamitin ang|Gamita ang')+' '+language},'hymn-edition-'+edition))
+          ...D.slice(0,3).map((language,edition)=>W.jsx('button',{className:e.hymnEdition===edition?'on':'',onClick:()=>{e.hymnEdition=edition;e.stale=e.script.map(Boolean);n();},children:r('Use|Gamitin ang|Gamita ang')+' '+language},'hymn-edition-'+edition))
         ]}),
         W.jsx('small',{children:r('Selected output edition|Napiling edisyon ng output|Napiling edisyon sa output')+': '+(f.edition||r('Not set|Hindi pa napili|Wala pa mapili'))}),
 
@@ -253,7 +361,7 @@ module.exports = function planner(runtime) {
                   {
                     className: `hymnResult`,
                     onClick: async () => {
-                      (![...e.num, ...e.text].some(Boolean) ||
+                      (!hasHymn(e) ||
                         (await confirm(
                           r(
                             `Replace hymn details in all languages?|Palitan ang himno sa lahat ng wika?|Ilisan ang himno sa tanang pinulongan?`,
@@ -797,6 +905,7 @@ module.exports = function planner(runtime) {
     ],
   ];
   function vl(e, t, n, r, i, a = !1) {
+    if(n===3)return bikolScript(e,t,i);
     let o = (...e) => e[n],
       [s, c, l, u, d] = (function (e, t) {
         return (gl[e] || gl[4]).map((e) => e.split(`|`)[t]);
@@ -1019,6 +1128,7 @@ module.exports = function planner(runtime) {
               );
               break;
             }
+            _.editionIndex===3&&(S="Bikol edition · "+(_.source||bikolManifest.source));
             _.fallback &&
               (S =
                 o(
@@ -1353,9 +1463,9 @@ module.exports = function planner(runtime) {
     return h;
   }
   return (function () {
-    var r = [`English`, `Tagalog`, `Cebuano`],
-      i = [`en`, `tl`, `ceb`],
-      a = (e, t) => e?.split(`|`)[t] ?? e?.split(`|`)[0] ?? ``,
+    var r = [`English`, `Tagalog`, `Cebuano`, `Bikol (Bicolano)`],
+      i = [`en`, `tl`, `ceb`, `bik`],
+      a = (e, t) => t===3?bikolText(e?.split(`|`)[0]||""):e?.split(`|`)[t] ?? e?.split(`|`)[0] ?? ``,
       o = [
         `Sacrament Meeting|Sacrament Meeting|Sacrament Meeting`,
         `Fast & Testimony|Pag-aayuno at Patotoo|Pagpuasa ug Pagpamatuod`,
@@ -1447,7 +1557,7 @@ module.exports = function planner(runtime) {
       return (
         !e.hidden &&
         ((w(e.k) && !e.name.trim()) ||
-          (C(e.k) && ![...e.num, ...e.text].some(Boolean)) ||
+          (C(e.k) && !hasHymn(e)) ||
           ([13, 15].includes(e.k) && !e.text.some(Boolean)))
       );
     }
@@ -1455,7 +1565,7 @@ module.exports = function planner(runtime) {
     function O(e, t) {
       if (C(e.k)) {
         let { number: n, title: r, fallback: i, edition, editionIndex, explicit } = ee(e, t);
-        return [i || (explicit && editionIndex !== t ? edition : ''), n && `#` + n, r].filter(Boolean).join(` · `);
+        return [i || (editionIndex===3 || (explicit && editionIndex !== t) ? edition : ''), n && `#` + n, r].filter(Boolean).join(` · `);
       }
       return [e.name, e.text[t] || e.text.find(Boolean)]
         .filter(Boolean)
@@ -1575,7 +1685,7 @@ module.exports = function planner(runtime) {
         L = E === `live`,
         ye = E === `preview`,
         R = se === 2,
-        be = R ? t.print : t.read,
+        be = Number.isInteger(I?.programLanguage)&&r[I.programLanguage]?I.programLanguage:R ? t.print : t.read,
         Se = (e) => a(e, be),
         Ce = [
           `Dashboard|Dashboard|Dashboard`,
@@ -1595,7 +1705,7 @@ module.exports = function planner(runtime) {
         (_(!1), ee(e), oe(``), runtime.navigate(e));
       }
       function it(e, n = `edit`) {
-        (ne(e.id), he(t.ui), ce(0), ue(0), nt(n));
+        (ne(e.id), he(Number.isInteger(e.programLanguage)&&r[e.programLanguage]?e.programLanguage:t.ui), ce(0), ue(0), nt(n));
       }
       function at(e) {
         (ie(0), t.list.unshift(e), P(), it(e));
@@ -1688,11 +1798,13 @@ module.exports = function planner(runtime) {
           children: [
             F(i),
             n.jsx(`select`, {
-              value: t[e],
+              value: I&&["edit","preview","live"].includes(E)&&e!=="ui"&&Number.isInteger(I.programLanguage)?I.programLanguage:t[e],
               onChange: (n) => {
-                ((t[e] = +n.target.value), P());
+                const value=+n.target.value;
+                if(I&&["edit","preview","live"].includes(E)&&e!=="ui"&&(Number.isInteger(I.programLanguage)||value===3))I.programLanguage=value;
+                else t[e]=value;P();
               },
-              children: r.map((e, t) =>
+              children: (e==="ui"?r.slice(0,3):r).map((e, t) =>
                 n.jsx(`option`, { value: t, children: e }, e),
               ),
             }),
@@ -1898,7 +2010,7 @@ module.exports = function planner(runtime) {
             n.jsx(dl, {
               t: F,
               langs: r,
-              initial: t.print,
+              initial: Number.isInteger(nn.programLanguage)?nn.programLanguage:t.print,
               makeDoc: function (e, t) {
                 let n = nn,
                   r = (e) => a(e, t),
@@ -1910,6 +2022,7 @@ module.exports = function planner(runtime) {
                     n.time,
                     n.place,
                     attendanceOutput(n, t),
+                    t===3?"Bikol wording draft · native-speaker review needed":"",
                   ]
                     .filter(Boolean)
                     .join(` · `),
@@ -2376,7 +2489,7 @@ module.exports = function planner(runtime) {
                               );
                               if (
                                 t.id !== 1 ||
-                                ![t.ui, t.read, t.print].every((e) => r[e]) ||
+                                !(r.slice(0,3)[t.ui]&&[t.read,t.print].every(e=>r[e])) ||
                                 (t.members !== void 0 &&
                                   (!Array.isArray(t.members) ||
                                     !t.members.every(
@@ -2477,6 +2590,8 @@ module.exports = function planner(runtime) {
                         n.jsxs(`div`, {
                           className: `panel grid`,
                           children: [
+                            n.jsxs("label",{children:["Program language",n.jsx("select",{"aria-label":"Program language",value:Number.isInteger(I.programLanguage)?I.programLanguage:-1,onChange:(event)=>{const chosen=+event.target.value;if(chosen===-1){delete I.programLanguage;he(t.ui)}else{I.programLanguage=chosen;he(chosen)}P()},children:[n.jsx("option",{value:-1,children:"Use app defaults"}),...r.map((name,index)=>n.jsx("option",{value:index,children:name},name))]})]}),
+                            I.programLanguage===3&&n.jsx("small",{className:"fieldHelp",children:"Bikol program wording — draft, native-speaker review needed. "+bikolDraft.strings.draftReviewNotice}),
                             st(I, `title`, `Title|Pamagat|Titulo`),
                             st(I, `ward`, `Ward / Branch`),
                             st(I, `stake`, `Stake / District`),
@@ -2667,7 +2782,7 @@ module.exports = function planner(runtime) {
                                           {
                                             i: e,
                                             p: I,
-                                            l: A,
+                                            l: A===3?0:A,
                                             t: F,
                                             role: a(c[e.k], A),
                                             meeting: D(I, A),
@@ -2685,7 +2800,7 @@ module.exports = function planner(runtime) {
                                             I.ward,
                                           ]),
                                         ),
-                                    C(e.k) &&
+                                    C(e.k) && A!==3 &&
                                       st(
                                         e.num,
                                         A,
@@ -2693,7 +2808,7 @@ module.exports = function planner(runtime) {
                                         void 0,
                                         () => (e.stale = e.script.map(Boolean)),
                                       ),
-                                    (C(e.k) ||
+                                    ((C(e.k)&&A!==3) ||
                                       [1, 4, 7, 8, 13, 15, 16].includes(e.k)) &&
                                       Ct(e),
                                     (function (e) {
@@ -2708,7 +2823,7 @@ module.exports = function planner(runtime) {
                                             c.map((e) => a(e, A)),
                                             !0,
                                           )[0],
-                                        r = !!e.script[A].trim();
+                                        r = !!e.script[A]?.trim();
                                       return n.jsxs(`div`, {
                                         className: `itemScript`,
                                         children: [
@@ -3146,6 +3261,7 @@ module.exports = function planner(runtime) {
       script: vl,
       item: b,
       hymns: ma,
+      bikolManifest,bikolDraft,bikolSearch,selectBikol,bikolEntry,bikolText,bikolScript,
       hymnMatches,
       hymnPageSize,
       hymnOutput: ee,

@@ -1,0 +1,7 @@
+# Bikol native review-only implementation
+
+This isolated branch is a draft source and component-test prototype only. No APK generation, distribution, installation or production change is authorized. The web review is prioritized. Existing languages 0 English, 1 Tagalog, 2 Cebuano preserve indices and existing record fields. Program/output language 3 is opt-in per program; global interface language remains unchanged. New official Bikol identity uses an optional verified manifest sidecar, never English number mapping; the 45 titles/numbers/source links are metadata only. Existing user-created text/scripts and all three prior edition arrays are preserved. Bikol prose and labels are original draft text with explicit English fallback and native-speaker review required, not official Church instructions or prayers.
+
+Copy text and PDF actions remain available. Native Bikol link/QR sending is disabled pending approval of the matching web reader. This prevents generating links the currently deployed reader cannot understand. No external service calls are made in tests. Before Android build/acceptance, update app version and run physical/emulator layout, print/share and migration gates against an exact candidate. Do not alter v0.2.4 release or legacy files.
+
+The test adds 540 exact identity/slot/language cases, existing tests, and actual native component selector and share/preview checks. No claim of physical Android QA until verified.

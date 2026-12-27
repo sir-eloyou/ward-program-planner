@@ -1505,7 +1505,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
   const raw = strToU8(key),
     encoded = b64(gzipSync(raw, { mtime: 0 })),
     full =
-      encoded.length <= 12000 && raw.length <= 200000
+      doc.l!==3 && encoded.length <= 12000 && raw.length <= 200000
         ? origin + "/#program-v1=" + encoded
         : "",
     url = links[key] || full;
@@ -1527,6 +1527,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
     }
   }
   async function send(share) {
+    if(doc.l===3){notify("Bikol share links require the reviewed web reader; use Copy text or PDF for now.");return;}
     let target = links[key];
     if (!target) {
       try {
@@ -1631,7 +1632,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
           <Action
             key={i}
             label={l}
-            disabled={busy}
+            disabled={busy||(doc.l===3&&i<2)}
             outline={i !== 0}
             onPress={() =>
               act(
@@ -1650,6 +1651,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
           />
         ))}
       </View>
+      {doc.l===3&&<Text style={base}>Bikol links need the reviewed website reader. Copy text and PDF work in this preview.</Text>}
       <Text style={base}>{busy ? "…" : message}</Text>
       {url && url.length < 2300 ? (
         <>
