@@ -128,6 +128,17 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  assert.ok(allText().some(t=>t==="Total attendances: 0"),"missing distinct attendance total");
  assert.ok(allText().some(t=>t==="0/1 programs recorded"),"missing separate completion count");
  assert.ok(!allText().some(t=>t.includes("Total attendances: 00/1")||t.includes("Sacrament MeetingDraft")||t==="Dec27"),"merged semantic badges");
+ const card=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-program-entry");assert.ok(card,"program card missing");
+ const slots=card.findAllByType("View").filter(n=>n.props.testID==="ward-entry-action-slot");
+ assert.equal(slots.length,4,"all four list actions must remain");
+ const actions=card.findAllByType("Pressable").map(n=>n.props.accessibilityLabel);
+ assert.ok(actions.includes("Sacrament Meeting · Draft"),actions.join(","));
+ for(const label of ["Share","Edit","Conduct","Menu"]) {assert.ok(actions.includes(label),actions.join(","));assertCentered(label);}
+ const compact=width<=340||fontScale>1.25;
+ assert.equal(card.findAllByType("View").filter(n=>n.props.testID==="ward-entry-action-row").length,compact?2:1);
+ assert.equal(slots.filter(n=>n.props.style.flex===1).length,compact?4:2);
+ assert.ok(card.findAllByType("Text").some(n=>n.props.testID==="ward-entry-attendance"),"attendance needs separate line");
+ assert.ok(card.findAllByType("View").some(n=>n.props.testID==="ward-entry-meta"),"metadata groups missing");
  tap("Calendar");
  assertCentered("Calendar");assertCentered("Members");
  const pickNode=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);

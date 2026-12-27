@@ -676,6 +676,25 @@ function ProgramListToolbar({items,txt}) {
     </View>
   </View>
 }
+
+function ProgramEntryCard({items,txt}) {
+  const {width,fontScale=1}=useWindowDimensions();
+  const compact=width<=340||fontScale>1.25;
+  const controls=children(items[2]?.props?.children);
+  const actionRows=compact?[controls.slice(0,2),controls.slice(2)]:[controls];
+  return <View testID="ward-program-entry" style={[box,{gap:12,width:"100%",padding:12}]}>
+    <View style={{flexDirection:"row",alignItems:"flex-start",gap:12}}>
+      {mix(items.slice(0,1),txt,"entry")}
+      <View style={{flex:1,minWidth:0}}>{mix(items.slice(1,2),txt,"entry")}</View>
+    </View>
+    <View testID="ward-entry-actions" style={{width:"100%",gap:8}}>
+      {actionRows.map((actions,i)=><View key={i} testID="ward-entry-action-row" style={{flexDirection:"row",alignItems:"stretch",gap:8}}>
+        {actions.map((a,j)=><View key={j} testID="ward-entry-action-slot" style={!compact&&(j===0||j===3)?{width:48,minWidth:48}:{flex:1,minWidth:0}}>{mix([a],txt,compact?"entry-action-labeled":"entry-action")}</View>)}
+      </View>)}
+    </View>
+    {mix(items.slice(3),txt,"entry")}
+  </View>;
+}
 function Host(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
@@ -701,13 +720,20 @@ function Host(p) {
     <Text style={[base,{fontFamily:"SourceBold",fontSize:12,color:blue,letterSpacing:1,textAlign:"center"}]}>{textOf(items[0]).toUpperCase()}</Text>
     <Text style={[heading,{color:blue,fontSize:24,textAlign:"center"}]}>{textOf(items[1])}</Text>
   </View>;
-  if(c==="entry") return <View style={[box,{gap:10,width:"100%"}]}>
-    <View style={{flexDirection:"row",alignItems:"flex-start",gap:12}}>
-      {mix(items.slice(0,1),txt,"entry")}
-      <View style={{flex:1,minWidth:0}}>{mix(items.slice(1,2),txt,"entry")}</View>
-    </View>
-    {mix(items.slice(2),txt,"entry")}
-  </View>;
+  if(c==="entry")return <ProgramEntryCard items={items} txt={txt}/>;
+  if(c==="desc")return <View testID="ward-entry-description" style={{gap:7,minWidth:0}}>{mix(items,txt,"desc")}</View>;
+  if(parent==="desc"&&tag==="div"){
+    const ci=items.findIndex(x=>x?.type?.glyph==="clock");
+    const groups=ci>=0?[items.slice(0,ci),items.slice(ci,ci+2)]:[items];
+    const ward=ci>=0?textOf(items.slice(ci+2)).trim().replace(/^·\s*/,""):"";
+    return <View testID="ward-entry-meta" style={{gap:4}}>
+      <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:8}}>
+        {groups.filter(g=>g.some(x=>!x?.type?.glyph&&textOf(x).trim())).map((g,i)=><View key={i} testID="ward-entry-meta-pair" style={{flexDirection:"row",alignItems:"center",gap:4,minWidth:0}}>{mix(g,{...txt,fontSize:14,lineHeight:19},"entry-meta")}</View>)}
+      </View>
+      {!!ward&&<Text style={[base,{fontSize:14,lineHeight:19,color:"#546d81"}]}>{ward}</Text>}
+    </View>;
+  }
+  if(c==="attendance-status")return <Text testID="ward-entry-attendance" style={[base,{fontFamily:"SourceSemibold",fontSize:14,lineHeight:20,color:night?"#cee2ed":"#546d81"}]}>{textOf(items)}</Text>;
   // Explicit pairs ensure Yoga computes each row's full natural height; no
   // percent-basis wrap or flexShrink overlap at tablet/landscape widths.
   if(cls.includes("grid") && width>=720 && fontScale<=1.25) {
@@ -803,6 +829,10 @@ function Host(p) {
         onError(e);
       }
     };
+    if(parent==="desc")return <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={run} style={{minHeight:44,width:"100%",justifyContent:"center",gap:4}}>
+      <Text style={[base,{fontFamily:"SourceBold",fontSize:18,lineHeight:24}]}>{textOf(items.filter(x=>!["draft","ready"].includes(x?.props?.className)))}</Text>
+      <View style={{alignSelf:"flex-start"}}>{mix(items.filter(x=>["draft","ready"].includes(x?.props?.className)),txt,"entry-status")}</View>
+    </Pressable>;
     if (c === "brand")
       return (
         <Pressable
@@ -832,7 +862,8 @@ function Host(p) {
           ? "#256185"
           : color;
     const displayed =
-      nav && width <= 550 ? items.filter((x) => !x?.type?.glyph) : items;
+      nav && width <= 550 ? items.filter((x) => !x?.type?.glyph) :
+      parent==="entry-action-labeled"&&items.length===1&&items[0]?.type?.glyph?[...items,label]:items;
     return (
       <Pressable
         accessibilityLabel={label}
@@ -872,6 +903,7 @@ function Host(p) {
           parent==="compact-toolbar-action"&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:6},
           parent==="compact-toolbar-back"&&{alignSelf:"flex-start",paddingHorizontal:4,minHeight:44,justifyContent:"flex-start"},
           parent==="week-arrow"&&{width:"100%",minWidth:0,minHeight:48,paddingHorizontal:4},
+          ["entry-action","entry-action-labeled"].includes(parent)&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:5,borderWidth:solid?0:1,borderColor:border,backgroundColor:solid?"#173f60":night?"#36526b":"white"},
         ]}
       >
         {parent==="week" ? <View style={{alignItems:"center",justifyContent:"center",gap:3}}>
