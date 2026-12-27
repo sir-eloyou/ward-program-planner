@@ -1,0 +1,54 @@
+name: Publish Ward Planner React Native test release
+on:
+  push:
+    branches: [react-native-preview]
+    paths: ['.github/workflows/publish-react-native.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TARGET: 'f087a6feda2e4d54780605c0a2f1c2097f4c7ece'
+      RUN: '52070753485'
+      DIAG_SHA: '118524d094f668f2e51cc02b0a31a9ee33d14cab'
+      DIAG_RUN: '52072599259'
+    steps:
+      - name: Require approved build checks
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$RUN" --json headSha --jq .headSha)" = "$TARGET"
+          test "$(gh run view "$RUN" --json jobs --jq '[.jobs[]|select(.name=="build" and .conclusion=="success")]|length')" = 1
+          # Original phone test reported stale accessibility XML despite a
+          # visibly running Conduct screen. Exact APK was retested separately.
+          test "$(gh run view "$DIAG_RUN" --json headSha --jq .headSha)" = "$DIAG_SHA"
+          test "$(gh run view "$DIAG_RUN" --json conclusion --jq .conclusion)" = success
+          test "$(gh repo view "$GH_REPO" --json visibility --jq .visibility)" = PUBLIC
+          gh run download "$RUN" -n ward-native -D release
+          gh run download "$DIAG_RUN" -n phone -D phone
+          cd release
+          sha256sum -c SHA256SUMS.txt
+          echo '40fa6861d0bd95026a088245e3ae5cf414fbd4e45acac50d22d69074686258dc  Ward-Planner-React-Native.apk' | sha256sum -c -
+          echo '71b1c1139dac796dfe51c5374c8a9748490185723b836c72566044de658ddfd3  app-release.aab' | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs *.apk
+          "$tools/aapt" dump badging *.apk > manifest.txt
+          head -1 manifest.txt
+          grep -q "com.angelocaringal.wardplanner.nativepreview" manifest.txt
+          grep 'native-code' manifest.txt
+          jarsigner -verify *.aab | grep 'jar verified'
+          ls -l *.apk
+          if gh release view v0.2.0-rn-preview.1 >/dev/null 2>&1; then
+            echo "Release already exists, refusing overwrite"
+            exit 1
+          fi
+          gh release create v0.2.0-rn-preview.1 --prerelease --target "$TARGET" --title "Ward Planner · React Native Android preview 1" --notes "Test-signed release build for evaluation. Install the APK alongside Flutter. Leave existing records intact. No automatic website or Flutter sync. Website JSON backups can be restored in Settings and replace local app records after confirmation. Keep a verified private backup before any change. Do not uninstall the previous app. The AAB is test-only. Physical Android acceptance and full visual parity are pending." *.apk *.aab SHA256SUMS.txt ../phone/{dashboard,editor,preview,share,conduct,teleprompter}.png
+          mkdir downloaded
+          gh release download v0.2.0-rn-preview.1 -D downloaded
+          cd downloaded
+          sha256sum -c ../SHA256SUMS.txt
+          test "$(gh release view v0.2.0-rn-preview.1 --json isPrerelease --jq .isPrerelease)" = true
+          gh release view v0.2.0-rn-preview.1 --json url,assets --jq '{url, assets:[.assets[]|{name,size,url}]}'
