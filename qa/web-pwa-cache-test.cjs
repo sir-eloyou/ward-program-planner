@@ -39,17 +39,21 @@ const server=http.createServer((req,res)=>{
   await p.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return !!r.waiting && (await caches.keys()).includes("ward-hymn-layout-1109295ce7fa")},{},{timeout:45000});
   await p.close();await new Promise(r=>setTimeout(r,1000));
   p=await ctx.newPage();await p.goto(url,{waitUntil:"domcontentloaded"});
-  if(await p.getByRole("button",{name:"Got it",exact:true}).count())await click(p,"Got it");
+  await click(p,"Got it");
+  console.log("Returning user opened new session and acknowledged advisory");
   await p.waitForFunction(async()=>{const k=await caches.keys();return !!navigator.serviceWorker.controller&&k.includes("ward-hymn-layout-1109295ce7fa")&&!k.includes("ward-rn-download-3ffe56383d5e")},{},{timeout:45000});
   assert.deepEqual(await downloadLinks(p),oldLinks,"Website Android download or Flutter fallback changed unexpectedly");
+  console.log("Exact new cache activated; old cache retired; download links unchanged");
   const scripts=await p.evaluate(()=>[...document.scripts].map(s=>s.src));
   assert.ok(scripts.some(s=>s.includes("index-hymn-edition-43b2ffdf4036.js")));
   await click(p,"Programs");
   assert.ok(await p.getByText("QA PWA Retained",{exact:true}).count());
   assert.ok((await p.locator("body").innerText()).includes("Attendance: 10"));
   await p.screenshot({path:path.join(out,"new-record-retained.png")});
+  console.log("New cached app retained synthetic program and attendance before offline check");
   await ctx.setOffline(true);await p.reload({waitUntil:"domcontentloaded"});
-  if(await p.getByRole("button",{name:"Got it",exact:true}).count())await click(p,"Got it");
+  await p.getByRole("button",{name:"Programs",exact:true}).first().waitFor({state:"visible",timeout:15000});
+  if(await p.getByRole("button",{name:"Got it",exact:true}).isVisible())await click(p,"Got it");
   await click(p,"Programs");
   assert.ok(await p.getByText("QA PWA Retained",{exact:true}).count());
   assert.ok((await p.locator("body").innerText()).includes("Attendance: 10"));
@@ -58,5 +62,5 @@ const server=http.createServer((req,res)=>{
   assert.equal(evidence.online,false);assert.equal(evidence.scriptCached,true);assert.equal(evidence.indexCached,true);
   fs.writeFileSync(path.join(out,"pwa-results.json"),JSON.stringify(evidence,null,2));
   console.log("PASS original cached app upgraded, new index/assets precached, old cache retired, synthetic saved program and attendance retained online and offline",evidence);
- }finally{await ctx.close();await browser.close();server.close()}
+ }catch(e){await p.screenshot({path:path.join(out,"blocked-pwa-state.png")}).catch(()=>{});console.error("PWA actual state",await p.locator("body").innerText().catch(()=>"<unavailable>"));throw e;}finally{await ctx.close();await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});

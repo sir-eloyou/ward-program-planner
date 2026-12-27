@@ -2,7 +2,7 @@ name: Ward Planner verified PWA cache upgrade and offline review
 on:
   push:
     branches: [react-native-preview]
-    paths: ['.github/workflows/web-pwa-cache-qa.yml']
+    paths: ['.github/workflows/web-pwa-cache-qa.yml', 'qa/web-pwa-cache-test.cjs']
 permissions:
   contents: read
   actions: read
