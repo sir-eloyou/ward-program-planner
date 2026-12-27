@@ -44,7 +44,7 @@ def setup(c,route='/',allow_sw=False):
    if r.request.url.startswith(ORIGIN) or r.request.url.startswith('data:') or r.request.url.startswith('blob:'):r.continue_()
    else:external.append(r.request.url);r.abort()
   page.route('**/*',block)
- page.goto(ORIGIN+route,wait_until='networkidle');got(page);return page,errors,external
+ page.goto(ORIGIN+route,wait_until='domcontentloaded');expect(page.locator('#android-download')).to_be_visible(timeout=25000);got(page);return page,errors,external
 def footer(page,tag):
  f=page.locator('#android-download');expect(f).to_be_visible()
  expect(f.locator('a.apk-download')).to_have_attribute('href','https://github.com/sir-eloyou/ward-program-planner/releases/download/'+tag+'/Ward-Planner-React-Native.apk')
@@ -101,7 +101,7 @@ with sync_playwright() as p:
    pdf=OUT/'synthetic-share.pdf';download.value.save_as(str(pdf));assert 'QA Link Patch' in subprocess.check_output(['pdftotext',str(pdf),'-'],text=True)
    btn(page,'Copy link').click();page.wait_for_function("document.querySelector('dialog.share [role=status]')?.innerText.includes('Copied')")
    shared=page.evaluate('navigator.clipboard.readText()');assert re.match(ORIGIN+r'/#s[A-Za-z0-9_-]{22}$',shared)
-   recipient=c.new_page();recipient.goto(shared,wait_until='networkidle');got(recipient)
+   recipient=c.new_page();recipient.goto(shared,wait_until='domcontentloaded');expect(recipient.locator('article.sharedPaper')).to_be_visible(timeout=25000);got(recipient)
    expect(recipient.locator('article.sharedPaper')).to_contain_text('QA Link Patch')
    recipient.close();page.screenshot(path=str(OUT/'share-regression.png'))
   assert not e+ext,(mode,e,ext);c.close()
@@ -118,7 +118,7 @@ with sync_playwright() as p:
  page.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())')
  page.wait_for_function("(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting || (await caches.keys()).includes("+json.dumps(M['cacheVersion'])+"))()",timeout=30000)
  page.close()
- page=c.new_page();page.goto(ORIGIN,wait_until='networkidle');got(page)
+ page=c.new_page();page.goto(ORIGIN,wait_until='domcontentloaded');expect(page.locator('#android-download')).to_be_visible(timeout=25000);got(page)
  page.wait_for_function("caches.keys().then(a=>a.includes("+json.dumps(M['cacheVersion'])+")&&!a.includes('ward-conduct-review-5bd64115a652'))",timeout=30000)
  expect(page.get_by_text('QA Saved Before Update',exact=True).first).to_be_visible();footer(page,TAG)
  c.set_offline(True);page.reload(wait_until='domcontentloaded');got(page)
