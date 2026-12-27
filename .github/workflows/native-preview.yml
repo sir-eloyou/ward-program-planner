@@ -35,7 +35,8 @@ jobs:
         run: |
           npm ci --legacy-peer-deps --include=dev --no-audit
           node verify.cjs
-          node flow.cjs
+          NODE_ENV=test node flow.cjs
+          NODE_ENV=test node native-smoke.cjs
           npx expo prebuild -p android --no-install
           sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
           echo 'reactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64' >> android/gradle.properties
