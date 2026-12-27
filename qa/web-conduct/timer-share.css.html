@@ -1,0 +1,49 @@
+<style id="ward-conduct-hourglass-share-grid">
+/* Conduct timer and Share action grid only. No print rules or other layout changes. */
+@media screen{
+ #root .live > .bar:first-child:has(> .conductTimer){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+ #root .live > .bar:first-child:has(> .conductTimer) > button:first-child{grid-column:1;grid-row:1;justify-self:start}
+ #root .live > .bar:first-child:has(> .conductTimer) > .buttons{grid-column:2;grid-row:1;justify-self:end;min-width:0}
+ #root .live .timer.conductTimer{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;box-sizing:border-box;border:1px solid #c5d2da;border-radius:14px;padding:12px;background:#fff;color:#173651;text-align:left;font-variant-numeric:tabular-nums;font-size:inherit}
+ #root .live .conductClock,#root .live .conductReset{display:flex;align-items:center;justify-content:center;gap:3px;min-height:44px;box-sizing:border-box;border:1px solid #c5d2da;border-radius:10px;background:#f2f6f8;color:#173651;padding:8px 10px;line-height:1.2;font-size:clamp(13px,3.5vw,16px)}
+ #root .live .conductClock{justify-self:start;flex-wrap:wrap;text-align:left;min-width:0}
+ #root .live .conductClockTime,#root .live .conductElapsed{white-space:nowrap}
+ #root .live .conductElapsed,#root .live .conductClockDot{color:#496073}
+ #root .live .conductReset{justify-self:end;gap:7px;text-decoration:none;font-weight:600;min-width:76px;cursor:pointer;background:#eaf1f5}
+ #root .live .conductReset svg{flex:0 0 18px;width:18px;height:18px}
+ #root .live .conductRemaining{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:15px;min-width:0;padding:2px 0 0}
+ #root .live .conductRemainingValues{min-width:0;text-align:center;display:flex;flex-direction:column;gap:3px}
+ #root .live .conductRemainingLabel{text-transform:uppercase;letter-spacing:.04em;font-size:clamp(12px,3.2vw,14px);font-weight:600;color:#496073}
+ #root .live .conductCountdown{font-size:clamp(25px,7vw,40px);font-weight:800;line-height:1.15;white-space:nowrap}
+ #root .live .conductEnd{color:#496073;font-size:clamp(13px,3.6vw,16px)}
+ #root .live .conductHourglass{width:44px;height:68px;flex:0 0 44px;color:#a17336}
+ #root .live .conductHourglassOutline{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+ #root .live .conductSandTop,#root .live .conductSandBottom{fill:currentColor;opacity:.75;transition:y .85s linear,height .85s linear}
+ #root .live .conductSandStream{fill:none;stroke:currentColor;stroke-width:1.2;stroke-dasharray:2 4;opacity:0}
+ #root .live .conductSandStream.running{opacity:.75;animation:ward-timer-sand .85s linear infinite}
+ @keyframes ward-timer-sand{from{stroke-dashoffset:0}to{stroke-dashoffset:-6}}
+ #root .live .conductTimer[data-timer-phase="overtime"] .conductCountdown{color:#a23d26}
+ #root .live.night .conductTimer{background:#18374a;border-color:#527080;color:#f7f7f2}
+ #root .live.night .conductClock,#root .live.night .conductReset{background:#23475b;border-color:#607f90;color:#f7f7f2}
+ #root .live.night .conductElapsed,#root .live.night .conductClockDot,#root .live.night .conductRemainingLabel,#root .live.night .conductEnd{color:#d1dfe4}
+ #root .live.night .conductHourglass{color:#e1b86e}
+ #root .live.night .conductTimer[data-timer-phase="overtime"] .conductCountdown{color:#ffbc9d}
+ #root .share .shareActions{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;align-items:stretch;width:100%}
+ #root .share .shareActions > button{width:100%;min-width:0;box-sizing:border-box;min-height:44px;justify-content:center;align-items:center;gap:5px;padding:8px 9px;text-align:center;white-space:normal;line-height:1.3}
+ #root .share .shareActions > button svg{flex:0 0 18px;width:18px;height:18px}
+}
+@media screen and (max-width:600px){
+ #root .share .shareActions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #root .share .shareActions > button:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media screen and (max-width:360px){
+ #root .live .timer.conductTimer{padding:9px;gap:9px}
+ #root .live .conductClock,#root .live .conductReset{padding:7px 8px}
+ #root .live .conductRemaining{gap:10px}
+ #root .live .conductHourglass{width:36px;height:58px;flex-basis:36px}
+}
+@media screen and (prefers-reduced-motion:reduce){
+ #root .live .conductSandTop,#root .live .conductSandBottom{transition:none!important}
+ #root .live .conductSandStream.running{animation:none!important}
+}
+</style>

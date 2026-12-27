@@ -1,0 +1,42 @@
+name: Web conduct hourglass and share grid review (no deployment)
+on:
+  push:
+    branches: [web-conduct-share-review]
+    paths: ['qa/web-conduct/**','.github/workflows/web-conduct-share.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pin exact live source and build isolated timer/share candidate
+        run: |
+          python qa/web-conduct/patch.py
+          node --check web-conduct-review/public/sw.js
+          for f in web-conduct-review/public/assets/*conduct*.js; do node --check "$f"; done
+      - name: Install actual browser and PDF QA tools
+        run: |
+          pip install 'playwright==1.51.0'
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+      - name: Run actual responsive timer/share and PDF tests
+        run: |
+          node qa/web-conduct/serve.mjs > conduct-server.log 2>&1 &
+          sleep 2
+          python qa/web-conduct/browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-web-conduct-share-review
+          path: |
+            conduct-evidence/
+            conduct-server.log
+            web-conduct-review/
