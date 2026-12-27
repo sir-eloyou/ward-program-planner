@@ -1,0 +1,32 @@
+name: Ward v0.2.5 exact approved Bikol reader regression (QA only)
+on:
+  push:
+    branches: [qa/ward-v025-live-reader]
+    paths: ['mobile/share-link.test.cjs','.github/workflows/native-v025-reader-qa.yml']
+permissions:
+  contents: read
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify approved public reader asset exact checksum
+        run: |
+          curl -fsSL --max-time 40 https://ward-program-planner.vercel.app/assets/index-bikol-review-323e30082744.js -o /tmp/reader.js
+          echo 'eccaf5be1163873694a26ff374e4887312fc3d1303eb052afbd46a3f2d4457d6  /tmp/reader.js' | sha256sum -c -
+      - working-directory: mobile
+        run: |
+          npm ci --legacy-peer-deps --include=dev --no-audit
+          NODE_ENV=test node share-controls.test.cjs
+          npm install --no-save --ignore-scripts --legacy-peer-deps playwright
+          npx playwright install --with-deps chromium
+          BROWSER_SHARE_QA=1 node share-link.test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-v025-current-reader-proof
+          path: share-evidence/
