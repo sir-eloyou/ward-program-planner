@@ -8,6 +8,8 @@ state={'old':False,'counter':'ok','programs':{},'counterRequests':0,'programPost
 class H(SimpleHTTPRequestHandler):
  def __init__(self,*a,**kw):super().__init__(*a,directory=str(PUBLIC),**kw)
  def log_message(self,*a):pass
+ def end_headers(self):
+  self.send_header('Cache-Control','no-store');super().end_headers()
  def send_data(self,status,data,typ):
   self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Cache-Control','no-store');self.send_header('Content-Length',len(data));self.end_headers();self.wfile.write(data)
  def do_GET(self):
@@ -121,9 +123,20 @@ with sync_playwright() as p:
  page=c.new_page();page.goto(ORIGIN,wait_until='domcontentloaded');expect(page.locator('#android-download')).to_be_visible(timeout=25000);got(page)
  page.wait_for_function("caches.keys().then(a=>a.includes("+json.dumps(M['cacheVersion'])+")&&!a.includes('ward-conduct-review-5bd64115a652'))",timeout=30000)
  expect(page.get_by_role('button',name='QA Saved Before Update Draft',exact=True).first).to_be_visible();footer(page,TAG)
- c.set_offline(True);page.reload(wait_until='domcontentloaded');got(page)
+ page.wait_for_function("(async()=>{const r=await navigator.serviceWorker.getRegistration();return r.active?.state==='activated'&&navigator.serviceWorker.controller===r.active})()",timeout=30000)
+ cache_data=page.evaluate("(async name=>{const c=await caches.open(name);const out={};for(const key of ['/','/index.html']){const response=await c.match(key);out[key]=response?await response.text():null}return out})",M['cacheVersion'])
+ diagnosis={key:{'newCounter':M['newCounter'] in (html or ''),'oldCounter':M['oldCounterRetained'] in (html or ''),'sha1':hashlib.sha1((html or '').encode()).hexdigest()} for key,html in cache_data.items()}
+ print("CACHE HTML DIAGNOSTIC",json.dumps(diagnosis),flush=True)
+ (OUT/'cache-diagnostic.json').write_text(json.dumps(diagnosis,indent=2))
+ assert all(x['newCounter'] and not x['oldCounter'] for x in diagnosis.values()),diagnosis
+ # Reopen as a new offline navigation with the new worker active, then also
+ # reload while offline. This avoids a previous navigation's stale controller.
+ page.close();c.set_offline(True);page=c.new_page();page.goto(ORIGIN,wait_until='domcontentloaded');got(page)
  expect(page.get_by_role('button',name='QA Saved Before Update Draft',exact=True).first).to_be_visible()
- expect(page.locator('#android-download a.apk-download')).to_have_attribute('href',URL)
+ expect(page.locator('#android-download a.apk-download')).to_have_attribute('href',URL,timeout=15000)
+ page.reload(wait_until='domcontentloaded');got(page)
+ expect(page.get_by_role('button',name='QA Saved Before Update Draft',exact=True).first).to_be_visible()
+ expect(page.locator('#android-download a.apk-download')).to_have_attribute('href',URL,timeout=15000)
  c.set_offline(False);c.close();browser.close()
  result['migration']='actual prior-cache→new-cache activation; local saved program retained; offline reload shows new APK'
  result['pass']=True
