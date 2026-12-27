@@ -142,7 +142,13 @@ function field(label) {
   rows.push({variant:i,value,frame:frames[i],mark:marks[i]});
   await press("Close");await press("Back");
  }
+ await press("Program language · Use app defaults");await press("Bikol (Bicolano)");
+ await press("Preview & print");await press("Print / PDF");
+ let bikol=captured.pop();assert.ok(bikol.html.includes("Pagtipon para sa Sacramento")&&bikol.html.includes("Bikol wording draft"));
+ fs.writeFileSync(output+"/bikol-print.html",bikol.html);
+ await press("Share");await press("Share PDF");bikol=captured.pop();assert.ok(bikol.html.includes("Pagtipon para sa Sacramento")&&bikol.html.includes("Bikol wording draft"));
+ fs.writeFileSync(output+"/bikol-share.html",bikol.html);await press("Close");await press("Back");
  fs.writeFileSync(output+"/cases.json",JSON.stringify(rows));
  await act(async()=>tree.unmount());
- console.log("14 exact native print / share HTML cases captured");
+ console.log("16 exact native print / share HTML cases captured (including two Bikol paths)");
 })().catch(e=>{console.error(e);process.exitCode=1;});

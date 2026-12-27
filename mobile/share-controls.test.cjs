@@ -170,14 +170,14 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  }
  dims={width:390,height:844,fontScale:1};await act(async()=>tree.update(React.createElement(App)));
  const language=()=>tree.root.findAllByType("Pressable").find(x=>x.props.testID==="ward-live-language");
- const openPicker=async()=>{await act(async()=>language().props.onPress());const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-live-language-dialog");assert(modal);assert.equal(modal.props.accessibilityLabel,"Language");const texts=modal.findAllByType("Text").map(x=>x.props.children);assert.deepEqual(texts,["English","Tagalog","Cebuano","Cancel"]);return modal;};
+ const openPicker=async()=>{await act(async()=>language().props.onPress());const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-live-language-dialog");assert(modal);assert.equal(modal.props.accessibilityLabel,"Language");const texts=modal.findAllByType("Text").map(x=>x.props.children);assert.deepEqual(texts,["English","Tagalog","Cebuano","Bikol (Bicolano)","Cancel"]);return modal;};
  assert.equal(language().props.accessibilityLabel,"Language · English");
  let picker=await openPicker();assert.equal(picker.findAllByType("Pressable").find(x=>x.props.accessibilityLabel==="English").props.accessibilityState.selected,true);
  await tap("Cancel");assert.equal(language().props.accessibilityLabel,"Language · English");
  await openPicker();await tap("Tagalog");assert.equal(language().props.accessibilityLabel,"Language · Tagalog");
  picker=await openPicker();assert.equal(picker.findAllByType("Pressable").find(x=>x.props.accessibilityLabel==="Tagalog").props.accessibilityState.selected,true);
- await tap("Cebuano");assert.equal(language().props.accessibilityLabel,"Language · Cebuano");await openPicker();await tap("English");
- assert.equal(language().props.accessibilityLabel,"Language · English");console.log("PASS Conduct accessible language picker: no concatenated heading, selected language, three options, Cancel, all languages");
+ await tap("Cebuano");assert.equal(language().props.accessibilityLabel,"Language · Cebuano");await openPicker();await tap("Bikol (Bicolano)");assert.equal(language().props.accessibilityLabel,"Language · Bikol (Bicolano)");await openPicker();await tap("English");
+ assert.equal(language().props.accessibilityLabel,"Language · English");console.log("PASS Conduct accessible language picker: no concatenated heading, selected language, four options, Cancel, all languages");
  const val=()=>tree.root.findByProps({testID:"ward-countdown-value"}).props.children;
  const endText=()=>tree.root.findByProps({testID:"ward-countdown-end"}).props.children;
  const xml=()=>tree.root.findByProps({testID:"ward-hourglass"}).findByType("SvgXml").props.xml;
