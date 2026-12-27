@@ -217,7 +217,7 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  let selected=JSON.parse(saved).list[0].items.find(i=>i.k===2);
  assert.equal(selected.hymnEdition,1);
  assert.equal(selected.num[1],"11");assert.equal(selected.text[1],"Katotohanan ng Diyos");
- tap("Preview & print");
+ tap("Preview & print");tap("Script");
  assert.ok(allText().join(" ").includes("hymn number 11, “Katotohanan ng Diyos”"),"English script changed selected hymn edition");
  for(const mode of ["Agenda","Handout"]){
   tap(mode);assert.ok(allText().join(" ").includes("#11 · Katotohanan ng Diyos"),mode+" changed selected hymn edition");

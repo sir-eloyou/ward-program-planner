@@ -1,0 +1,47 @@
+name: Ward Planner isolated web responsive and hymn preview QA
+on:
+  push:
+    branches: [react-native-preview]
+    paths: ['.github/workflows/web-hymn-layout-qa.yml']
+permissions:
+  contents: read
+jobs:
+  web-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch exact public baseline and prepare local-only patch
+        run: |
+          mkdir -p ward-web-hymn/old/assets
+          curl -fSL --retry 2 https://ward-program-planner.vercel.app/ -o ward-web-hymn/old/index.html
+          curl -fSL --retry 2 https://ward-program-planner.vercel.app/assets/index-rn-download-3ffe56383d5e.js -o ward-web-hymn/old/assets/index.js
+          python qa/web-hymn-layout-patch.py
+          node --check ward-web-hymn/new/assets/*.js
+          sha256sum ward-web-hymn/new/index.html ward-web-hymn/new/assets/*.js
+      - name: Install exact QA browser runtime
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/ward-web-qa playwright@1.57.0
+          node /tmp/ward-web-qa/node_modules/playwright/cli.js install --with-deps chromium webkit
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - name: Check actual iPad/mobile and desktop views in isolated browsers
+        env:
+          NODE_PATH: /tmp/ward-web-qa/node_modules
+        run: node qa/web-hymn-layout-test.cjs
+      - name: Verify rendered mixed language PDF
+        run: |
+          pdftotext ward-web-hymn/evidence/mixed-hymn-after.pdf ward-web-hymn/evidence/mixed-hymn-after.txt
+          grep -F 'Katotohanan ng Diyos' ward-web-hymn/evidence/mixed-hymn-after.txt
+          grep -F '#11' ward-web-hymn/evidence/mixed-hymn-after.txt
+          ! grep -F 'Truth Eternal' ward-web-hymn/evidence/mixed-hymn-after.txt
+          pdfimages -list ward-web-hymn/evidence/mixed-hymn-after.pdf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-hymn-layout-before-after
+          path: |
+            ward-web-hymn/evidence/
+            ward-web-hymn/new/
