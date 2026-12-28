@@ -92,13 +92,13 @@ sh('cmd','connectivity','airplane-mode','disable');sh('svc','wifi','enable');sh(
 click('Update now','cancel-start',False)
 # Capture nonzero progress before cancel. Throttle exists solely in QA fixture.
 for i in range(40):
- t=snap('real-progress-'+str(i));ls=namespace['labels'](t)
- if any(re.search(r'[1-9][0-9]?% ·',x) for x in ls):
-  capture(name+'-real-download-progress');break
+ p=capture(name+'-real-progress-'+str(i));t=ocr_tree(p);ls=[n.get('text','') for n in t.iter('node')]
+ if any(re.search(r'(?<!\d)[1-9][0-9]?\s*%',x) for x in ls):
+  (root/(name+'-real-download-progress.png')).write_bytes(p.read_bytes());break
  if any("Couldn't download" in x or "could not be verified" in x for x in ls):raise AssertionError('Real official APK download failed: '+str(ls))
  time.sleep(.4)
 else:raise AssertionError('No actual nonzero stream progress')
-click('Cancel download','cancel-tap',False);wait_text('Download cancelled.','cancelled',limit=20)
+tap('Cancel download',name+'-cancel-tap',dynamic=True,scrollable=False);wait_text('Download cancelled.','cancelled',limit=20)
 print('PASS actual native streamed download progress and cancellation',flush=True)
 click('Update now','retry-real-stream',False)
 # Verification of known exact public APK takes place in actual Kotlin module;
@@ -106,14 +106,14 @@ click('Update now','retry-real-stream',False)
 for i in range(90):
  if 'packageinstaller' in foreground().lower() or 'packageinstaller' in foreground().lower().replace('.',''):
   p=capture(name+'-android-installer-confirmation');break
- t=snap('verify-stream-'+str(i));ls=namespace['labels'](t)
- if nodes(t,'Allow installation'):
+ p=capture(name+'-verify-stream-'+str(i));t=ocr_tree(p);ls=[n.get('text','') for n in t.iter('node')]
+ if label(t,'Allow installation',True) is not None:
   capture(name+'-permission-needed');print('PASS verified real public APK and required Android install permission',flush=True)
-  click('Allow installation','open-os-permission',False)
+  tap('Allow installation',name+'-open-os-permission',dynamic=True,scrollable=False)
   time.sleep(1)
   p=capture(name+'-android-permission-screen')
   f=foreground();assert 'settings' in f.lower(),f
-  tap('Allow from this source',name+'-os-allow',scrollable=False,partial=True)
+  tap('Allow from this source',name+'-os-allow',dynamic=True,scrollable=False,partial=True)
   p=capture(name+'-android-permission-allowed')
   sh('input','keyevent','4');time.sleep(2)
   for attempt in range(20):
