@@ -1,7 +1,7 @@
-name: Central Bikol v0.2.7 locale correction review
+name: Ward Planner Bikol + Preview Design A review
 on:
   push:
-    branches: ['review/ward-bikol-v027-locale-fix']
+    branches: ['review/ward-v027-bikol-preview-design-a']
 permissions:
   contents: read
   actions: read
@@ -29,8 +29,9 @@ jobs:
           echo "de55d2de9c7ee01802a6896d956f7abdd1fda1f8199ddb95d7ce9e0646d6b7eb  verified-v027-link-proof.zip" | sha256sum -c
           unzip -p verified-v027-link-proof.zip ward-v027-link-only-patch.zip > ward-v027-link-only-patch.zip
       - run: python qa/ward-bikol-refined/patch.py
+      - run: python qa/ward-preview-design/patch.py
       - run: |
-          for f in ward-central-bikol-review/public/assets/*refined*; do node --input-type=module --check < "$f"; done
+          for f in ward-central-bikol-review/public/assets/*preview*; do node --input-type=module --check < "$f"; done
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
@@ -41,9 +42,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Ward-central-bikol-v027-locale-review
+          name: Ward-Bikol-Preview-Design-A-review
           path: |
-            ward-central-bikol-review-patch.zip
-            ward-central-bikol-review/review-manifest.json
+            ward-bikol-preview-design-review-patch.zip
+            ward-central-bikol-review/preview-design-manifest.json
             evidence/
           if-no-files-found: warn

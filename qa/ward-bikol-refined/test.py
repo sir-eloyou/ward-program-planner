@@ -276,9 +276,112 @@ def locale_precedence(engine):
   c.close()
  browser.close()
 
+
+def review_toolbar(engine):
+ browser=engine.launch()
+ for width,height in [(320,760),(390,844),(768,1024),(1366,900)]:
+  c=browser.new_context(viewport={"width":width,"height":height},service_workers="block",accept_downloads=True)
+  c.grant_permissions(["clipboard-read","clipboard-write"])
+  page=c.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+  page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(ORIGIN) or r.request.url.startswith("data:") or r.request.url.startswith("blob:") else r.abort())
+  def b(n):return page.get_by_role("button",name=n,exact=True).first
+  def photo(name):page.screenshot(path=str(out/f"toolbar-{width}-{name}.png"),full_page=False)
+  def assert_no_overflow():
+   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
+  page.goto(ORIGIN+"/__design_before",wait_until="domcontentloaded")
+  expect(b("Sacrament Meeting")).to_be_visible(timeout=30000)
+  if b("Got it").count():b("Got it").click()
+  b("Sacrament Meeting").click()
+  page.get_by_label("Title",exact=True).fill("QA Preview Design A")
+  page.get_by_label("Program language",exact=True).select_option("0")
+  page.get_by_label("Presiding",exact=True).fill("QA Presider")
+  b("Preview & print").click()
+  expect(page.locator("article").first).to_be_visible()
+  expect(page.locator(".paper-options")).to_be_visible();photo("before-handout")
+  page.goto(ORIGIN,wait_until="domcontentloaded")
+  expect(b("Programs")).to_be_visible()
+  page.get_by_role("button",name=re.compile("QA Preview Design A")).first.click()
+  b("Preview & print").click()
+  card=page.locator(".preview-control-card")
+  expect(card).to_be_visible()
+  expect(card.get_by_role("button",name="Handout",exact=True)).to_have_attribute("aria-pressed","true")
+  toolbar=card.locator(".preview-toolbar")
+  cells=toolbar.locator(":scope > *")
+  assert cells.count()==6
+  boxes=[cells.nth(i).bounding_box() for i in range(6)]
+  assert all(x and x["height"]>=44 and x["width"]>50 for x in boxes),boxes
+  if width<680:
+   assert max(abs(boxes[i]["y"]-boxes[0]["y"]) for i in range(3))<2
+   assert max(abs(boxes[i]["y"]-boxes[3]["y"]) for i in range(3,6))<2
+   assert boxes[3]["y"]>boxes[0]["y"]
+   assert max(x["width"] for x in boxes)-min(x["width"] for x in boxes)<2
+  elif width<1050:
+   assert max(x["y"] for x in boxes)-min(x["y"] for x in boxes)<2,boxes
+  else:
+   panel=card.bounding_box();paper=page.locator(".preview-layout>article").bounding_box()
+   assert abs(panel["y"]-paper["y"])<2 and paper["x"]>panel["x"]+panel["width"],(panel,paper)
+   assert boxes[0]["width"]>boxes[1]["width"]*1.9 and boxes[5]["width"]>boxes[4]["width"]*1.9
+  assert_no_overflow();photo("after-handout")
+  expect(card.get_by_role("combobox",name="Language")).to_have_value("0")
+  expect(card.get_by_role("combobox",name="Paper size")).to_have_value("A4")
+  card.get_by_role("combobox",name="Paper size").select_option("Letter")
+  card.get_by_role("checkbox",name="Half page").check()
+  expect(page.locator(".preview-layout>article")).to_have_class("half")
+  card.get_by_role("button",name="Design",exact=True).click()
+  design=page.locator("#preview-design-options")
+  expect(design).to_be_visible()
+  options=design.locator("fieldset").first.get_by_role("button")
+  options.nth(1).click();expect(options.nth(1)).to_have_attribute("aria-pressed","true")
+  photo("after-design-expanded");assert_no_overflow()
+  for mode in ["Script","Agenda"]:
+   card.get_by_role("button",name=mode,exact=True).click()
+   expect(card.get_by_role("combobox",name="Paper size")).to_have_count(0)
+   expect(card.get_by_role("checkbox",name="Half page")).to_have_count(0)
+   expect(card.get_by_role("button",name="Design",exact=True)).to_have_count(0)
+   expect(design).to_have_count(0)
+   expect(page.locator(".preview-layout>article")).not_to_have_class("half")
+   expect(card.get_by_role("button",name="Share",exact=True)).to_be_visible()
+   expect(card.get_by_role("button",name="Print / PDF",exact=True)).to_be_visible()
+   assert_no_overflow();photo("after-"+mode)
+  card.get_by_role("button",name="Handout",exact=True).click()
+  expect(card.get_by_role("combobox",name="Paper size")).to_have_value("Letter")
+  expect(card.get_by_role("checkbox",name="Half page")).to_be_checked()
+  expect(options.nth(1)).to_have_attribute("aria-pressed","true")
+  card.get_by_role("button",name="Design",exact=True).click()
+  card.get_by_role("checkbox",name="Half page").uncheck()
+  card.get_by_role("combobox",name="Paper size").select_option("A4")
+  page.evaluate("window.print=()=>window.__qaPrintCalled=true")
+  card.get_by_role("button",name="Print / PDF",exact=True).click()
+  assert page.evaluate("window.__qaPrintCalled===true")
+  page.emulate_media(media="print")
+  assert card.is_hidden()
+  pdf=out/f"toolbar-{width}-actual-print.pdf"
+  page.pdf(path=str(pdf),format="A4",prefer_css_page_size=True)
+  text=subprocess.check_output(["pdftotext",str(pdf),"-"],text=True)
+  assert "QA Preview Design A" in " ".join(text.split()) and "Preview controls" not in text,text
+  page.emulate_media(media="screen")
+  card.get_by_role("button",name="Share",exact=True).click()
+  expect(page.locator("dialog.share")).to_be_visible()
+  expect(b("PDF")).to_be_enabled(timeout=20000)
+  with page.expect_download(timeout=20000) as dl:b("PDF").click()
+  sharepdf=out/f"toolbar-{width}-actual-share.pdf";dl.value.save_as(str(sharepdf))
+  assert "QA Preview Design A" in " ".join(subprocess.check_output(["pdftotext",str(sharepdf),"-"],text=True).split())
+  b("Close").click()
+  # Language controls invoke the original program language and immediately
+  # switch actual handout content to the vetted Bikol locale.
+  card.get_by_role("combobox",name="Language").select_option("3")
+  expect(page.locator("article").first).to_have_attribute("lang","bik")
+  expect(page.locator("article").first).to_contain_text("Draft na pagsalin sa Bikol")
+  photo("after-handout-Bikol");assert_no_overflow()
+  assert not errors,errors
+  (out/f"toolbar-{width}-result.json").write_text(json.dumps({"pass":True,"cells":boxes,"paper_controls_hidden_in_other_modes":True,"print_and_share_pdf":True},indent=2))
+  c.close()
+ browser.close()
+
 with sync_playwright() as p:
  for width,height in [(320,760),(390,844),(768,1024),(1366,900)]:
   run(p.chromium,"chromium",width,height)
  interface(p.chromium)
  locale_precedence(p.chromium)
+ review_toolbar(p.chromium)
 print("Central Bikol draft: four actual viewport output, official hymn identity, date/attendance, script, handout, PDF, clipboard, existing languages, saved program and interface checks passed.")

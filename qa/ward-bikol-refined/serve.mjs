@@ -11,6 +11,7 @@ createServer(async(req,res)=>{
   if(req.method==="GET"&&encrypted.has(id))return res.writeHead(200,{"Content-Type":"application/octet-stream","Cache-Control":"no-store"}).end(encrypted.get(id))
   return res.writeHead(404).end()
  }
+ if(u.pathname==="/__design_before")return res.writeHead(200,{"Content-Type":"text/html","Cache-Control":"no-store"}).end(await readFile(path.resolve(root,"../before-design-index.html")));
  if(u.pathname==="/__baseline")return res.writeHead(200,{"Content-Type":"text/html","Cache-Control":"no-store"}).end(await readFile(path.resolve(root,"../before-index.html")));
  if(req.method!=="GET")return res.writeHead(405).end();
  if(u.pathname==="/api/apk-download-count")return res.writeHead(200,{"Content-Type":"application/json","Cache-Control":"no-store"}).end(JSON.stringify({status:"ok",counts:[{tag:"v0.2.7-rn-preview.1",downloads:2}]}));
