@@ -5,6 +5,10 @@ src=Path('qa/release-v026-consolidated.py').read_text().split('def cy(rect):')[0
 exec(compile(src,'qa/release-v026-consolidated.py','exec'))
 width=int(os.environ.get('QA_WIDTH','390'));height={320:740,390:844,768:1024,1366:900}.get(width,844)
 start_home('out/Ward-Planner-React-Native.apk',width,height)
+# v0.2.9 shows release notes once after advisory; dismiss only the visible app modal.
+page=hierarchy(capture('post-start-'+str(width)))
+if label(page,"What's new") is not None or label(page,"You're using the new version",True) is not None:tap('Close','release-notes-'+str(width),scrollable=False)
+
 def field(label_name,value,tag):
  for i in range(12):
   pic=capture(tag+'-field-'+str(i));tree=hierarchy(pic)
@@ -16,13 +20,30 @@ def field(label_name,value,tag):
 tap('Members','member-open')
 field('Search or add a name','Synthetic Ada','member-search')
 tap('Save','member-save')
+def hide_keyboard():
+ ime=sh('dumpsys','input_method')
+ if re.search(r'(?:mInputShown|mShowRequested)=true',ime):sh('input','keyevent','4');time.sleep(.5)
+hide_keyboard()
 capture('compact-directory-one-'+str(width))
+field('Search or add a name','Synthetic Bea','member-add-second')
+sh('input','keyevent','66');time.sleep(.7);hide_keyboard()
+tap('Synthetic Bea','member-second-saved')
+capture('compact-directory-many-'+str(width))
+# Confirm localized layout on the same two synthetic saved names.
+for current,language in [('English','Tagalog'),('Tagalog','Cebuano'),('Cebuano','Bikol (Bicolano)'),('Bikol (Bicolano)','English')]:
+ tap('— '+current,'lang-'+language,partial=True,scrollable=False)
+ tap(language,'choose-'+language,scrollable=False)
+ tap('Synthetic Bea','localized-'+language)
+ capture('compact-directory-'+str(width)+'-'+re.sub('[^A-Za-z]+','-',language))
+
 tap('Synthetic Ada','member-history')
 capture('compact-directory-history-'+str(width))
 tap('Remove from saved names: Synthetic Ada','member-remove')
 tap('Cancel','member-cancel')
 tap('Remove from saved names: Synthetic Ada','member-remove-confirm')
 tap('OK','member-approved')
+tap('Remove from saved names: Synthetic Bea','member-remove-second')
+tap('OK','member-remove-second-confirm')
 capture('compact-directory-empty-'+str(width))
 # Cleanly re-open synthetic program from main quick-start and confirm search.
 for _ in range(8):scroll(False)
