@@ -1,0 +1,33 @@
+name: Ward Planner full-painted dashboard web review (no deploy)
+on:
+  push:
+    branches: [review/web-painted-hero]
+    paths: ['qa/web-painted-hero/**','.github/workflows/web-painted-hero-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshot-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Recover exact pinned public source and prepare scoped review
+        run: python qa/web-painted-hero/patch.py
+      - name: Browser setup
+        run: |
+          python -m pip install --disable-pip-version-check playwright
+          python -m playwright install --with-deps chromium webkit
+      - name: Actual responsive browser and offline proof
+        run: python qa/web-painted-hero/test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-web-painted-hero-review
+          path: |
+            ward-painted-web-review/patch/
+            ward-painted-web-review/manifest.json
+            ward-painted-web-review/evidence/
