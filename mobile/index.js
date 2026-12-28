@@ -73,6 +73,8 @@ function nativeTextStyle(style) {
 const heading = {
   ...base,
   fontFamily: "Lora",
+  // Lora has tall native descent metrics; preserve them in serif titles only.
+  includeFontPadding: true,
   fontSize: 22,
   letterSpacing: -0.6,
 };
@@ -699,39 +701,41 @@ function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",
     </Modal>}
   </View>;
 }
-function FooterGlyph({name,color=blue,size=18}){
-  const paths=name==="code"?'<path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/>':name==="mail"?'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/>':'<path d="M13 5h6v6M19 5l-9 9"/><path d="M10 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>';
-  return <View accessible={false} importantForAccessibility="no-hide-descendants"><SvgXml width={size} height={size} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>'}/></View>
+function FooterGlyph({name,color=blue,size=21}){
+  const paths=name==="mail"?'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/>':'<path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/>';
+  const github='<path d="M12 .297a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.24c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.33-1.76-1.33-1.76-1.09-.75.08-.73.08-.73 1.2.08 1.84 1.23 1.84 1.23 1.07 1.83 2.81 1.3 3.49.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.39 1.24-3.23-.12-.31-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23a11.52 11.52 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.86.12 3.17.77.84 1.24 1.92 1.24 3.23 0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.22v3.3c0 .32.22.7.83.58A12 12 0 0 0 12 .297Z"/>';
+  const xml=name==="github"?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="'+color+'">'+github+'</svg>':'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
+  return <View accessible={false} importantForAccessibility="no-hide-descendants"><SvgXml width={size} height={size} xml={xml}/></View>
 }
 function NativeFooter({items,feedbackLabel="Questions or suggestions?"}){
   const {width}=useWindowDimensions(),night=useContext(Night);
   const contact=items.find(x=>x?.props?.className==="planner-footer-contact"),parts=children(contact?.props?.children);
-  const privacy=textOf(parts[0]),credit=textOf(parts[1]),mail=children(parts[2]?.props?.children).find(x=>x?.props?.href?.startsWith("mailto:"));
+  const originalPrivacy=textOf(parts[0]);
+  const privacy=originalPrivacy==="Stored on this device · Unofficial planning tool"?"Stored locally · Unofficial app":originalPrivacy;
+  const credit=textOf(parts[1]),mail=children(parts[2]?.props?.children).find(x=>x?.props?.href?.startsWith("mailto:"));
   const repository=parts.find(x=>x?.props?.href?.startsWith("https://github.com/"));
   const color=night?"#f4f7fa":ink,muted=night?"#c4d4df":"#526b7d",edge=night?"#3e5a70":border,pill=night?"#2a4154":"#e9f1f5";
   const activate=item=>()=>Promise.resolve(link(item.props)).catch(onError);
-  return <View testID="ward-native-footer" style={{width:"100%",paddingHorizontal:width<=360?12:16,marginTop:20,paddingBottom:6}}>
-    <View testID="ward-native-footer-card" style={{width:"100%",maxWidth:540,alignSelf:"center",borderWidth:1,borderColor:edge,borderRadius:14,backgroundColor:night?"#192f42":"white",padding:12,gap:11}}>
-      <View testID="ward-footer-privacy" style={{backgroundColor:pill,borderRadius:9,paddingHorizontal:9,paddingVertical:9,minHeight:40,justifyContent:"center"}}>
-        <Text style={[base,{fontFamily:"SourceSemibold",fontSize:13,lineHeight:18,color,textAlign:"center"}]}>{privacy}</Text>
+  const iconStyle=({pressed})=>({width:48,height:48,borderRadius:10,borderWidth:1,borderColor:edge,backgroundColor:pill,alignItems:"center",justifyContent:"center",opacity:pressed ? 0.72 : 1});
+  return <View testID="ward-native-footer" style={{width:"100%",paddingHorizontal:width<=360?12:16,marginTop:16,paddingBottom:6}}>
+    <View testID="ward-native-footer-card" style={{width:"100%",maxWidth:540,alignSelf:"center",borderWidth:1,borderColor:edge,borderRadius:14,backgroundColor:night?"#192f42":"white",padding:10,gap:7,alignItems:"center"}}>
+      <Text testID="ward-footer-privacy" style={[base,{fontFamily:"SourceSemibold",fontSize:13,lineHeight:18,color:muted,textAlign:"center"}]}>{privacy}</Text>
+      <Text testID="ward-footer-credit" style={[base,{fontFamily:"SourceBold",fontSize:15,lineHeight:22,color,textAlign:"center"}]}>{credit}</Text>
+      <View testID="ward-footer-icons" style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:10,flexWrap:"wrap"}}>
+        {mail&&<Pressable testID="ward-footer-email" accessibilityRole="link" accessibilityLabel={"Email "+textOf(mail)} accessibilityHint={feedbackLabel} onPress={activate(mail)} style={iconStyle}>
+          <FooterGlyph name="mail" color={night?gold:blue}/>
+        </Pressable>}
+        {repository&&<Pressable testID="ward-footer-github" accessibilityRole="link" accessibilityLabel={textOf(repository)} onPress={activate(repository)} style={iconStyle}>
+          <FooterGlyph name="github" color={night?gold:blue}/>
+        </Pressable>}
       </View>
-      <View testID="ward-footer-credit" style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7,paddingHorizontal:3}}>
-        <FooterGlyph name="code" color={night?gold:blue}/><Text style={[base,{fontFamily:"SourceBold",fontSize:15,lineHeight:22,color,textAlign:"center",flexShrink:1,minWidth:0}]}>{credit}</Text>
-      </View>
-      <Text style={[base,{fontSize:14,lineHeight:20,color:muted,textAlign:"center"}]}>{feedbackLabel}</Text>
-      {mail&&<Pressable accessibilityRole="link" accessibilityLabel={textOf(mail)} onPress={activate(mail)} style={({pressed})=>({minHeight:48,borderRadius:9,backgroundColor:pill,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7,paddingHorizontal:8,paddingVertical:8,opacity:pressed ? 0.72 : 1})}>
-        <FooterGlyph name="mail" color={night?gold:blue}/><Text style={[base,{fontFamily:"SourceSemibold",fontSize:14,lineHeight:20,color:night?"#f4f7fa":blue,flexShrink:1,minWidth:0,textAlign:"center"}]}>{textOf(mail)}</Text>
-      </Pressable>}
-      {repository&&<Pressable accessibilityRole="link" accessibilityLabel={textOf(repository)} onPress={activate(repository)} style={{minHeight:44,alignItems:"center",justifyContent:"center",flexDirection:"row",gap:5,paddingHorizontal:6}}>
-        <FooterGlyph name="external" size={14} color={muted}/><Text style={[base,{fontSize:13,color:muted,textAlign:"center"}]}>{textOf(repository)}</Text>
-      </Pressable>}
     </View>
   </View>;
 }
 // Approved original-artwork cutout: the pale western 800 source pixels are
-// omitted; the 1372×724 derivative retains the complete painted height and
+// omitted; the 1372×778 derivative adds a small approved watercolor leaf canopy above the complete painted height and
 // exact mountain/chapel skyline. The card owns the only outer clipping.
-const HERO_FOCUS_WIDTH=1372,HERO_SOURCE_HEIGHT=724;
+const HERO_FOCUS_WIDTH=1372,HERO_SOURCE_HEIGHT=778;
 function Hero({ items }) {
   const {width,fontScale=1}=useWindowDimensions(),
     stacked=width<680||fontScale>1.2;
@@ -754,7 +758,7 @@ function Hero({ items }) {
         </View>
         <Text accessibilityRole="header" style={[heading,{
           width:"100%",fontSize:stacked?31:33,letterSpacing:-1.65,
-          lineHeight:stacked?35:38,marginTop:13,marginBottom:8,
+          lineHeight:stacked?44:46,marginTop:13,marginBottom:8,
         }]}>
           {textOf(items[1])}
         </Text>
@@ -996,7 +1000,7 @@ function AttendanceSummary({stats,t}) {
     unrecorded===0?t("All programs recorded.|Naitala na ang lahat ng programa.|Natala na ang tanang programa."):
       unrecorded+" "+t(unrecorded===1?"program not recorded|programang hindi pa naitala|programa nga wala pa matala":"programs not recorded|programang hindi pa naitala|mga programa nga wala pa matala");
   return <View testID="ward-attendance-summary" style={[box,{width:"100%",gap:10,padding:12}]}>
-    <Text style={[heading,{fontSize:20,lineHeight:25}]}>{t("Attendance summary|Buod ng dumalo|Sumada sa mitambong")}</Text>
+    <Text style={[heading,{fontSize:20,lineHeight:28}]}>{t("Attendance summary|Buod ng dumalo|Sumada sa mitambong")}</Text>
     <View testID="ward-attendance-layout" style={{flexDirection:wide?"row":"column",gap:12,alignItems:"stretch"}}>
       <View testID="ward-attendance-total-tile" accessibilityLabel={totalLabel+": "+headcount} accessible
         style={{backgroundColor:navy,borderRadius:10,minHeight:100,padding:14,flexDirection:"row",alignItems:"center",gap:12,flex:wide?1:undefined,minWidth:0}}>
@@ -1266,7 +1270,7 @@ function Host(p) {
       }
     };
     if(parent==="desc")return <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={run} style={{minHeight:44,width:"100%",justifyContent:"center",gap:4}}>
-      <Text style={[base,{fontFamily:"Lora",fontSize:22,lineHeight:28,color:night?"#f4f7fa":ink}]}>{textOf(items.filter(x=>!["draft","ready"].includes(x?.props?.className)))}</Text>
+      <Text style={[heading,{fontSize:22,lineHeight:31,color:night?"#f4f7fa":ink}]}>{textOf(items.filter(x=>!["draft","ready"].includes(x?.props?.className)))}</Text>
       <View style={{alignSelf:"flex-start"}}>{mix(items.filter(x=>["draft","ready"].includes(x?.props?.className)),txt,"entry-status")}</View>
     </Pressable>;
     if (c === "brand")
@@ -1485,6 +1489,7 @@ function Host(p) {
     p.style?.fontSize
       ? {
           fontFamily: "Lora",
+          includeFontPadding: true,
           fontSize: p.style.fontSize,
           lineHeight: p.style.fontSize * 1.45,
         }

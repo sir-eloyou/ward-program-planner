@@ -4,6 +4,7 @@ const babel = require("@babel/core"),
   test = require("react-test-renderer");
 global.IS_REACT_ACT_ENVIRONMENT = true;
 let App, saved, copied;
+const footerLinkTargets=[];
 let viewport={width:390,height:844,fontScale:1};
 const mock = {
   react: React,
@@ -17,6 +18,7 @@ const mock = {
     Modal: "Modal",
     Switch: "Switch",
     Image: "Image",
+    Linking: {openURL: async value=>{footerLinkTargets.push(value);}},
     StatusBar: "StatusBar",
     ActivityIndicator: "ActivityIndicator",
     BackHandler: { addEventListener: () => ({ remove() {} }) },
@@ -138,7 +140,7 @@ function assertChurchFocus(width,fontScale){
  assert.equal(copy.props.style.minWidth,0);
  assert.equal(text.props.style.minWidth,0,"long locale wraps");
  assert.equal(art.props.style.width,"100%");
- assert.equal(art.props.style.aspectRatio,1372/724);
+ assert.equal(art.props.style.aspectRatio,1372/778);
  assert.equal(art.props.style.borderRadius,undefined,"no secondary artwork corners");
  assert.equal(art.props.importantForAccessibility,"no-hide-descendants");
  assert.ok(!hero.findAllByType("View").some(n=>n.props.style?.position==="absolute"),"copy never overlays artwork");
@@ -147,7 +149,10 @@ function assertChurchFocus(width,fontScale){
  assert.equal(image.props.resizeMode,"contain");
  assert.equal(image.props.style.width,"100%");
  assert.equal(image.props.style.height,"100%");
- assert.ok(text.findAllByType("Text").some(n=>n.props.accessibilityRole==="header"));
+ const title=text.findAllByType("Text").find(n=>n.props.accessibilityRole==="header");assert(title);
+ const titleStyle=flatStyle(title.props.style);
+ assert.equal(titleStyle.includeFontPadding,true,"preserve Lora descenders");
+ assert.ok(titleStyle.lineHeight>=titleStyle.fontSize*1.38,"safe title line height at accessibility text sizes");
  assert.ok(action.findAllByType("Pressable").length>0,"New program stays available");
 }
 // Explicitly cover the narrowest viewport with large accessibility text.
@@ -164,6 +169,27 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
  assert.ok(!tree.root.findAllByType("Pressable").some(n=>/Download Android app/.test(n.props.accessibilityLabel||"")));
  assert.ok(tree.root.findAllByType("Pressable").some(n=>/GitHub project repository/.test(n.props.accessibilityLabel||"")));
+ const footer=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-native-footer-card");
+ assert(footer,"compact footer card");
+ assert.equal(footer.props.style.alignItems,"center");
+ const privacy=footer.findAllByType("Text").find(n=>n.props.testID==="ward-footer-privacy");
+ const credit=footer.findAllByType("Text").find(n=>n.props.testID==="ward-footer-credit");
+ assert.equal(privacy.children.join(""),"Stored locally · Unofficial app");
+ assert.equal(credit.children.join(""),"Vibecoded by Angelo Caringal");
+ const icons=footer.findAllByType("View").find(n=>n.props.testID==="ward-footer-icons");
+ assert.equal(icons.props.style.justifyContent,"center");
+ const links=icons.findAllByType("Pressable");assert.equal(links.length,2);
+ for(const link of links){
+  assert.equal(link.props.accessibilityRole,"link");
+  assert.ok(link.props.accessibilityLabel);
+  const style=link.props.style({pressed:false});assert.equal(style.width,48);assert.equal(style.height,48);
+  assert.equal(style.alignItems,"center");assert.equal(style.justifyContent,"center");
+  assert.equal(link.findAllByType("Text").length,0,"icon-only actions");
+ }
+ footerLinkTargets.length=0;
+ act(()=>{links[0].props.onPress();links[1].props.onPress();});
+ assert.deepEqual(footerLinkTargets,["mailto:angelobcaringal@gmail.com","https://github.com/sir-eloyou/ward-program-planner"]);
+
  assertCentered("New program");
  assertChurchFocus(width,fontScale);
  tap("Programs");
