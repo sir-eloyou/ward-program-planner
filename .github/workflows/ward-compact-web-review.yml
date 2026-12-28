@@ -1,0 +1,35 @@
+name: Ward Planner compact web review (no deploy)
+on:
+  push:
+    branches: [review/web-compact-member-hymn]
+    paths: ['qa/ward-compact/**','.github/workflows/ward-compact-web-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python qa/ward-compact/prepare.py
+          node --check ward-compact-review/public/assets/index-compact-directory-hymn-*.js
+          python qa/ward-refresh/validate_release.py ward-compact-review --previous ward-refresh-20261228-1
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python qa/ward-compact/test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-compact-web-review
+          path: |
+            ward-compact-review/Ward-Planner-Compact-Web-Review.zip
+            ward-compact-review/review-changes.json
+            ward-compact-review/evidence/
