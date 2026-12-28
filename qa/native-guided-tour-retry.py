@@ -1,0 +1,113 @@
+"""Real Android UI audit; disposable offline emulator only. Silent screen recording."""
+from pathlib import Path
+import os,subprocess as sp,time,re
+source=Path("qa/release-v026-consolidated.py").read_text().split("def cy(rect):")[0]
+exec(compile(source,"qa/release-v026-consolidated.py","exec"))
+W=int(os.environ.get("QA_WIDTH","390"));H=int(os.environ.get("QA_HEIGHT","844"));scale=float(os.environ.get("QA_SCALE","1"))
+apk="out/Ward-Planner-React-Native.apk"
+tag=f"tour-{W}x{H}-{scale}"
+names=["Create a program","Choose a template","Edit assignments","Preview and share","Conduct the meeting","Record attendance"]
+targets=["New program","Sacrament Meeting","Presiding","Share","Remaining","Attendance"]
+def observed(text,suffix,partial=False):
+ for i in range(4):
+  p=capture(tag+"-"+suffix+"-"+str(i));tree=hierarchy(p)
+  found=label(tree,text,partial)
+  if found is not None:return found
+  found=label(ocr_tree(p),text,partial)
+  if found is not None:return found
+  time.sleep(.3)
+ raise AssertionError("Missing actual "+text+" at "+suffix)
+def tap_visible(text,suffix,partial=False):
+ click_box(rect(observed(text,suffix,partial)))
+def guide_tap(text,suffix):
+ # Match only the actual bottom navigation button, never the "Use Next"
+ # sentence in the heading or a control in the inert example content.
+ for i in range(5):
+  p=capture(tag+"-"+suffix+"-guide-"+str(i));image=Image.open(p)
+  tree=ocr_tree(p)
+  matches=[n for n in tree.iter("node") if (n.get("text") or "").casefold()==text.casefold() and rect(n)[1] >= image.height*.66]
+  if matches:click_box(rect(max(matches,key=lambda n:rect(n)[1])));return
+  time.sleep(.4)
+ raise AssertionError("Actual bottom guide button not found "+text)
+def step(i):
+ time.sleep(.8);p=capture(tag+f"-step-{i+1}")
+ assert label(ocr_tree(p),names[i],True) is not None,"Guide title missing from rendered screenshot "+names[i]
+ # The coach mark must appear in the actual native screen; if the device
+ # renders small OCR glyphs differently, also verify the gold border pixels.
+ rgb=np.array(Image.open(p).convert("RGB"));mask=(abs(rgb[:,:,0].astype(int)-174)<8)&(abs(rgb[:,:,1].astype(int)-123)<8)&(abs(rgb[:,:,2].astype(int)-37)<8)
+ assert int(mask.sum())>100,"Highlighted native UI target missing "+names[i]
+ print("PASS native guided step",i+1,names[i],flush=True)
+def launch():
+ sh("am","force-stop",pkg);sh("am","start","-W","-n",pkg+"/.MainActivity");time.sleep(4)
+ for _ in range(5):
+  p=capture(tag+"-restart");tree=hierarchy(p)
+  if label(tree,"Got it") is not None:click_box(rect(label(tree,"Got it")));time.sleep(.8);continue
+  if label(tree,"Navigation menu",True) is not None or label(tree,"Ward Planner",True):return
+  time.sleep(.8)
+ raise AssertionError("App not visible after restart")
+def dismiss_notes():
+ p=capture(tag+"-release-note-check");tree=hierarchy(p)
+ if label(tree,"What's new",True) is not None or label(ocr_tree(p),"What's new",True) is not None:
+  # System Back invokes the existing Dialog onRequestClose even when a
+  # landscape large-font Close button lies below the modal's visible fold.
+  sh("input","keyevent","4");time.sleep(.8)
+start_home(apk,W,H,scale)
+dismiss_notes()
+observed("Start tour","first-launch")
+record=None
+if W==390 and H==844:
+ record=sp.Popen(["adb","shell","screenrecord","--size","780x1688","--bit-rate","6000000","--time-limit","150","/sdcard/ward-guided-tour.mp4"],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+ time.sleep(1)
+try:
+ tap_visible("Start tour","start")
+ for i in range(6):
+  step(i)
+  if i==2:
+   guide_tap("Back","back");step(1);guide_tap("Next","back-next");step(2)
+  guide_tap("Finish" if i==5 else "Next",f"advance-{i}")
+ time.sleep(.8)
+ assert label(hierarchy(capture(tag+"-finished")),"Start tour") is None,"Offer persists after finish"
+finally:
+ if record:
+  try:sh("pkill","-INT","screenrecord")
+  except sp.CalledProcessError:pass
+  record.wait(timeout=20)
+  adb("pull","/sdcard/ward-guided-tour.mp4",str(root/(tag+"-walkthrough.mp4")))
+# Reopen and verify once. User can replay from settings without real data.
+launch()
+assert label(hierarchy(capture(tag+"-once")),"Start tour") is None,"Tour offer repeated after finish"
+# Create only a synthetic QA program in this disposable emulator.
+def scroll_to(text,suffix,partial=False):
+ for i in range(16):
+  p=capture(tag+f"-{suffix}-{i}");tree=hierarchy(p);el=label(tree,text,partial)
+  if el is not None:return el
+  scroll()
+ raise AssertionError("Cannot find "+text)
+click_box(rect(scroll_to("Sacrament Meeting","create-practice-record")))
+field=scroll_to("Attendance (actual headcount)","headcount")
+# Prefer the actual editable input rather than its static field caption.
+p=capture(tag+"-attendance-field");tree=hierarchy(p)
+input_node=next((n for n in tree.iter("node") if n.get("class")=="android.widget.EditText" and ("Not recorded" in (n.get("text") or "") or "Attendance" in (n.get("content-desc") or ""))),None)
+assert input_node is not None,"Attendance input unavailable"
+click_box(rect(input_node));sh("input","text","17");time.sleep(.6);sh("input","keyevent","4");time.sleep(.6)
+assert label(hierarchy(capture(tag+"-qa-headcount")),"17") is not None
+for _ in range(8):scroll(False)
+tap_visible("Back","leave-qa-program")
+tap_visible("Navigation menu","menu",True);tap_visible("Settings","settings")
+for i in range(10):
+ p=capture(tag+f"-replay-scroll-{i}");tree=hierarchy(p);el=label(tree,"Replay guided tour")
+ if el is not None:click_box(rect(el));break
+ scroll()
+else:raise AssertionError("Replay not found in Settings")
+step(0);guide_tap("Skip","replay-skip")
+assert label(hierarchy(capture(tag+"-replay-return")),"Replay guided tour") is not None,"Replay did not restore Settings"
+for _ in range(8):scroll(False)
+tap_visible("Navigation menu","retention-menu",True);tap_visible("Programs","retention-programs")
+# Actual saved count is shown on the program card; no practice records should appear.
+retained=scroll_to("Attendance: 17","retained-qa-count",True)
+assert retained is not None
+assert label(hierarchy(capture(tag+"-retained")),"Practice meeting",True) is None,"Practice example leaked into real programs"
+# Fresh launch: explicitly skip, then verify no repeat after restart.
+start_home(apk,W,H,scale);dismiss_notes();tap_visible("Skip","first-skip");launch()
+assert label(hierarchy(capture(tag+"-skip-persisted")),"Start tour") is None,"Skip did not persist"
+print("PASS native onboarding start/finish/back, replay, skip and persistence",flush=True)
