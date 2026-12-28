@@ -17,6 +17,26 @@ assert 'className:"panel attendance-overview attendance-highlight"' in s[start:e
 s=s[:start]+s[end:]
 s=one(s,'n.jsxs("small",{className:"attendance-status wp-attendance",children:[n.jsx(aa,{"aria-hidden":true}),attendance===null?wpL("notRecorded"):F("Attendance|Dumalo|Mitambong")+": "+attendance]})',
 'n.jsxs("div",{className:"attendance-status wp-attendance wp-attendance-strip","aria-label":F("Attendance|Dumalo|Mitambong")+": "+(attendance===null?wpL("notRecorded"):attendance),children:[n.jsx(aa,{"aria-hidden":true}),n.jsx("span",{className:"wp-attendance-label",children:F("Attendance|Dumalo|Mitambong")+(attendance===null?" · "+wpL("notRecorded"):"")}),n.jsx("strong",{className:"wp-attendance-number",children:attendance===null?"—":attendance})]})')
+
+# Expose the existing paper design selector directly in the edit-side program view.
+# One renderer and one saved paperStyle; editor and full preview are mutually exclusive.
+old_button='R&&n.jsx("button",{className:"preview-design","aria-expanded":previewDesign,"aria-controls":"preview-design-options",onClick:()=>setPreviewDesign(!previewDesign),children:F("Design|Disenyo|Disenyo")})'
+assert s.count(old_button)==1
+start=s.index('R&&previewDesign&&n.jsxs("div",{id:"preview-design-options"')
+end=s.index(',\n  vt.some(wt)',start)
+old_options=s[start:end]
+assert old_options.startswith('R&&previewDesign&&') and 'Paper.styleOf(I)[key]' in old_options and 'I.paperStyle={...I.paperStyle' in old_options
+options=old_options.removeprefix('R&&previewDesign&&')
+button=old_button.removeprefix('R&&').replace('children:F("Design|Disenyo|Disenyo")','children:[n.jsxs("svg",{viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,"aria-hidden":true,children:[n.jsx("rect",{x:3,y:2,width:18,height:20,rx:2}),n.jsx("rect",{x:6,y:5,width:12,height:14,rx:1}),n.jsx("path",{d:"M9 12h6M12 9v6"})]}),F("Design|Disenyo|Disenyo")]')
+# Reuse the existing paper choices exactly (7 border choices and 7 symbol choices).
+s=one(s,old_button,'paperDesignButton()')
+s=one(s,old_options,'paperDesignOptions()')
+s=one(s,'function on(){return n.jsxs(', 'function paperDesignButton(){return '+button+'}function paperDesignOptions(){return previewDesign&&'+options+'}function on(){return n.jsxs(')
+old_header='en=n.jsxs(`div`,{className:`bar controls`,children:[n.jsx(`div`,{className:`tabs`,children:tt.slice(0,L?2:3).map((e,t)=>n.jsx(`button`,{className:se===t?`on`:``,onClick:()=>ce(t),children:F(e)},t))}),ct(R?`print`:`read`,``)]})'
+new_header='en=n.jsxs(n.Fragment,{children:[n.jsxs(`div`,{className:`bar controls`+(_t?" program-view-toolbar":""),children:[n.jsx(`div`,{className:`tabs`,children:tt.slice(0,L?2:3).map((e,t)=>n.jsx(`button`,{className:se===t?`on`:``,"aria-pressed":se===t,onClick:()=>ce(t),children:F(e)},t))}),_t?n.jsxs("div",{className:"program-view-controls-right",children:[paperDesignButton(),ct(R?`print`:`read`,``,true)]}):ct(R?`print`:`read`,``)]}),_t&&paperDesignOptions()]})'
+s=one(s,old_header,new_header)
+s=one(s,'function nt(e){_(!1),ee(e),oe(``),window.scrollTo(0,0)}','function nt(e){_(!1),ee(e),oe(``),setPreviewDesign(!1),window.scrollTo(0,0)}')
+
 new=sha(s.encode())[:12]
 assert new!=old
 newfiles=[]
@@ -26,6 +46,26 @@ for c in chunks:
  (A/newname).write_text(data);newfiles.append(A/newname)
 oldcss="ward-program-views-87ff6aacbcf2.css"
 css=source(oldcss)+"""
+/* Existing program design selector now sits beside language in the live editor paper view. */
+#root .program-view-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;min-width:0}
+#root .program-view-toolbar .tabs{min-width:0;flex-wrap:wrap}
+#root .program-view-controls-right{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;justify-content:flex-end}
+#root .program-view-controls-right .preview-design{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid #c5d2da;background:#fff;border-radius:8px;color:#173651;padding:8px 10px}
+#root .program-view-controls-right .preview-design[aria-expanded=true]{background:#e3edf3;border-color:#195176}
+#root .program-view-controls-right .preview-design svg{width:18px;height:18px;flex:none}
+#root .program-view-toolbar .select{max-width:100%;min-width:0;margin:0}
+#root .program-view-toolbar select{min-width:0;max-width:100%;min-height:44px}
+#root .columns aside{min-width:0}
+#root .columns aside .preview-design-options{box-sizing:border-box;min-width:0;width:100%;max-width:100%;margin:8px 0 12px;padding:8px;border-radius:10px;border:1px solid #c5d2da;background:#f5f8fa}
+#root .columns aside .preview-design-options fieldset{min-width:0;border:0;margin:0 0 7px;padding:0}
+#root .columns aside .paper-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:5px;min-width:0}
+#root .columns aside .paper-choices button{min-width:0;min-height:64px;border:1px solid #c5d2da;white-space:normal;overflow-wrap:anywhere;padding:4px}
+#root .columns aside .paper-choices button[aria-pressed=true]{border:2px solid #195176;background:#e3edf3}
+html[data-ward-theme=dark] #root .program-view-controls-right .preview-design,html[data-ward-theme=dark] #root .columns aside .paper-choices button{background:#203247;color:#eff4fb;border-color:#718ba4}
+html[data-ward-theme=dark] #root .program-view-controls-right .preview-design[aria-expanded=true],html[data-ward-theme=dark] #root .columns aside .paper-choices button[aria-pressed=true]{background:#39536d;border-color:#9bc9ef}
+html[data-ward-theme=dark] #root .columns aside .preview-design-options{background:#293e55;color:#eff4fb;border-color:#41576f}
+@media(max-width:767px){#root .columns aside{display:block;width:100%;max-width:100%;position:static}#root .program-view-controls-right{justify-content:flex-start}}
+@media print{#root .program-view-toolbar,#root .columns aside .preview-design-options{display:none!important}}
 /* Program-card attendance Design C: a compact full-width data strip. */
 #root .wp-entry .wp-attendance-strip{display:flex;align-items:center;gap:7px;min-width:0;width:100%;padding:5px 8px;background:#e3edf3;border-radius:8px;color:#173651;opacity:1;font-size:.78rem;line-height:1.2;box-sizing:border-box}
 #root .wp-entry .wp-attendance-strip svg{display:block!important;visibility:visible!important;width:18px;height:18px;flex:0 0 18px;color:#195176;stroke:currentColor}

@@ -82,6 +82,7 @@ jobs:
       - run: python qa/ward-combined-theme/programs-test.py
       - run: WARD_TEST_THEME=dark python qa/ward-combined-theme/programs-test.py
       - run: python qa/ward-combined-theme/member-hymn-test.py
+      - run: python qa/ward-program-attendance/design-header-test.py
       - run: python qa/ward-combined-theme/test.py
       - run: python qa/ward-release-v0210/test-link.py
       - uses: actions/upload-artifact@v4
@@ -98,5 +99,6 @@ jobs:
             ward-central-bikol-review/program-views-evidence-dark/
             ward-central-bikol-review/member-hymn-evidence/
             ward-central-bikol-review/theme-evidence/
+            ward-central-bikol-review/design-header-evidence/
             ward-central-bikol-review/evidence/
           if-no-files-found: warn
