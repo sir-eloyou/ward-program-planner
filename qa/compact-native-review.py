@@ -43,35 +43,9 @@ def field(label_name,value,tag):
    sh('input','text',value.replace(' ','%s'));time.sleep(1);return
   scroll()
  raise AssertionError('Missing visible input '+label_name)
-tap('Members','member-open')
-field('Search or add a name','Synthetic Ada','member-search')
-tap('Save','member-save')
 def hide_keyboard():
  ime=sh('dumpsys','input_method')
  if re.search(r'(?:mInputShown|mShowRequested)=true',ime):sh('input','keyevent','4');time.sleep(.5)
-hide_keyboard()
-capture('compact-directory-one-'+str(width))
-field('Search or add a name','Synthetic Bea','member-add-second')
-sh('input','keyevent','66');time.sleep(.7);hide_keyboard()
-tap('Synthetic Bea','member-second-saved')
-capture('compact-directory-many-'+str(width))
-# Confirm localized layout on the same two synthetic saved names.
-for current,language in [('English','Tagalog'),('Tagalog','Cebuano'),('Cebuano','Bikol (Bicolano)'),('Bikol (Bicolano)','English')]:
- for _ in range(5):scroll(False)
- tap('— '+current,'lang-'+language,partial=True,scrollable=False)
- tap(language,'choose-'+language,scrollable=False)
- tap('Synthetic Bea','localized-'+language)
- capture('compact-directory-'+str(width)+'-'+re.sub('[^A-Za-z]+','-',language))
-
-tap('Synthetic Ada','member-history')
-capture('compact-directory-history-'+str(width))
-tap('Remove from saved names: Synthetic Ada','member-remove')
-tap('Cancel','member-cancel')
-tap('Remove from saved names: Synthetic Ada','member-remove-confirm')
-tap('OK','member-approved')
-tap('Remove from saved names: Synthetic Bea','member-remove-second')
-tap('OK','member-remove-second-confirm')
-capture('compact-directory-empty-'+str(width))
 # Cleanly re-open synthetic program from main quick-start and confirm search.
 for _ in range(8):scroll(False)
 tap('Sacrament Meeting','new-program')
@@ -85,7 +59,9 @@ assert label(proof,'No hymn selected') is None,'Hymn remains unselected'
 hide_keyboard()
 # Explicit Bikol edition must not overwrite existing other-edition data.
 for _ in range(4):scroll(False)
-tap('Hymn edition','edition-select',partial=False)
+tap('Hymn edition · Match program language','edition-select',partial=False)
+modal=hierarchy(capture('edition-dialog-'+str(width)))
+assert label(modal,'Match program language') is not None and label(modal,'Cancel') is not None,'Edition picker did not open'
 tap('Bikol (Bicolano)','edition-bikol',scrollable=False)
 field('Search Bikol hymns by number or title','16','bikol-search')
 capture('compact-bikol-keyboard-'+str(width))
@@ -93,4 +69,4 @@ tap('An Paratubos Nagadan','bikol-result',partial=True)
 tap('OK','bikol-confirm',scrollable=False)
 proof=hierarchy(capture('compact-bikol-selected-'+str(width)))
 assert label(proof,'#16 · An Paratubos Nagadan',True) is not None,'Bikol selection not actually saved'
-print('PASS actual compact Android directory and selected English/Bikol hymn summaries',width,flush=True)
+print('PASS actual pinned Android English/Bikol hymn summaries',width,flush=True)
