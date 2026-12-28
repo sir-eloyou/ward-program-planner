@@ -26,7 +26,9 @@ def btn(p,label):return p.get_by_role('button',name=label,exact=True).first
 def ready(p):
  expect(p.locator('#android-download')).to_be_visible(timeout=30000)
  a=p.locator('.planner-advisory').get_by_role('button',name='Got it',exact=True)
- if a.count():a.click()
+ if p.evaluate("sessionStorage.getItem('ward-planner-advisory-v1')")!='accepted':
+  expect(a).to_be_visible(timeout=20000);a.click()
+  expect(p.locator('.planner-advisory')).not_to_be_visible()
  expect(p.locator('.wp-controls')).to_be_visible(timeout=20000)
 def get_state(p):
  return p.evaluate('''()=>new Promise((resolve,reject)=>{const req=indexedDB.open("ward-planner");req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,tx=db.transaction("state","readonly"),q=tx.objectStore("state").get(1);q.onsuccess=()=>{resolve(q.result);db.close()};q.onerror=()=>reject(q.error)}})''')
