@@ -454,6 +454,7 @@ def attendance_design(engine):
   entry=page.locator(".entry").filter(has_text="QA Attendance Blank").first
   expect(entry.locator(".day")).to_contain_text("Ene")
   expect(entry).to_contain_text("Domingo")
+  assert entry.locator(".buttons button").evaluate_all("""buttons=>buttons.every(button=>{const b=button.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(button);return Array.from(r.getClientRects()).every(x=>x.width===0||(x.left>=b.left-2&&x.right<=b.right+2&&x.top>=b.top-2&&x.bottom<=b.bottom+2))})"""),entry.inner_text()
   page.reload(wait_until="domcontentloaded")
   expect(b("Panginot na pahina")).to_be_visible();snapshot(12,1,1,"after-reload")
   assert not errors,errors
