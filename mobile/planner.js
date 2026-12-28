@@ -1710,12 +1710,12 @@ module.exports = function planner(runtime) {
         ],
       });
     }
-    function ne({ data: t }) {
+    function ne({ data: t, tourRoute }) {
       let [u, p] = e.useState(``),
         [h, _] = e.useState(!1),
         [, w] = e.useState(0),
-        [E, ee] = e.useState(`home`),
-        [te, ne] = e.useState(``),
+        [E, ee] = e.useState(tourRoute || `home`),
+        [te, ne] = e.useState(tourRoute ? t.list[0]?.id : ``),
         [re, ie] = e.useState(0),
         [ae, oe] = e.useState(``),
         [se, ce] = e.useState(0),
@@ -1832,6 +1832,7 @@ module.exports = function planner(runtime) {
       function attendanceField(p) {
         return n.jsxs(`label`, {
           className: `attendance-field`,
+          "data-tour-target":"attendance",
           children: [
             F(
               `Attendance (actual headcount)|Dumalo (aktuwal na bilang)|Mitambong (aktuwal nga ihap)`,
@@ -2514,6 +2515,7 @@ module.exports = function planner(runtime) {
                     ct(`read`, tt[0]),
                     ct(`print`, tt[2]),
                     n.jsx(runtime.UpdatePanel,{locale:t.ui}),
+                    runtime.TourReplay&&n.jsx(runtime.TourReplay,{locale:t.ui}),
                     n.jsx(`p`, {
                       children: F(
                         `Programs stay on this device. Clearing app data erases them. Keep backups private.|Nasa app lamang ang mga programa. Mabubura kapag nilinis ang data. Ingatan ang backup.|Dinhi lang sa app ang programa. Mapapas kon limpyohan ang data. Ampingi ang backup.`,
@@ -2662,6 +2664,7 @@ module.exports = function planner(runtime) {
                               n.jsx(
                                 `div`,
                                 {
+                                  "data-tour-target":t===0?"assignment":undefined,
                                   children: st(I.roles, t, e, void 0, () =>
                                     I.items
                                       .filter((e) => e.k === 0)

@@ -42,6 +42,8 @@ import { hourglassSvg } from "./countdown";
 import QR from "react-native-qrcode-svg";
 import { symbols, logo, original } from "./art";
 const UpdateCheck=require("./update-check.cjs");
+const GuidedTour=require("./guided-tour.cjs");
+const TourContext=React.createContext(null);
 const InstalledNotes=require("./update-notes.json");
 const UPDATE_RUNTIME=UpdateCheck.runtimeCurrent(Application);
 const navy = "#153650",
@@ -764,7 +766,7 @@ function Hero({ items }) {
       }]}>
         {textOf(items[2])}
       </Text>
-      {items[3]}
+      <TourTarget target="new">{items[3]}</TourTarget>
     </View>
     <View testID="ward-hero-artwork" accessible={false}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
@@ -1129,6 +1131,10 @@ function LiveSurface({night,children}) {
   return <Night.Provider value={night}>{children}</Night.Provider>;
 }
 function Host(p) {
+  if(p["data-tour-target"])return <TourTarget target={p["data-tour-target"]}><HostContent {...p}/></TourTarget>;
+  return <HostContent {...p}/>;
+}
+function HostContent(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
     {mode:liveMode}=useContext(LiveLayout),
@@ -1144,7 +1150,7 @@ function Host(p) {
     return <Header items={children(items[0].props.children)} activeIndex={items[0].props["data-native-current-route"]} menuLabel={items[0].props["data-native-menu-label"]} navLabel={items[0].props["data-native-nav-label"]} closeLabel={items[0].props["data-native-close-label"]}/>;
   if(tag==="footer")return <NativeFooter items={items} feedbackLabel={p["data-native-feedback"]}/>;
   if (c === "hero") return <Hero items={items} />;
-  if (c === "cards") return <Tiles items={items} />;
+  if (c === "cards") return <TourTarget target="template"><Tiles items={items} /></TourTarget>;
   if(c==="live-toolbar")return <LiveConductToolbar items={items} txt={txt}/>;
 
   if(c==="workspace-toolbar")return <WorkspaceToolbar items={items} txt={txt}/>;
@@ -2099,10 +2105,11 @@ const doc = {
   },
 };
 const runtime = {
-  LiveCountdown,
+  TourReplay,
+  LiveCountdown:props=><TourTarget target="timer"><LiveCountdown {...props}/></TourTarget>,
   UpdatePanel,
   Design,
-  PreviewTools,
+  PreviewTools:props=><TourTarget target="share"><PreviewTools {...props}/></TourTarget>,
   AttendanceSummary,
   styleOf,
   React,
@@ -2156,6 +2163,95 @@ const runtime = {
     ),
 };
 const { Planner, Advisory, initial } = require("./planner")(runtime);
+const TourReplayContext=React.createContext(null);
+function TourReplay({locale}){
+  const start=useContext(TourReplayContext);
+  if(!start)return null;
+  return <View style={box}>
+    <Text style={[base,{fontFamily:"SourceBold"}]}>{GuidedTour.copy(["Guided tour","Gabay sa paggamit","Giya sa paggamit","Giya sa paggamit"],locale)}</Text>
+    <Action label={GuidedTour.copy(["Replay guided tour","Ulitin ang guided tour","Balika ang guided tour","Uliton an guided tour"],locale)} outline glyph="play" onPress={start}/>
+  </View>;
+}
+const noop=()=>{};
+const {Planner:PracticePlanner}=require("./planner")({
+  ...runtime,TourReplay:()=>null,UpdatePanel:()=>null,
+  S:{table:()=>({put:async()=>{}})},back:noop,navigate:noop,top:noop,
+  editScript:noop,location:{reload:noop},document:{documentElement:{requestFullscreen:noop},exitFullscreen:noop},
+  navigator:{clipboard:{writeText:async()=>{}},share:async()=>{},wakeLock:{request:async()=>({release:noop})}},
+  alert:noop,confirm:async()=>false,prompt:async()=>null,dl:()=>null,Sa:()=>null,print:async()=>{},
+});
+function TourTarget({target,children}){
+  const tour=useContext(TourContext),ref=useRef(null);
+  useEffect(()=>{
+    if(tour?.target!==target)return;
+    let active=true;
+    const timer=setTimeout(()=>{
+      if(active)tour.reveal(ref.current);
+    },350);
+    return()=>{active=false;clearTimeout(timer)};
+  },[tour?.target,target]);
+  if(tour?.target!==target)return children;
+  return <View ref={ref} collapsable={false} testID={"ward-tour-highlight-"+target}
+    onLayout={()=>tour.reveal(ref.current)}
+    style={{borderWidth:3,borderColor:"#ae7b25",borderRadius:12,padding:5,backgroundColor:"#fff8df"}}>
+    <Text style={[base,{fontSize:12,color:"#72501b",fontFamily:"SourceBold"}]}>{tour.targetLabel}</Text>
+    {children}
+  </View>;
+}
+function TourOffer({locale,begin,skip}){
+  const t=values=>GuidedTour.copy(values,locale);
+  return <View testID="ward-tour-offer" style={[box,{margin:12,borderColor:"#ad8244",backgroundColor:"#fff8e8"}]}>
+    <Text accessibilityRole="header" style={heading}>{t(["Welcome to Ward Planner","Maligayang pagdating sa Ward Planner","Maayong pag-abot sa Ward Planner","Welcome sa Ward Planner"])}</Text>
+    <Text style={base}>{t(["Take a quick guided tour using example data. Your own records will not change.","May maikling gabay gamit ang halimbawa. Hindi mababago ang iyong mga tala.","Mubo nga giya gamit ang pananglitan. Dili mausab ang imong mga rekord.","May halipot na giya gamit an halimbawa. Dai mababago an saimong mga rekord."])}</Text>
+    <View style={row}><Action label={t(["Start tour","Simulan ang tour","Sugdi ang tour","Simulan an tour"])} onPress={begin}/><Action label={t(["Skip","Laktawan","Laktawi","Laktawan"])} outline onPress={skip}/></View>
+  </View>;
+}
+function TourScreen({locale,step,onNext,onBack,onFinish}){
+  const t=values=>GuidedTour.copy(values,locale),info=GuidedTour.steps[step];
+  const practice=useRef(null),scroller=useRef(null),viewport=useRef(null),offset=useRef(0),previousStep=useRef(step);
+  if(previousStep.current!==step){previousStep.current=step;offset.current=0;}
+  if(!practice.current)practice.current=GuidedTour.example(initial,locale);
+  const {height}=useWindowDimensions();
+  function reveal(target){
+    if(!target?.measureInWindow||!viewport.current?.measureInWindow)return;
+    target.measureInWindow((x,y,w,h)=>viewport.current?.measureInWindow((vx,vy,vw,vh)=>{
+      if(h>0&&(y<vy+10||y+h>vy+vh-6)){
+        scroller.current?.scrollTo({y:Math.max(0,offset.current+y-vy-12),animated:false});
+      }
+    }));
+  }
+  return <View testID="ward-guided-tour" style={{flex:1,backgroundColor:paper}}>
+    <View style={{backgroundColor:navy,padding:10,gap:4}}>
+      <Text accessibilityRole="header" style={[heading,{color:"white",fontSize:20}]}>{t(["Guided tour","Gabay sa paggamit","Giya sa paggamit","Giya sa paggamit"])}</Text>
+      <Text style={[base,{color:"white",fontSize:14}]}>{(step+1)+" / "+GuidedTour.steps.length+" · "+t(["Practice only · no saved changes","Halimbawa lamang · walang mase-save","Praktis lamang · walay i-save","Praktis sana · mayo nin ma-save"])}</Text>
+      <Text style={[base,{color:"#e4edf2",fontSize:13}]}>{t(["Use Next to explore the highlighted controls.","Gamitin ang Susunod upang makita ang mga naka-highlight na control.","Gamita ang Sunod aron makita ang mga control.","Gamita an Sunod para mahiling an mga control."])}</Text>
+    </View>
+    <View ref={viewport} collapsable={false} style={{flex:1,minHeight:0}}>
+      <ScrollView ref={scroller} key={step} onScroll={e=>{offset.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={16}
+        keyboardShouldPersistTaps="never" removeClippedSubviews={false} contentContainerStyle={{paddingBottom:24}}>
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <TourContext.Provider value={{target:info.target,reveal,targetLabel:t(["Look here","Tingnan dito","Tan-awa dinhi","Hilingon digdi"])}}>
+            <LiveLayout.Provider value={{mode:null,setMode:noop}}>
+              <PracticePlanner key={step} data={practice.current} tourRoute={info.route}/>
+            </LiveLayout.Provider>
+          </TourContext.Provider>
+        </View>
+      </ScrollView>
+    </View>
+    <View style={{backgroundColor:"white",borderTopWidth:2,borderColor:"#ae7b25",padding:10,gap:8}}>
+      <ScrollView style={{maxHeight:Math.max(55,height*.25)}} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[heading,{fontSize:21}]}>{t(info.title)}</Text>
+        <Text style={[base,{marginTop:6}]}>{t(info.body)}</Text>
+      </ScrollView>
+      <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+        <Action label={t(["Skip","Laktawan","Laktawi","Laktawan"])} outline onPress={onFinish} layout={{flexGrow:1}}/>
+        <Action disabled={step===0} label={t(["Back","Bumalik","Balik","Bumalik"])} outline onPress={onBack} layout={{flexGrow:1}}/>
+        <Action label={step===GuidedTour.steps.length-1?t(["Finish","Tapusin","Humanon","Tapuson"]):t(["Next","Susunod","Sunod","Sunod"])} onPress={onNext} layout={{flexGrow:2}}/>
+      </View>
+    </View>
+  </View>;
+}
+
 function App() {
   const [ready, fontError] = useFonts({
     Lora: require("./lora.ttf"),
@@ -2169,7 +2265,16 @@ function App() {
     [input, change] = useState(""),
     [version, bump] = useState(0),
     [liveMode,setLiveMode]=useState(null),
+    [tourOffer,setTourOffer]=useState(false),
+    [tourStep,setTourStep]=useState(null),
     [advisoryAccepted,setAdvisoryAccepted]=useState(session["ward-planner-advisory-v1"]==="accepted");
+  const tourStepRef=useRef(null);tourStepRef.current=tourStep;
+  const markTourSeen=()=>{
+    try{store.runSync("INSERT OR REPLACE INTO onboarding (id,seen) VALUES (1,?)",1);}catch{}
+    setTourOffer(false);
+  };
+  const finishTour=()=>{markTourSeen();setTourStep(null);};
+  const startTour=()=>{if(liveMode||prompt)return;markTourSeen();setTourStep(0);};
   notifyAdvisoryAccepted=()=>setAdvisoryAccepted(true);
   ask = setPrompt;
   reload = () => {
@@ -2179,6 +2284,8 @@ function App() {
         "CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY,data TEXT NOT NULL)",
       );
       const row = store.getFirstSync("SELECT data FROM state WHERE id=1");
+      // Independent metadata table. Never touch the program state row.
+      try{store.execSync("CREATE TABLE IF NOT EXISTS onboarding (id INTEGER PRIMARY KEY,seen INTEGER NOT NULL)");const pref=store.getFirstSync("SELECT seen FROM onboarding WHERE id=1");setTourOffer(!row&&pref?.seen!==1);}catch{}
       const saved = row ? JSON.parse(row.data) : initial();
       if (!Array.isArray(saved.list) || !Array.isArray(saved.templates))
         throw Error("Invalid saved records");
@@ -2195,7 +2302,7 @@ function App() {
     reload();
     const listener = BackHandler.addEventListener(
       "hardwareBackPress",
-      () => !!goBack?.(),
+      () => {if(tourStepRef.current!==null){if(tourStepRef.current>0)setTourStep(v=>GuidedTour.back(v));else setTourStep(null);return true;}return !!goBack?.();},
     );
     return () => listener.remove();
   }, []);
@@ -2212,17 +2319,21 @@ function App() {
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
-          <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt}>
+          <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt||tourOffer||tourStep!==null}>
+          {tourOffer&&advisoryAccepted&&!liveMode&&tourStep===null&&<TourOffer locale={data.ui} begin={startTour} skip={markTourSeen}/>}
+          <TourReplayContext.Provider value={startTour}>
           <ScrollView
             ref={(r) => (root = r)}
             keyboardShouldPersistTaps="handled"
-            style={{flex:1,backgroundColor:liveMode==="night"?"#102d44":paper}}
+            style={{flex:1,display:tourStep===null?"flex":"none",backgroundColor:liveMode==="night"?"#102d44":paper}}
             contentContainerStyle={{ paddingBottom: liveMode?0:32,flexGrow:liveMode?1:0 }}
           >
             <Advisory>
               <Planner key={version} data={data} />
             </Advisory>
           </ScrollView>
+          </TourReplayContext.Provider>
+          {tourStep!==null&&<TourScreen locale={data.ui} step={tourStep} onBack={()=>setTourStep(v=>GuidedTour.back(v))} onNext={()=>{if(tourStep===GuidedTour.steps.length-1)finishTour();else setTourStep(v=>GuidedTour.next(v));}} onFinish={finishTour}/>}
           </UpdateProvider>
         ) : (
           <ActivityIndicator />

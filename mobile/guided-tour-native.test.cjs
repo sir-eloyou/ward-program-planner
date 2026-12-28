@@ -1,0 +1,131 @@
+const assert = require("node:assert/strict");
+const babel = require("@babel/core"),
+  React = require("react"),
+  test = require("react-test-renderer");
+global.IS_REACT_ACT_ENVIRONMENT = true;
+let App, saved, seen=0, programWrites=0;
+const mock = {
+  react: React,
+  "react-native": {
+    useWindowDimensions: () => ({ width: 390, height: 844 }),
+    View: "View",
+    Text: "Text",
+    Pressable: "Pressable",
+    TextInput: "TextInput",
+    ScrollView: "ScrollView",
+    Modal: "Modal",
+    Switch: "Switch",
+    Image: "Image",
+    StatusBar: "StatusBar",
+    ActivityIndicator: "ActivityIndicator",
+    BackHandler: { addEventListener: () => ({ remove() {} }) },
+    Alert: {
+      alert: (...args) => {
+        throw Error(args.join(" "));
+      },
+    },
+  },
+  "react-native-safe-area-context": {
+    SafeAreaView: "SafeAreaView",
+    SafeAreaProvider: "SafeAreaProvider",
+  },
+  "react-native-svg": { SvgXml: "SvgXml" },
+  "expo-font": { useFonts: () => [true] },
+  "expo-linear-gradient": { LinearGradient: "LinearGradient" },
+  "expo-crypto": { randomUUID: () => crypto.randomUUID() },
+  "expo-clipboard": { setStringAsync: async () => {} },
+  "expo-keep-awake": {
+    activateKeepAwakeAsync: async () => {},
+    deactivateKeepAwake() {},
+  },
+  "expo-sqlite": {
+    openDatabaseSync: () => ({
+      execSync() {},
+      getFirstSync(sql) {
+        if(sql.includes("onboarding"))return {seen};
+        return saved && { data: saved };
+      },
+      withTransactionSync: (fn) => fn(),
+      runSync(sql, s) {
+        if(sql.includes("onboarding")){seen=s;return;}
+        programWrites++;saved = s;
+      },
+    }),
+  },
+  expo: { registerRootComponent: (app) => (App = app) },
+  "@react-native-picker/picker": {
+    Picker: Object.assign(() => null, { Item: () => null }),
+  },
+  "@react-native-community/slider": "Slider",
+  "react-native-qrcode-svg": "QRCode",
+};
+function compile(path) {
+  const code = babel.transformFileSync(path, {
+    plugins: [
+      "@babel/plugin-transform-react-jsx",
+      "@babel/plugin-transform-modules-commonjs",
+    ],
+  }).code;
+  const exports = {};
+  new Function("require", "exports", code)(
+    (n) =>
+      mock[n] ||
+      (/\.(ttf|png|webp)$/.test(n)
+        ? 1
+        : /^expo-|^@react-native/.test(n)
+          ? {}
+          : require(n)),
+    exports,
+  );
+  return exports;
+}
+mock["./art"] = compile("art.js");
+compile("index.js");
+let tree;
+const act = test.act;
+function tap(label) {
+  let buttons = tree.root.findAllByType("Pressable");
+  if(["Dashboard","Programs","Templates","Settings"].includes(label)){
+    const toggle=buttons.find(b=>b.props.testID==="ward-menu-toggle");
+    if(toggle){act(()=>toggle.props.onPress());buttons=tree.root.findAllByType("Pressable");const item=buttons.find(b=>b.props.testID?.startsWith("ward-menu-option-")&&b.props.accessibilityLabel===label);assert.ok(item,"Missing menu route "+label);act(()=>item.props.onPress());return;}
+  }
+  let b = buttons.find((b) => b.props.accessibilityLabel === label);
+  if (!b) console.log(JSON.stringify(tree.toJSON()).slice(0, 350));
+  assert.ok(
+    b,
+    label +
+      " missing among " +
+      buttons.map((b) => b.props.accessibilityLabel).join(","),
+  );
+  act(() => {
+    b.props.onPress();
+  });
+}
+
+const create=()=>act(()=>{tree=test.create(React.createElement(App));});
+const found=id=>tree.root.findAll(n=>n.props.testID===id).length>0;
+const unmount=()=>act(()=>tree.unmount());
+const guideButton=label=>{
+  const guide=tree.root.findAll(n=>n.type==="View"&&n.props.testID==="ward-guided-tour")[0];
+  const button=guide.findAllByType("Pressable").filter(b=>b.props.accessibilityLabel===label).at(-1);
+  assert.ok(button,"Guide button absent "+label);
+  act(()=>button.props.onPress());
+};
+create();tap("Got it");assert.ok(found("ward-tour-offer"));
+tap("Start tour");assert.equal(seen,1);assert.equal(programWrites,0);
+for(const target of ["new","template","assignment","share","timer","attendance"]){
+  assert.ok(found("ward-tour-highlight-"+target),"Actual target missing "+target);
+  if(target==="assignment"){guideButton("Back");assert.ok(found("ward-tour-highlight-template"));guideButton("Next");assert.ok(found("ward-tour-highlight-assignment"));}
+  guideButton(target==="attendance"?"Finish":"Next");
+}
+assert.ok(!found("ward-guided-tour"));assert.equal(programWrites,0);
+tap("Sacrament Meeting");act(()=>tree.root.findAllByType("TextInput").find(n=>n.props.placeholder==="Not recorded").props.onChangeText("17"));
+const savedBefore=saved,writesBefore=programWrites;
+tap("Back");tap("Settings");tap("Replay guided tour");
+assert.ok(found("ward-tour-highlight-new"));guideButton("Skip");
+assert.equal(saved,savedBefore);assert.equal(programWrites,writesBefore);assert.equal(JSON.parse(saved).list[0].attendance,17);
+unmount();create();if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Got it"))tap("Got it");
+assert.ok(!found("ward-tour-offer"));unmount();
+saved=undefined;seen=0;create();if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Got it"))tap("Got it");
+assert.ok(found("ward-tour-offer"));tap("Skip");assert.equal(seen,1);unmount();create();assert.ok(!found("ward-tour-offer"));unmount();
+console.log("Native components: first-launch offer, actual six highlighted targets, Back, Finish, once, Settings replay, Skip, original record retention PASS");
