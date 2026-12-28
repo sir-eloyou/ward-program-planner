@@ -32,10 +32,7 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
-          script: |
-            for width in 320 390 768 1366; do
-              QA_WIDTH=$width python qa/compact-native-review.py || exit 1
-            done
+          script: python qa/compact-pinned-runner.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

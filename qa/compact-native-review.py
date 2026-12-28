@@ -31,6 +31,7 @@ tap('Synthetic Bea','member-second-saved')
 capture('compact-directory-many-'+str(width))
 # Confirm localized layout on the same two synthetic saved names.
 for current,language in [('English','Tagalog'),('Tagalog','Cebuano'),('Cebuano','Bikol (Bicolano)'),('Bikol (Bicolano)','English')]:
+ for _ in range(5):scroll(False)
  tap('— '+current,'lang-'+language,partial=True,scrollable=False)
  tap(language,'choose-'+language,scrollable=False)
  tap('Synthetic Bea','localized-'+language)
