@@ -34,7 +34,7 @@ css=source(oldcss)+"""
 html[data-ward-theme=dark] #root .wp-entry .wp-attendance-strip{background:#30475d;color:#bac9d9}
 html[data-ward-theme=dark] #root .wp-entry .wp-attendance-strip svg{color:#e7c575}
 html[data-ward-theme=dark] #root .wp-entry .wp-attendance-number{color:#eff4fb}
-@media(max-width:360px){#root .wp-entry .wp-attendance-strip{gap:4px;padding:4px 5px}#root .wp-entry .wp-attendance-strip svg{width:15px;height:15px;flex-basis:15px}#root .wp-entry .wp-attendance-number{font-size:1.25rem}}
+@media(max-width:480px){#root .wp-programs.wp-list .wp-entry{padding:7px;gap:8px}#root .wp-programs.wp-list .wp-entry .wp-desc{gap:3px}}\n@media(max-width:360px){#root .wp-entry .wp-attendance-strip{gap:4px;padding:4px 5px}#root .wp-entry .wp-attendance-strip svg{width:15px;height:15px;flex-basis:15px}#root .wp-entry .wp-attendance-number{font-size:1.25rem}}
 """
 newcss="ward-program-views-"+sha(css.encode())[:12]+".css";(A/newcss).write_text(css);newfiles.append(A/newcss)
 revision="ward-refresh-20261228-5"
