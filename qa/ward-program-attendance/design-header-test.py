@@ -11,7 +11,7 @@ class H(SimpleHTTPRequestHandler):
   if self.path.startswith('/api/apk-download-count'):
    data=b'{"status":"ok","counts":[{"tag":"v0.2.10-rn-preview.1","downloads":12}]}';self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(data);return
   return super().do_GET()
-server=ThreadingHTTPServer(('127.0.0.1',8823),H);threading.Thread(target=server.serve_forever,daemon=True).start();O='http://127.0.0.1:8812'
+server=ThreadingHTTPServer(('127.0.0.1',8823),H);threading.Thread(target=server.serve_forever,daemon=True).start();O='http://127.0.0.1:8823'
 def btn(p,name):return p.get_by_role('button',name=name,exact=True).first
 def ready(p):
  expect(p.locator('#android-download')).to_be_visible(timeout=30000)
