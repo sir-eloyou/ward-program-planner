@@ -121,8 +121,8 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
   const headerButtons=head.findAllByType("Pressable");assert.equal(headerButtons.length,3,"brand + globe + hamburger only");
   assert.ok(headerButtons.some(x=>x.props.testID==="ward-header-language"));assert.ok(!headerButtons.some(x=>x.props.accessibilityLabel==="Settings"));
   const footer=tree.root.findByProps({testID:"ward-native-footer-card"});assert(footer.findByProps({testID:"ward-footer-credit"}));
-  const creditStyle=footer.findByProps({testID:"ward-footer-credit"}).props.style;assert.equal(creditStyle.justifyContent,"center");
-  assert(footer.findByProps({testID:"ward-footer-privacy"}));assert.deepEqual(footer.findAllByType("Pressable").map(x=>x.props.accessibilityLabel),["angelobcaringal@gmail.com","GitHub project repository"]);
+  const creditStyle=footer.findByProps({testID:"ward-footer-credit"}).props.style;assert.equal(Object.assign({},...creditStyle).textAlign,"center");assert.equal(footer.props.style.alignItems,"center");
+  assert(footer.findByProps({testID:"ward-footer-privacy"}));assert.deepEqual(footer.findAllByType("Pressable").map(x=>x.props.accessibilityLabel),["Email angelobcaringal@gmail.com","GitHub project repository"]);
   await openNav();assert.equal(menuOptions()[0].props.accessibilityState.selected,true);
   assert.equal(menuOptions().filter(x=>x.props.accessibilityState.selected).length,1);
   const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-native-menu-modal");assert(modal);const panel=modal.findByProps({testID:"ward-native-menu-panel"});assert(panel.props.style.marginTop>=80,"menu must start below header + safe area");await act(async()=>modal.props.onRequestClose());assert.equal(menuOptions().length,0);
