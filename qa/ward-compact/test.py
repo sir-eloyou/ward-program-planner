@@ -30,6 +30,7 @@ with sync_playwright() as pw:
   start(p);btn(p,'Members').click();d=p.locator('.compact-directory');expect(d).to_be_visible()
   expect(d).to_contain_text('No saved names yet');snap(p,f'{w}-empty-directory',d)
   choose_member(p,'Synthetic Ada');expect(d.locator('.directory-row')).to_have_count(1)
+  row=d.locator('.directory-row').first;assert row.evaluate('(el)=>getComputedStyle(el).display')=='flex';a=row.locator('.directory-name').bounding_box();z=row.locator('.directory-name-action').bounding_box();assert abs(a['y']-z['y'])<8,'Name/remove not on same row'
   expect(d).to_contain_text('No assignments yet');assert d.bounding_box()['height']<390,'One-member card not content-height'
   snap(p,f'{w}-one-directory',d);choose_member(p,'Synthetic Bea');choose_member(p,'Synthetic Chris')
   expect(d.locator('.directory-row')).to_have_count(3);snap(p,f'{w}-many-directory',d)
@@ -42,6 +43,7 @@ with sync_playwright() as pw:
   sel=picker.get_by_role('combobox');expect(sel).to_have_value('match');assert sel.locator('option').count()==5
   search=picker.get_by_role('searchbox');height=picker.bounding_box()['height'];search.fill('Spirit');results=picker.locator('.hymn-floating-results');expect(results).to_be_visible()
   assert abs(picker.bounding_box()['height']-height)<3,'Search results shifted editor layout'
+  assert results.evaluate('(el)=>getComputedStyle(el).position')=='absolute'
   snap(p,f'{w}-hymn-floating',search)
   search.press('Escape');expect(results).to_have_count(0)
   search.fill('Spirit');search.press('ArrowDown');expect(p.locator(':focus')).to_have_class('hymnResult')

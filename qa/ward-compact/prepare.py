@@ -32,7 +32,12 @@ c=(Q/'compact.css').read_text();cssname='ward-compact-'+hashlib.sha256(c.encode(
 oldmarker='ward-refresh-20261228-1';marker='ward-compact-review-20261228-1'
 h=P/'index.html';html=h.read_text();assert oldmarker in html
 (O/'before-index.html').write_text(html)
-html=html.replace(oldmarker,marker).replace(old.name,newname).replace('</head>','<link rel="stylesheet" href="/assets/'+cssname+'"></head>');h.write_text(html)
+html=html.replace(oldmarker,marker).replace(old.name,newname)
+style='<link rel="stylesheet" crossorigin href="/assets/index-DF-UVCUi.css">'
+assert html.count(style)==1
+html=html.replace(style,style+'\n<link rel="stylesheet" href="/assets/'+cssname+'">')
+assert cssname in html
+h.write_text(html)
 sw=P/'sw.js';v=sw.read_text().replace(oldmarker,marker).replace(old.name,newname)
 d=re.search(r'const assets=(\[.*?\])\n',v).group(1);assets=json.loads(d);assets.append('/assets/'+cssname)
 sw.write_text(v.replace(d,json.dumps(assets,separators=(',',':'))))
