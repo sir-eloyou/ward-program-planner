@@ -2513,6 +2513,7 @@ module.exports = function planner(runtime) {
                     t.ui===3&&n.jsx("small",{className:"fieldHelp",children:bikolDraft.strings.draftReviewNotice+" "+F("Program language follows Bikol when no output language is explicitly chosen.")+" "+F("Saved custom text and hymn titles stay unchanged.")}),
                     ct(`read`, tt[0]),
                     ct(`print`, tt[2]),
+                    n.jsx(runtime.UpdatePanel,{locale:t.ui}),
                     n.jsx(`p`, {
                       children: F(
                         `Programs stay on this device. Clearing app data erases them. Keep backups private.|Nasa app lamang ang mga programa. Mabubura kapag nilinis ang data. Ingatan ang backup.|Dinhi lang sa app ang programa. Mapapas kon limpyohan ang data. Ampingi ang backup.`,

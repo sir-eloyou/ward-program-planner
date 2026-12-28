@@ -19,6 +19,7 @@ const run = {
   v: "symbol",
   k: "language",
   Design: "design",
+  UpdatePanel: "update-settings",
   // Plain host adapter test: actual native component tree/geometry is covered
   // separately in responsive-hymns and the real Android emulator tests.
   PreviewTools: ({share,print,t})=>React.createElement("div",null,

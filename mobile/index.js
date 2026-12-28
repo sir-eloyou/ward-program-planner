@@ -18,6 +18,8 @@ import {
   ActivityIndicator,
   AccessibilityInfo,
   AppState,
+  NativeModules,
+  NativeEventEmitter,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -27,6 +29,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import Slider from "@react-native-community/slider";
 import * as Crypto from "expo-crypto";
+import * as Application from "expo-application";
 import * as Clipboard from "expo-clipboard";
 import * as Awake from "expo-keep-awake";
 import * as Nav from "expo-navigation-bar";
@@ -39,6 +42,9 @@ import { serializeDocument, offlineLink, secureProgramLink } from "./share-link"
 import { hourglassSvg } from "./countdown";
 import QR from "react-native-qrcode-svg";
 import { symbols, logo, original } from "./art";
+const UpdateCheck=require("./update-check.cjs");
+const InstalledNotes=require("./update-notes.json");
+const UPDATE_RUNTIME=UpdateCheck.runtimeCurrent(Application);
 const navy = "#153650",
   ink = "#173651",
   blue = "#195176",
@@ -88,6 +94,7 @@ const Night = React.createContext(false),
   Submit = React.createContext(null),
   LiveLayout = React.createContext({mode:null,setMode:()=>{}});
 let root,
+  notifyAdvisoryAccepted,
   goBack,
   reload,
   ask,
@@ -178,6 +185,232 @@ function Dialog({ children, close, accessibilityLabel, testID }) {
       </View>
     </Modal>
   );
+}
+// Update state is isolated from the user's program database and backups.
+const UpdateContext=React.createContext(null);
+const updateStrings={
+ title:["App updates","Mga update ng app","Mga update sa app","Mga update kan app"],
+ version:["App version","Bersyon ng app","Bersyon sa app","Bersyon kan app"],
+ build:["Build","Build","Build","Build"],
+ check:["Check for updates","Tingnan ang mga update","Susiha ang mga update","Hilingon an mga update"],
+ checking:["Checking for updates…","Tinitingnan ang mga update…","Gisusi ang mga update…","Hinihiling an mga update…"],
+ none:["You're up to date.","Napapanahon ang app mo.","Bag-o ang bersyon sa imong app.","Bago na an bersyon kan app mo."],
+ offline:["Couldn't check. Check your connection and try again.","Hindi makapag-check. Suriin ang internet at subukan muli.","Wala masusi. Susiha ang internet ug sulayi pag-usab.","Dai nakapag-check. Hilingon an internet asin probaron giraray."],
+ "rate-limited":["Update service is busy. Try again later.","Abala ang update service. Subukan muli mamaya.","Busy ang update service. Sulayi unya.","Busy an update service. Probaron giraray sa maabot na oras."],
+ unavailable:["Update information is unavailable right now.","Hindi available ang impormasyon ng update.","Dili magamit ang impormasyon sa update karon.","Dai pa makukua an impormasyon kan update."],
+ invalid:["Update information could not be verified.","Hindi ma-verify ang impormasyon ng update.","Wala makumpirma ang impormasyon sa update.","Dai napatunayan an impormasyon kan update."],
+ available:["Update available","May bagong update","Adunay bag-ong update","May bag-ong update"],
+ newVersion:["New version","Bagong bersyon","Bag-ong bersyon","Bag-ong bersyon"],
+ download:["Update now","I-update ngayon","I-update karon","I-update ngunyan"],
+ browser:["Open official download","Buksan ang opisyal na download","Ablihi ang opisyal nga download","Buksan an opisyal na download"],
+ downloading:["Downloading update…","Dina-download ang update…","Gi-download ang update…","Dina-download an update…"],
+ verifying:["Verifying downloaded APK…","Bine-verify ang APK…","Gisusi ang APK…","Pinapatunayan an APK…"],
+ cancelled:["Download cancelled.","Kinansela ang download.","Gikansela ang download.","Kinansela an download."],
+ cancelling:["Cancelling…","Kinakansela…","Gikansela…","Kinakansela…"],
+ cancel:["Cancel download","Kanselahin ang download","Kanselahon ang download","Kanselahon an download"],
+ permission:["Allow installation","Payagan ang installation","Tugoti ang pag-install","Tugutan an pag-install"],
+ permissionHelp:["Android requires permission to install updates from this app. Tap Allow installation, then choose Allow from this source.","Kailangan ng pahintulot ng Android para mag-install mula sa app na ito. Piliin ang Allow installation, pagkatapos ay Allow from this source.","Kinahanglan sa Android ang permiso sa pag-install gikan sa app. Pindota ang Allow installation ug Allow from this source.","Kaipuhan nin tugot sa Android para mag-install hali sa app na ini. Pindoton an Allow installation, tapos Allow from this source."],
+ ready:["Verified update ready to install.","Na-verify na ang update at handa nang i-install.","Na-verify na ang update ug andam i-install.","Napatunayan na an update asin andam nang i-install."],
+ install:["Install update","I-install ang update","I-install ang update","I-install an update"],
+ installer:["Android installer opened. Confirm installation on your device.","Bukas na ang Android installer. Kumpirmahin ang installation sa device.","Naablihan ang Android installer. Kumpirmaha ang pag-install sa device.","Bukas na an Android installer. Kumpirmahon an pag-install sa device."],
+ network:["Couldn't download the update. Try again or use the official browser download.","Hindi ma-download ang update. Subukan muli o gamitin ang opisyal na browser download.","Wala ma-download ang update. Sulayi pag-usab o gamita ang opisyal nga browser download.","Dai na-download an update. Probaron giraray o gamiton an opisyal na browser download."],
+ integrity:["The APK could not be verified. Do not install it.","Hindi ma-verify ang APK. Huwag itong i-install.","Wala ma-verify ang APK. Ayaw kini i-install.","Dai napatunayan an APK. Dai ini i-install."],
+ storage:["Not enough space for the verified update. Free some storage and try again.","Kulang ang storage para sa update. Magbakante at subukan muli.","Kulang ang storage para sa update. Pagbakante ug sulayi pag-usab.","Kulang an storage para sa update. Magbakante asin probaron giraray."],
+ installerError:["Android installer unavailable. Use the official browser download.","Hindi available ang Android installer. Gamitin ang opisyal na browser download.","Dili magamit ang Android installer. Gamita ang opisyal nga browser download.","Dai magamit an Android installer. Gamiton an opisyal na browser download."],
+ later:["Later","Mamaya","Unya","Sa maabot na oras"],
+ close:["Close","Isara","Sirad-i","Isara"],
+ notes:["What's new","Mga bagong pagbabago","Bag-ong mga kausaban","Bag-ong mga pagbabago"],
+ installed:["You're using the new version","Naka-install na ang bagong bersyon","Naka-install na ang bag-ong bersyon","Naka-install na an bag-ong bersyon"],
+ details:["The APK is downloaded and verified first. Android asks you to confirm installation.","Dina-download at bine-verify muna ang APK. Hihingi ang Android ng kumpirmasyon bago mag-install.","Gi-download ug gi-verify una ang APK. Mangayo ang Android og kumpirmasyon sa pag-install.","Dina-download asin pinapatunayan muna an APK. Mahagad an Android nin kumpirmasyon bago mag-install."],
+ fallback:["English release notes","English na release notes","English nga release notes","English na release notes"],
+ cached:["Previously verified update","Na-verify na update dati","Na-verify na update kaniadto","Dating na-verify na update"],
+ openFailed:["Couldn't open the download link.","Hindi mabuksan ang download link.","Dili maablihan ang download link.","Dai mabuksan an download link."],
+};
+const updateLanguages=["en","tl","ceb","bik"];
+const ulabel=(key,locale)=>updateStrings[key]?.[locale]||updateStrings[key]?.[0]||"";
+let updateDb;
+function loadUpdatePrefs(current){
+ if(!current||process.env.NODE_ENV==="test")return UpdateCheck.emptyPrefs();
+ try{
+  updateDb??=DB.openDatabaseSync("ward-update-preferences.db");
+  updateDb.execSync("CREATE TABLE IF NOT EXISTS prefs (id INTEGER PRIMARY KEY,data TEXT NOT NULL)");
+  const row=updateDb.getFirstSync("SELECT data FROM prefs WHERE id=1");
+  return UpdateCheck.readPrefs(row?.data,current);
+ }catch{return UpdateCheck.emptyPrefs();}
+}
+function saveUpdatePrefs(value){
+ if(process.env.NODE_ENV==="test")return;
+ try{
+  updateDb??=DB.openDatabaseSync("ward-update-preferences.db");
+  updateDb.execSync("CREATE TABLE IF NOT EXISTS prefs (id INTEGER PRIMARY KEY,data TEXT NOT NULL)");
+  updateDb.runSync("INSERT OR REPLACE INTO prefs (id,data) VALUES (1,?)",JSON.stringify(value));
+ }catch{/* Update checking must never block or damage the planner. */}
+}
+function NoteList({notes,locale}){
+ if(!notes)return null;
+ const lang=updateLanguages[locale]||"en",items=notes[lang]||notes.en||[];
+ return <View style={{gap:8,width:"100%"}}>
+   {lang!=="en"&&!notes[lang]&&<Text style={[base,{fontSize:13,color:"#526d7d"}]}>{ulabel("fallback",locale)}</Text>}
+   {items.map((item,i)=><View key={i} style={{flexDirection:"row",alignItems:"flex-start",gap:8}}><Text accessible={false} style={[base,{color:blue}]}>•</Text><Text style={[base,{flex:1,lineHeight:22}]}>{item}</Text></View>)}
+ </View>;
+}
+function UpdateOffer({offer,locale,download,insideModal=false,cached=false}){
+ const controller=useContext(UpdateContext);const transfer=controller?.transfer?.tag===offer?.tag?controller.transfer:null;
+ if(!offer)return null;
+ return <View testID="ward-update-offer" style={insideModal?{gap:10,width:"100%"}:[box,{gap:10,borderColor:"#82a8bf",backgroundColor:"#f5faff"}]}>
+  <View style={{flexDirection:"row",alignItems:"center",gap:10}}>
+   <View accessible={false} importantForAccessibility="no-hide-descendants" style={{backgroundColor:"#e2edf4",borderRadius:10,padding:10}}><Glyph name="download" color={blue} size={24}/></View>
+   <View style={{flex:1,minWidth:0,gap:2}}>
+    <Text style={[base,{fontFamily:"SourceBold",fontSize:18,lineHeight:23}]}>{ulabel(cached?"cached":"available",locale)}</Text>
+    <Text style={[base,{fontFamily:"SourceSemibold"}]}>{ulabel("newVersion",locale)} {offer.versionName} · {(offer.apk.size/1000000).toFixed(1)} MB</Text>
+   </View>
+  </View>
+  <Text style={[base,{fontFamily:"SourceBold"}]}>{ulabel("notes",locale)}</Text>
+  <NoteList notes={offer.notes} locale={locale}/>
+  <Text style={[base,{fontSize:14,lineHeight:20,color:"#526d7d"}]}>{ulabel("details",locale)}</Text>
+  {transfer&&["downloading","verifying","cancelling"].includes(transfer.stage)?<View style={{gap:9}}>
+    <Text accessibilityLiveRegion="polite" style={[base,{fontFamily:"SourceBold"}]}>{ulabel(transfer.stage,locale)}</Text>
+    {transfer.stage==="downloading"&&<>
+      <Text style={base}>{Math.floor(Math.min(100,100*transfer.received/Math.max(1,transfer.total)))}% · {(transfer.received/1000000).toFixed(1)} / {(transfer.total/1000000).toFixed(1)} MB</Text>
+      <View testID="ward-update-progress" accessibilityRole="progressbar" accessible accessibilityValue={{min:0,max:100,now:Math.floor(Math.min(100,100*transfer.received/Math.max(1,transfer.total)))}} style={{height:8,borderRadius:4,backgroundColor:"#dbe4ea",overflow:"hidden"}}><View style={{height:8,width:Math.floor(Math.min(100,100*transfer.received/Math.max(1,transfer.total)))+"%",backgroundColor:blue}}/></View>
+    </>}
+    <Action outline label={ulabel("cancel",locale)} disabled={transfer.stage==="cancelling"} onPress={controller.cancelDownload}/>
+  </View>:transfer?.stage==="permission"?<View style={{gap:8}}><Text style={base}>{ulabel("permissionHelp",locale)}</Text><Action label={ulabel("permission",locale)} onPress={controller.allowInstallation}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
+  transfer&&["ready","installer"].includes(transfer.stage)?<View style={{gap:8}}><Text accessibilityLiveRegion="polite" style={base}>{ulabel(transfer.stage,locale)}</Text><Action label={ulabel("install",locale)} onPress={controller.installReady}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
+  transfer?.stage==="integrity"?<Text accessibilityLiveRegion="polite" style={[base,{color:"#9c2c2c",fontFamily:"SourceBold"}]}>{ulabel("integrity",locale)}</Text>:
+  <View style={{gap:8}}>{transfer&&<Text accessibilityLiveRegion="polite" style={base}>{ulabel(transfer.stage,locale)}</Text>}
+   <Action label={ulabel("download",locale)} glyph="download" onPress={()=>download(offer,locale)}/>
+   {transfer&&["network","installerError"].includes(transfer.stage)&&<Action outline label={ulabel("browser",locale)} onPress={()=>controller.browserDownload(offer,locale)}/>}
+  </View>}
+ </View>;
+}
+function UpdatePanel({locale}){
+ const updates=useContext(UpdateContext);
+ if(!updates)return null;
+ const {current,prefs,status,checking,check,showNotes,download,installedNotes}=updates;
+ const message=status==="update"||status==="idle"?null:ulabel(status,locale);
+ return <View testID="ward-update-settings" style={[box,{gap:12,backgroundColor:"#f7fafb",borderColor:"#afc2ce"}]}>
+   <Text style={[heading,{fontSize:20}]}>{ulabel("title",locale)}</Text>
+   <View style={{gap:3,padding:10,borderRadius:8,borderWidth:1,borderColor:border,backgroundColor:"white"}}>
+    <Text testID="ward-installed-version" style={[base,{fontFamily:"SourceBold",fontSize:18}]}>{ulabel("version",locale)} {current?.versionName||"—"}</Text>
+    {!!current&&<Text style={[base,{fontSize:14,color:"#526d7d"}]}>{ulabel("build",locale)} {current.versionCode}</Text>}
+   </View>
+   <Action label={ulabel(checking?"checking":"check",locale)} glyph="globe" outline disabled={checking||!current||["downloading","verifying","cancelling"].includes(updates.transfer?.stage)} onPress={()=>check(false)}/>
+   {!!installedNotes&&<Action label={ulabel("notes",locale)} glyph="book-open" outline onPress={showNotes}/>}
+   {checking?<View style={row}><ActivityIndicator color={blue}/><Text style={base}>{ulabel("checking",locale)}</Text></View>:!!message&&<Text accessibilityLiveRegion="polite" style={[base,{fontSize:14,lineHeight:20,color:"#526d7d"}]}>{message}</Text>}
+   {prefs.offer&&<UpdateOffer offer={prefs.offer} locale={locale} download={download} cached={status!=="update"}/>}
+ </View>;
+}
+function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promptActive}){
+ const current=UPDATE_RUNTIME;
+ const installedNotes=UpdateCheck.validInstalledNotes(InstalledNotes,current);
+ const [prefs,setPrefs]=useState(()=>loadUpdatePrefs(current));
+ const prefsRef=useRef(prefs),inFlight=useRef(false),active=useRef(true);
+ const [status,setStatus]=useState("idle"),[checking,setChecking]=useState(false);
+ const [showInstalled,setShowInstalled]=useState(()=>!!installedNotes&&prefs.seenWhatsNewCode<current.versionCode);
+ const [offerPending,setOfferPending]=useState(null),[showOffer,setShowOffer]=useState(false);
+ const installer=NativeModules?.WardUpdateInstaller;
+ const [transfer,setTransfer]=useState(null),transferRef=useRef(null),permissionReturn=useRef(false),conductingRef=useRef(conducting);
+ conductingRef.current=conducting;
+ const updateTransfer=next=>{transferRef.current=next;setTransfer(next);};
+ const locale=localeSource?.ui||0;
+ const writePrefs=next=>{prefsRef.current=next;setPrefs(next);saveUpdatePrefs(next);};
+ const dismissInstalled=()=>{if(current)writePrefs({...prefsRef.current,seenWhatsNewCode:current.versionCode});setShowInstalled(false);};
+ const check=async(automatic)=>{
+  if(!current||inFlight.current)return;
+  inFlight.current=true;setChecking(true);
+  // Set attempt timestamp before the network request, including rate limits/offline.
+  writePrefs({...prefsRef.current,lastAttemptAt:Date.now()});
+  const result=await UpdateCheck.checkForUpdate({current,digestText:text=>Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,text)});
+  if(!active.current){inFlight.current=false;return;}
+  const applied=UpdateCheck.applyCheck(prefsRef.current,result,{automatic:false});
+  writePrefs(applied.prefs);setStatus(result.status);setChecking(false);inFlight.current=false;
+  if(automatic&&result.status==="update"&&result.offer.versionCode>prefsRef.current.lastPromptedCode)setOfferPending(result.offer);
+ };
+ useEffect(()=>{
+  active.current=true;
+  // Actual native startup only; tests inject a fake transport on manual check.
+  const timer=process.env.NODE_ENV==="test"||!current||!UpdateCheck.startupDue(prefsRef.current)?null:setTimeout(()=>check(true),1800);
+  return ()=>{active.current=false;if(timer)clearTimeout(timer);};
+ },[]);
+ const allowNotice=advisoryAccepted&&!conducting&&!promptActive;
+ useEffect(()=>{
+  if(allowNotice&&!showInstalled&&offerPending&&!showOffer){
+   // Mark this version as shown only when it can actually be displayed.
+   writePrefs({...prefsRef.current,lastPromptedCode:offerPending.versionCode});
+   setOfferPending(null);setShowOffer(true);
+  }
+ },[allowNotice,showInstalled,offerPending,showOffer]);
+ const errorStage=error=>error?.code==="E_INTEGRITY"?"integrity":error?.code==="E_STORAGE"?"storage":error?.code==="E_CANCELLED"?"cancelled":error?.code==="E_INSTALLER"?"installerError":"network";
+ const installReady=async()=>{
+  const previous=transferRef.current;if(!previous||!installer)return;
+  if(conductingRef.current||AppState?.currentState==="background"){updateTransfer({...previous,stage:"ready"});return;}
+  try{
+   const result=await installer.requestInstall();
+   if(result==="permission-required")updateTransfer({...previous,stage:"permission"});
+   else if(result==="installer-opened"){updateTransfer({...previous,stage:"installer"});setShowOffer(false);}
+   else updateTransfer({...previous,stage:"installerError"});
+  }catch(e){updateTransfer({...previous,stage:errorStage(e)});}
+ };
+ const download=async(offer,language)=>{
+  const valid=UpdateCheck.validManifest(offer,current);
+  if(!valid||Date.now()-prefsRef.current.cachedAt>UpdateCheck.CACHE_MAX_AGE_MS){setStatus("invalid");setShowOffer(false);return;}
+  if(transferRef.current&&["downloading","verifying","cancelling"].includes(transferRef.current.stage))return;
+  const next={tag:valid.tag,stage:"downloading",received:0,total:valid.apk.size};
+  if(!installer){updateTransfer({...next,stage:"installerError"});return;}
+  updateTransfer(next);
+  try{await installer.download(valid);if(transferRef.current?.stage==="cancelling"){await installer.discard();updateTransfer({...next,stage:"cancelled"});return;}
+   updateTransfer({...next,received:next.total,stage:"ready"});await installReady();
+  }catch(e){updateTransfer({...next,stage:errorStage(e)});}
+ };
+ const cancelDownload=async()=>{
+  const p=transferRef.current;if(!p||!installer)return;
+  updateTransfer({...p,stage:"cancelling"});
+  try{await installer.cancel();}catch{updateTransfer({...p,stage:"cancelled"});}
+ };
+ const discardDownload=async()=>{
+  permissionReturn.current=false;
+  if(installer)try{await installer.discard();}catch{}
+  updateTransfer(null);setShowOffer(false);
+ };
+ const allowInstallation=async()=>{
+  const p=transferRef.current;if(!p||p.stage!=="permission"||!installer)return;
+  permissionReturn.current=true;
+  try{await installer.openInstallPermission();}catch(e){permissionReturn.current=false;updateTransfer({...p,stage:errorStage(e)});}
+ };
+ const browserDownload=async(offer,language)=>{
+  const valid=UpdateCheck.validManifest(offer,current);
+  if(!valid||Date.now()-prefsRef.current.cachedAt>UpdateCheck.CACHE_MAX_AGE_MS||transferRef.current?.stage==="integrity")return;
+  try{await Linking.openURL(valid.apk.url);setShowOffer(false);}catch{Alert.alert(ulabel("openFailed",language));}
+ };
+ useEffect(()=>{
+  if(!installer||typeof NativeEventEmitter!=="function")return;
+  const e=new NativeEventEmitter(installer);
+  const sub=e.addListener("WardUpdateProgress",event=>{
+    const p=transferRef.current;if(!p||!["downloading","verifying"].includes(p.stage))return;
+    const received=Number(event.receivedBytes),total=Number(event.totalBytes);
+    if(!Number.isFinite(received)||!Number.isFinite(total)||received<0||total!==p.total||received>total)return;
+    updateTransfer({...p,received,stage:event.stage==="verifying"?"verifying":"downloading"});
+  });
+  const appSub=AppState?.addEventListener?.("change",state=>{
+    if(state==="active"&&permissionReturn.current){permissionReturn.current=false;installReady();}
+  });
+  return ()=>{sub.remove();appSub?.remove();};
+ },[]);
+ const ctx={current,prefs,status,checking,check,showNotes:()=>setShowInstalled(true),download,installedNotes,transfer,cancelDownload,discardDownload,allowInstallation,installReady,browserDownload};
+ return <UpdateContext.Provider value={ctx}>
+  {children}
+  {allowNotice&&showInstalled&&installedNotes&&<Dialog testID="ward-whats-new-dialog" accessibilityLabel={ulabel("notes",locale)} close={dismissInstalled}>
+    <Text style={heading}>{ulabel("notes",locale)}</Text>
+    <Text style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{ulabel("installed",locale)} · {current.versionName}</Text>
+    <NoteList notes={installedNotes} locale={locale}/>
+    <Action label={ulabel("close",locale)} onPress={dismissInstalled}/>
+  </Dialog>}
+  {allowNotice&&!showInstalled&&showOffer&&prefs.offer&&<Dialog testID="ward-update-notice-dialog" accessibilityLabel={ulabel("available",locale)} close={()=>{if(!transferRef.current||!["downloading","verifying","cancelling"].includes(transferRef.current.stage))setShowOffer(false);}}>
+    <UpdateOffer offer={prefs.offer} locale={locale} download={download} insideModal/>
+    {!(transfer&&["downloading","verifying","cancelling","permission","ready","installer"].includes(transfer.stage))&&<Action label={ulabel("later",locale)} outline onPress={()=>setShowOffer(false)}/> }
+  </Dialog>}
+ </UpdateContext.Provider>;
 }
 function Lang({ value, label, onSelect }) {
   const [show, set] = useState(false),
@@ -1897,6 +2130,7 @@ const doc = {
 };
 const runtime = {
   LiveCountdown,
+  UpdatePanel,
   Design,
   PreviewTools,
   AttendanceSummary,
@@ -1917,7 +2151,7 @@ const runtime = {
   prompt: (title) => new Promise((resolve) => ask({ title, resolve })),
   sessionStorage: {
     getItem: (k) => session[k],
-    setItem: (k, v) => (session[k] = v),
+    setItem: (k, v) => { session[k]=v; if(k==="ward-planner-advisory-v1"&&v==="accepted")notifyAdvisoryAccepted?.(); },
   },
   S: {
     table: () => ({
@@ -1964,7 +2198,9 @@ function App() {
     [prompt, setPrompt] = useState(),
     [input, change] = useState(""),
     [version, bump] = useState(0),
-    [liveMode,setLiveMode]=useState(null);
+    [liveMode,setLiveMode]=useState(null),
+    [advisoryAccepted,setAdvisoryAccepted]=useState(session["ward-planner-advisory-v1"]==="accepted");
+  notifyAdvisoryAccepted=()=>setAdvisoryAccepted(true);
   ask = setPrompt;
   reload = () => {
     try {
@@ -2006,6 +2242,7 @@ function App() {
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
+          <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt}>
           <ScrollView
             ref={(r) => (root = r)}
             keyboardShouldPersistTaps="handled"
@@ -2016,6 +2253,7 @@ function App() {
               <Planner key={version} data={data} />
             </Advisory>
           </ScrollView>
+          </UpdateProvider>
         ) : (
           <ActivityIndicator />
         )}
