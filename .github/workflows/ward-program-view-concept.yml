@@ -1,0 +1,32 @@
+name: Ward Planner web Programs and Calendar design concepts ONLY
+on:
+  push:
+    branches: [review/ward-web-program-layout-concept]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve original approved website fonts only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/17982355058/zip" -o approved-web.zip
+          echo 'afbdbb310c5d0ec7636a731543c8102aa3616ce629d00ebd5a7a0ebaa9122746  approved-web.zip' | sha256sum -c -
+          unzip -p approved-web.zip '*/public/assets/lora-latin-500-normal-D8k_ACtk.woff2' > qa/ward-program-view-concept/lora.woff2
+          unzip -p approved-web.zip '*/public/assets/source-sans-3-latin-wght-normal-B9mb3m04.woff2' > qa/ward-program-view-concept/source.woff2
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python qa/ward-program-view-concept/render.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-program-layout-concept-screens
+          path: concept-evidence/
