@@ -582,7 +582,10 @@ def nav_offline(engine):
  page.wait_for_function("(async()=>{const r=await navigator.serviceWorker.getRegistration();return r.active?.state==='activated'&&navigator.serviceWorker.controller===r.active})()",timeout=30000)
  page.wait_for_function("caches.keys().then(a=>a.some(x=>x.startsWith('ward-bikol-nav-'))&&!a.includes('ward-bikol-planner-37e75b7d3007'))",timeout=30000)
  page.close();c.set_offline(True);page=c.new_page();page.goto(ORIGIN,wait_until="domcontentloaded")
- if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
+ # A new tab has a new sessionStorage; the real advisory remains intact.
+ got=page.locator(".planner-advisory").get_by_role("button",name="Got it",exact=True)
+ expect(got).to_be_visible(timeout=20000);got.click()
+ expect(page.locator(".planner-advisory")).to_have_count(0)
  expect(page.locator(".ward-mobile-nav-toggle")).to_be_visible(timeout=15000)
  expect(page.get_by_role("button",name=re.compile("QA Saved Before Mobile Nav"))).to_be_visible()
  page.locator(".ward-mobile-nav-toggle").click()
