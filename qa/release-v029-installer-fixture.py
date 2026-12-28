@@ -75,7 +75,10 @@ def wait_text(caption,suffix,limit=45,partial=False):
 def foreground():
  return '\n'.join(x for x in sh('dumpsys','activity','activities').splitlines() if 'mResumedActivity' in x or 'topResumedActivity' in x)
 start_home('out/Ward-Update-QA-FIXTURE.apk',W,H,1)
-wait_text('Update available','available-notice')
+try:wait_text('Update available','available-notice',limit=9)
+except AssertionError:
+ print('QA auto notice not observed; app log:',sh('logcat','-d','-s','ReactNativeJS:V','AndroidRuntime:E')[-15000:],flush=True)
+ raise
 # Same-package older fixture uses fake manifest metadata only, real official APK URL.
 assert 'versionName=0.2.7' in sh('dumpsys','package',pkg)
 # Native policy checks executed against the true Kotlin module before notice.
