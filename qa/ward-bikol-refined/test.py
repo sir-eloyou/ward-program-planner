@@ -276,6 +276,9 @@ def locale_precedence(engine):
   expect(page.locator(".panel.settings select").nth(1)).to_have_value("3")
   page.locator(".panel.settings select").nth(1).select_option("0")
   page.locator(".panel.settings select").nth(2).select_option("0")
+  # P() uses async Dexie writes; wait for committed actual record before
+  # verifying reload persistence, rather than race an immediate navigation.
+  page.wait_for_function("""()=>new Promise(resolve=>{const req=indexedDB.open("ward-planner");req.onerror=()=>resolve(false);req.onsuccess=()=>{const db=req.result;const tx=db.transaction("state","readonly");const get=tx.objectStore("state").get(1);get.onerror=()=>resolve(false);get.onsuccess=()=>{const a=get.result;resolve(a?.read===0&&a?.print===0&&a?.outputLanguageExplicit?.read===true&&a?.outputLanguageExplicit?.print===true)};tx.oncomplete=()=>db.close()}})""",timeout=20000)
   page.reload(wait_until="domcontentloaded")
   expect(page.locator("header .brand")).to_be_visible()
   route_button(page,"Mga setting").click()
