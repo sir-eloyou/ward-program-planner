@@ -7,6 +7,7 @@ const fs = require("node:fs");
 let App, saved, captured=[];
 const output = process.env.PDF_CAPTURE_DIR || "../live-qa/rn-html";
 fs.mkdirSync(output,{recursive:true});
+let tourSeen=0;
 const mock = {
   react: React,
   "react-native": {
@@ -44,11 +45,13 @@ const mock = {
   "expo-sqlite": {
     openDatabaseSync: () => ({
       execSync() {},
-      getFirstSync() {
+      getFirstSync(sql) {
+        if(sql.includes("onboarding"))return {seen:tourSeen||0};
         return saved && { data: saved };
       },
       withTransactionSync: (fn) => fn(),
-      runSync(_, s) {
+      runSync(sql, s) {
+        if(sql.includes("onboarding")){tourSeen=s;return;}
         saved = s;
       },
     }),
@@ -117,7 +120,7 @@ function field(label) {
 }
 (async()=>{
  await act(async()=>{tree=test.create(React.createElement(App));});
- await press("Got it");await press("Sacrament Meeting");
+ if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Skip for now"))await press("Skip for now");else if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Got it"))await press("Got it");await press("Sacrament Meeting");
  const frames=require("./design").frames,marks=require("./design").marks;
  const rows=[];
  for(let i=0;i<7;i++){
