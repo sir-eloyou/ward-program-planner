@@ -418,6 +418,7 @@ def attendance_design(engine):
    b("Delete").click()
    expect(page.locator(".entry")).to_have_count(before-1)
   b("Sacrament Meeting").click();page.get_by_label("Title",exact=True).fill("QA Attendance Blank")
+  page.get_by_label("Date",exact=True).fill("2030-01-06")
   expect(page.locator(".attendance-field input")).to_have_value("")
   b("Back").click()
   expect(page.locator(".attendance-overview")).to_contain_text("0/1")
@@ -450,6 +451,9 @@ def attendance_design(engine):
   menu(3);snapshot(12,1,1,"after-Bikol")
   expect(page.locator(".attendance-heading")).to_contain_text("Kabuuan kan pagtambong")
   expect(page.locator(".attendance-recorded-note")).to_have_text("Narehistro na an gabos na programa")
+  entry=page.locator(".entry").filter(has_text="QA Attendance Blank").first
+  expect(entry.locator(".day")).to_contain_text("Ene")
+  expect(entry).to_contain_text("Domingo")
   page.reload(wait_until="domcontentloaded")
   expect(b("Panginot na pahina")).to_be_visible();snapshot(12,1,1,"after-reload")
   assert not errors,errors

@@ -23,6 +23,10 @@ new='''ht.length>0&&(()=>{const recorded=ht.filter(program=>attendanceValue(prog
  ]})
 ]})})()'''
 modified=modified[:start]+new+modified[end:]
+# Use the same explicit Bikol date vocabulary for the existing list card.
+for old,new in [('e.day&&r.toLocaleString(i[t.ui],{month:`short`})','e.day&&(t.ui===3?(gt(e,3).split(" ")[2]||"").slice(0,3):r.toLocaleString(i[t.ui],{month:`short`}))'),('e.day&&r.toLocaleString(i[t.ui],{weekday:`long`})','e.day&&(t.ui===3?gt(e,3).split(",")[0]:r.toLocaleString(i[t.ui],{weekday:`long`}))')]:
+ assert modified.count(old)==1,(old,modified.count(old))
+ modified=modified.replace(old,new)
 needle='"Preview controls":'
 assert modified.count(needle)==1
 modified=modified.replace(needle,'"Programs recorded":"Mga programang narehistro","No programs recorded yet":"Mayo pang narehistro na programa","All programs recorded":"Narehistro na an gabos na programa","Some programs still need a count":"May mga programa pang kaipuhan bilangon","of":"sa",'+needle)
