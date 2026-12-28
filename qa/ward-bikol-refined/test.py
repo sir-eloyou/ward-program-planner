@@ -473,6 +473,13 @@ def attendance_design(engine):
  browser.close()
 
 
+
+def dismiss_advisory(page):
+ if page.evaluate("sessionStorage.getItem('ward-planner-advisory-v1')")!="accepted":
+  got=page.locator(".planner-advisory").get_by_role("button",name="Got it",exact=True)
+  expect(got).to_be_visible(timeout=20000);got.click()
+  expect(page.locator(".planner-advisory")).to_have_count(0)
+
 def mobile_header(engine,browser_name,width,height):
  browser=engine.launch()
  c=browser.new_context(viewport={"width":width,"height":height},service_workers="block",accept_downloads=True)
@@ -496,12 +503,13 @@ def mobile_header(engine,browser_name,width,height):
   return page.locator("header").bounding_box(),page.locator("header .brand").bounding_box(),page.locator("header nav").bounding_box(),page.locator("header .languageToggle").bounding_box(),page.locator("header .desktop-ward-settings").bounding_box()
  page.goto(ORIGIN+"/__nav_before",wait_until="domcontentloaded")
  expect(b("Sacrament Meeting")).to_be_visible(timeout=30000)
- if b("Got it").count():b("Got it").click()
+ dismiss_advisory(page)
  old_header=page.locator("header").bounding_box();photo("before")
  if width>=768:
   old_header_layout=[page.locator(sel).bounding_box() for sel in ["header","header .brand","header nav","header .languageToggle"]]
  page.goto(ORIGIN,wait_until="domcontentloaded")
  expect(b("Sacrament Meeting")).to_be_visible(timeout=30000)
+ dismiss_advisory(page)
  trigger=page.locator(".ward-mobile-nav-toggle");panel=page.locator(".ward-mobile-nav-panel")
  if width<768:
   expect(trigger).to_be_visible();expect(page.locator("header .desktop-ward-nav")).to_be_hidden()
@@ -542,6 +550,7 @@ def mobile_header(engine,browser_name,width,height):
   b("Back").click();b("Conduct").click();expect(page.locator(".conductTimer")).to_be_visible()
   assert page.locator("header").count()==0
   page.goto(ORIGIN,wait_until="domcontentloaded");expect(b("Sacrament Meeting")).to_be_visible()
+  dismiss_advisory(page)
   expect(page.get_by_role("button",name=re.compile("QA Mobile Menu Program")).first).to_be_visible()
  else:
   expect(trigger).to_be_hidden();expect(page.locator("header nav")).to_be_visible()
@@ -567,8 +576,7 @@ def nav_offline(engine):
  page.goto(ORIGIN+"/__nav_switch?old=1",wait_until="domcontentloaded")
  page.goto(ORIGIN,wait_until="domcontentloaded")
  expect(page.get_by_role("button",name="Sacrament Meeting",exact=True)).to_be_visible(timeout=30000)
- got=page.get_by_role("button",name="Got it",exact=True)
- if got.count():got.click()
+ dismiss_advisory(page)
  page.wait_for_function("navigator.serviceWorker.ready.then(()=>caches.keys()).then(a=>a.includes('ward-bikol-planner-37e75b7d3007'))",timeout=30000)
  page.get_by_role("button",name="Sacrament Meeting",exact=True).click()
  page.get_by_label("Title",exact=True).fill("QA Saved Before Mobile Nav")
@@ -583,9 +591,7 @@ def nav_offline(engine):
  page.wait_for_function("caches.keys().then(a=>a.some(x=>x.startsWith('ward-bikol-nav-'))&&!a.includes('ward-bikol-planner-37e75b7d3007'))",timeout=30000)
  page.close();c.set_offline(True);page=c.new_page();page.goto(ORIGIN,wait_until="domcontentloaded")
  # A new tab has a new sessionStorage; the real advisory remains intact.
- got=page.locator(".planner-advisory").get_by_role("button",name="Got it",exact=True)
- expect(got).to_be_visible(timeout=20000);got.click()
- expect(page.locator(".planner-advisory")).to_have_count(0)
+ dismiss_advisory(page)
  expect(page.locator(".ward-mobile-nav-toggle")).to_be_visible(timeout=15000)
  expect(page.get_by_role("button",name=re.compile("QA Saved Before Mobile Nav"))).to_be_visible()
  page.locator(".ward-mobile-nav-toggle").click()
