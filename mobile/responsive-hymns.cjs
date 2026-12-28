@@ -143,7 +143,7 @@ function assertChurchFocus(width,fontScale){
  const get=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);
  const hero=get("ward-home-hero"),copy=get("ward-hero-copy"),art=get("ward-hero-artwork"),text=get("ward-hero-text"),action=get("ward-hero-action");
  assert(hero&&copy&&art&&text&&action,"separate hero copy, action and artwork");
- const stacked=width<680||fontScale>1.2;
+ const stacked=width<680||fontScale>1.2||width>=1000||(width>=768&&width>viewport.height);
  assert.equal(hero.props.style.flexDirection,"column");
  assert.equal(hero.props.style.alignItems,"stretch");
  assert.equal(hero.props.style.overflow,"hidden");
@@ -167,6 +167,7 @@ function assertChurchFocus(width,fontScale){
  assert.equal(titleStyle.includeFontPadding,true,"preserve Lora descenders");
  assert.ok(titleStyle.lineHeight>=titleStyle.fontSize*1.38,"safe title line height at accessibility text sizes");
  assert.ok(action.findAllByType("Pressable").length>0,"New program stays available");
+ if(width>=1000||(width>=768&&width>viewport.height)){const cta=action.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="New program");assert(cta);const st=flatStyle(cta.props.style({pressed:false}));assert.equal(st.minHeight,64);assert.equal(st.minWidth,192);assert.equal(action.props.style.alignSelf,"flex-start");}
 }
 // Explicitly cover the narrowest viewport with large accessibility text.
 (async()=>{
@@ -177,6 +178,8 @@ assertChurchFocus(320,1.3);assertCentered("New program");
 tap("Language — English");tapModal("Bikol (Bicolano)");assertChurchFocus(320,1.3);assert.equal(JSON.parse(saved).ui,3);
 act(()=>tree.unmount());
 console.log("PASS edge-to-edge painted Church Focus at 320dp with large text and Bikol, exact crop dimensions");
+for(const [width,height] of [[844,390],[1024,600],[1366,900]]){viewport={width,height,fontScale:1};saved=undefined;act(()=>{tree=makeTree()});if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");assertChurchFocus(width,1);tap("New program");assert.ok(allText().includes("Templates"));act(()=>tree.unmount());}
+console.log("PASS large-screen New program below subtitle, 192×64 action, actual route callback and full artwork");
 for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  viewport={width,height:844,fontScale};saved=undefined;
  act(()=>{tree=makeTree()});
