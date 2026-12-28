@@ -2340,11 +2340,20 @@ module.exports = function planner(runtime) {
                         }),
                       ],
                     }),
-                    u === `week` && n.jsx(runtime.MonthBrowser,{
+                    u === `week` && (runtime.MonthBrowser ? n.jsx(runtime.MonthBrowser,{
                       programs:t.list,locale:t.ui,types:o.map(F),
                       describe:describeProgram,onOpen:it,actions:programActions,
                       onAdd:(type,day)=>at({...x(type,t.ward),day}),
-                    }),
+                    }) : n.jsx(va, {
+                        d: t,
+                        t: F,
+                        display: D,
+                        types: o,
+                        add: at,
+                        make: x,
+                        enter: it,
+                        date: g,
+                      })),
                     u === `members` &&
                       n.jsx(_a, {
                         d: t,
@@ -2355,7 +2364,7 @@ module.exports = function planner(runtime) {
                         display: D,
                         enter: it,
                       }),
-                    u !== `week` && n.jsxs(n.Fragment,{children:[
+                    (u !== `week` || !runtime.MonthBrowser) && n.jsxs(n.Fragment,{children:[
                     n.jsx(`div`, {
                       className: `bar listTabs`,
                       children: n.jsx(`div`, {
@@ -2378,11 +2387,148 @@ module.exports = function planner(runtime) {
                       }),
                     }),
                     n.jsx(runtime.AttendanceSummary,{stats:attendanceStats(ht),t:F}),
-                    n.jsx(runtime.ProgramBrowser,{
+                    runtime.ProgramBrowser ? n.jsx(runtime.ProgramBrowser,{
                       programs:ht,locale:t.ui,filter:re,view:programView,
                       setView:setProgramView,describe:describeProgram,
                       onOpen:it,actions:programActions,
+                    }) : n.jsxs(n.Fragment,{children:[
+ht.length === 0 &&
+                      n.jsx(`div`, {
+                        className: `panel`,
+                        children: F(
+                          `No programs here yet.|Wala pang programa rito.|Wala pay programa dinhi.`,
+                        ),
+                      }),
+                    ht.map((e) => {
+                      let r = new Date(e.day + `T12:00`),
+                        a = e.items.filter(T).length;
+                      return n.jsxs(
+                        `div`,
+                        {
+                          className: `entry`,
+                          children: [
+                            n.jsxs(`div`, {
+                              className: `day`,
+                              children: [
+                                n.jsx(`small`, {
+                                  children:
+                                    e.day &&
+                                    (t.ui===3?bikolDate(r,"month"):r.toLocaleString(locale(t.ui), {
+                                      month: `short`,
+                                    })),
+                                }),
+                                e.day ? r.getDate() : `—`,
+                              ],
+                            }),
+                            n.jsxs(`div`, {
+                              className: `desc`,
+                              children: [
+                                n.jsxs(`button`, {
+                                  onClick: () => it(e),
+                                  children: [
+                                    D(e, t.ui),
+                                    n.jsx(`small`, {
+                                      className: a ? `draft` : `ready`,
+                                      children: F(
+                                        a
+                                          ? `Draft|Burador|Draft`
+                                          : `Ready|Handa|Andam`,
+                                      ),
+                                    }),
+                                  ],
+                                }),
+                                n.jsxs(`div`, {
+                                  children: [
+                                    n.jsx(lt, {}),
+                                    e.day &&
+                                      (t.ui===3?bikolDate(r,"weekday"):r.toLocaleString(locale(t.ui), {
+                                        weekday: `long`,
+                                      })),
+                                    n.jsx(Tt, {}),
+                                    e.time,
+                                    ` `,
+                                    e.ward && ` · ` + e.ward,
+                                  ],
+                                }),
+                                n.jsx(`small`, {
+                                  className: `attendance-status`,
+                                  children:
+                                    attendanceValue(e) === null
+                                      ? F(
+                                          `Attendance: not recorded|Dumalo: hindi pa naitala|Mitambong: wala pa matala`,
+                                        )
+                                      : F(`Attendance|Dumalo|Mitambong`) +
+                                        `: ` +
+                                        attendanceValue(e),
+                                }),
+                              ],
+                            }),
+                            n.jsxs(`div`, {
+                              className: `buttons`,
+                              children: [
+                                n.jsx(`button`, {
+                                  className: `outline`,
+                                  "aria-label": an,
+                                  title: an,
+                                  onClick: () => V(e),
+                                  children: n.jsx(entryShare, {}),
+                                }),
+                                n.jsxs(`button`, {
+                                  className: `outline`,
+                                  onClick: () => it(e),
+                                  children: [n.jsx(Cr, {}), F(Ee[0])],
+                                }),
+                                n.jsxs(`button`, {
+                                  className: `primary`,
+                                  onClick: () => it(e, `live`),
+                                  children: [n.jsx(Er, {}), F(pt)],
+                                }),
+                                n.jsx(`button`, {
+                                  "aria-label": `Menu`,
+                                  onClick: (t) => {
+                                    (t.stopPropagation(),
+                                      oe(ae === e.id ? `` : e.id));
+                                  },
+                                  children: n.jsx(entryMenu, {}),
+                                }),
+                              ],
+                            }),
+                            ae === e.id &&
+                              n.jsx(`div`, {
+                                className: `menu`,
+                                children: [rn, xe, Ei].map((r, i) =>
+                                  n.jsxs(
+                                    `button`,
+                                    {
+                                      onClick: async () => {
+                                        if (!i) return ot(e);
+                                        (i === 1
+                                          ? (e.archived = !e.archived)
+                                          : (await confirm(F(Ee[3]) + `?`)) &&
+                                            (t.list = t.list.filter(
+                                              (t) => t !== e,
+                                            )),
+                                          P());
+                                      },
+                                      children: [
+                                        n.jsx(r, {}),
+                                        F(
+                                          i === 1 && e.archived
+                                            ? `Restore|Ibalik|Ibalik`
+                                            : Ee[i + 1],
+                                        ),
+                                      ],
+                                    },
+                                    i,
+                                  ),
+                                ),
+                              }),
+                          ],
+                        },
+                        e.id,
+                      );
                     }),
+]}),
                     ]}),
                   ],
                 }),
