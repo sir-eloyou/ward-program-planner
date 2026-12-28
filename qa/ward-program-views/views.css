@@ -20,3 +20,17 @@
 @media(max-width:679px){.wp-programs.wp-list .wp-entry{grid-template-columns:65px minmax(0,1fr) 44px}.wp-calendar-layout .wp-programs.wp-list .wp-entry{grid-template-columns:58px minmax(0,1fr) 44px}.wp-controls{gap:8px}.wp-members-button{padding:8px;white-space:normal}}
 @media(max-width:359px){.wp-programs.wp-list .wp-entry{grid-template-columns:56px minmax(0,1fr) 42px}.wp-calendar-layout .wp-programs.wp-list .wp-entry{grid-template-columns:52px minmax(0,1fr) 42px}}
 @media(min-width:680px) and (max-width:1059px){.wp-calendar-layout .wp-programs.wp-list .wp-entry{grid-template-columns:54px minmax(0,1fr) 42px}}
+
+/* The actual deployed HTML has ID-scoped legacy four-column action grids. */
+#root .wp-programs .wp-entry .wp-actions{display:flex;grid-template-columns:none;width:auto;min-width:0;max-width:100%;align-items:center;gap:5px;flex-wrap:nowrap}
+#root .wp-programs .wp-entry .wp-actions button{width:auto;min-width:42px;min-height:44px;padding:6px 8px;flex:none;line-height:1.2;white-space:normal}
+#root .wp-programs .wp-entry .wp-actions button.wp-more{width:42px;min-width:42px;flex:0 0 42px}
+#root .wp-programs.wp-grid .wp-entry .wp-actions{display:grid;grid-template-columns:minmax(0,1fr) 42px;width:100%;align-items:stretch;gap:5px}
+#root .wp-programs.wp-grid .wp-entry .wp-actions .wp-direct-conduct{width:100%;min-width:0;padding:6px 3px;overflow-wrap:normal;justify-content:center;white-space:normal;line-height:1.15}
+#root .wp-programs.wp-grid .wp-entry .wp-actions .wp-direct-extra{display:none}
+#root .wp-programs.wp-grid .wp-entry{padding:11px;gap:8px}
+#root .wp-calendar-layout .wp-programs.wp-list .wp-entry .wp-actions{width:42px}
+#root .wp-programs .wp-entry .wp-title{overflow-wrap:normal}
+@media(max-width:679px){#root .wp-programs.wp-list .wp-entry .wp-actions{display:grid;grid-template-columns:42px;width:42px;gap:0}#root .wp-programs.wp-list .wp-entry .wp-actions .wp-direct-extra,#root .wp-programs.wp-list .wp-entry .wp-actions .wp-direct-conduct{display:none}#root .wp-programs.wp-grid .wp-entry .wp-actions .wp-direct-conduct svg{display:none}}
+@media(max-width:359px){#root .wp-programs.wp-grid .wp-entry{padding:8px}#root .wp-programs.wp-grid .wp-entry .wp-actions{gap:4px;grid-template-columns:minmax(0,1fr) 42px}}
+@media(min-width:680px){#root .wp-programs.wp-grid .wp-entry{padding:14px}}

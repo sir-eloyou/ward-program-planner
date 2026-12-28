@@ -69,6 +69,8 @@ with sync_playwright() as pw:
   cols=p.locator('.wp-grid').evaluate('(el)=>getComputedStyle(el).gridTemplateColumns.split(" ").length')
   expected=2 if width<680 else 3 if width<1060 else 4
   assert cols==expected,(width,cols,expected)
+  p.screenshot(path=str(OUT/f'{engine}-{width}-Grid-before-geometry.png'),full_page=True)
+  print('GRID GEOMETRY',engine,width,p.locator('.wp-grid .wp-entry').first.evaluate('(el)=>{const a=el.querySelector(".wp-actions"),c=el.querySelector(".wp-direct-conduct");return {entry:el.getBoundingClientRect().width,actions:a.getBoundingClientRect().width,conduct:c.getBoundingClientRect().width,display:getComputedStyle(a).display,columns:getComputedStyle(a).gridTemplateColumns,scroll:c.scrollWidth,client:c.clientWidth}}'),flush=True)
   assert p.locator('.wp-grid .wp-direct-conduct').first.evaluate('(el)=>el.getBoundingClientRect().width')>=60,(engine,width,'grid Conduct clipped')
   assert p.locator('.wp-grid .wp-direct-conduct').first.evaluate('(el)=>el.scrollWidth<=el.clientWidth+2'),(engine,width,'grid action overflow')
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),(engine,width)
