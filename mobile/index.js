@@ -1146,9 +1146,9 @@ function NativeHymnSearch({items,txt}){
     });
   };
   useEffect(()=>{
-    const show=Keyboard.addListener("keyboardDidShow",event=>setKeyboardTop(event.endCoordinates.screenY));
-    const hide=Keyboard.addListener("keyboardDidHide",()=>setKeyboardTop(null));
-    return()=>{show.remove();hide.remove()};
+    const show=Keyboard?.addListener?.("keyboardDidShow",event=>setKeyboardTop(event.endCoordinates.screenY));
+    const hide=Keyboard?.addListener?.("keyboardDidHide",()=>setKeyboardTop(null));
+    return()=>{show?.remove();hide?.remove()};
   },[]);
   useEffect(()=>{if(result){const id=setTimeout(position,100);return()=>clearTimeout(id)}},[!!result,height,keyboardTop]);
   return <View ref={ref} collapsable={false} onLayout={position} style={{position:"relative",overflow:"visible",zIndex:result?100:1}}>
