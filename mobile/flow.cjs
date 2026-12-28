@@ -19,6 +19,16 @@ const run = {
   v: "symbol",
   k: "language",
   Design: "design",
+  // Plain host adapter test: actual native component tree/geometry is covered
+  // separately in responsive-hymns and the real Android emulator tests.
+  PreviewTools: ({share,print,t})=>React.createElement("div",null,
+    React.createElement("button",{onClick:share},t("Share|Ibahagi|Ipaambit")),
+    React.createElement("button",{onClick:print},t("Print / PDF|I-print / PDF|I-print / PDF"))),
+  AttendanceSummary: ({stats,t})=>React.createElement("div",null,
+    React.createElement("strong",null,t("Attendance summary|Buod ng dumalo|Sumada sa mitambong")),
+    React.createElement("span",null,t("Total attendances|Kabuuang pagdalo|Kinatibuk-ang pagtambong")+": "+stats.headcount),
+    React.createElement("span",null,stats.recorded+"/"+stats.total+" "+t("programs recorded|programang naitala|programang natala"))),
+
   styleOf: require("./design").styleOf,
   back: (f) => (back = f),
   document: { documentElement: {} },

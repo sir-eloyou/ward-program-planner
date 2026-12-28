@@ -77,7 +77,7 @@ const opts={randomBytes:async n=>new Uint8Array(randomBytes(n)),digest:key=>webc
    const page=await context.newPage();
    for(const [name,target,title] of [["short-handout",link,publicSample.title],["short-script",scriptLink,scriptDoc.title],["offline-handout",offline,publicSample.title],["bikol-short",bikolLink,bikolDoc.title],["bikol-offline",bikolOffline,bikolDoc.title]]){
     await page.goto(target,{waitUntil:"domcontentloaded"});
-    assert((await page.locator('script[type="module"]').first().getAttribute("src")).includes("index-conduct-review-5bd64115a652.js"),"Production reader changed; refresh the exact deployment evidence before claiming compatibility.");
+    assert((await page.locator('script[type="module"]').first().getAttribute("src")).includes("index-bikol-refined-41bc7ba8b3f0.js"),"Production reader changed; refresh the exact deployment evidence before claiming compatibility.");
     await page.getByRole("heading",{name:title,exact:true}).waitFor({timeout:25000});
     const advisory=page.getByRole("button",{name:"Got it",exact:true});if(await advisory.isVisible())await advisory.click();
     await page.getByText(name.startsWith("bikol-")?"Inaabiabi mi po kamo.":name==="short-script"?"Welcome to the synthetic QA meeting.":"Synthetic hymn",{exact:true}).waitFor();

@@ -1803,7 +1803,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
     <Dialog close={close}>
       <View style={[row, { justifyContent: "space-between" }]}>
         <Text style={heading}>{t("Share|Ibahagi|Ipaambit")}</Text>
-        <Action label="Close" glyph="x" outline onPress={close} />
+        <Action label={t("Close|Isara|Sirad-i")} glyph="x" outline onPress={close} />
       </View>
       <View style={row}>
         {[
@@ -1823,7 +1823,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
           />
         ))}
       </View>
-      <Picker enabled={!busy} selectedValue={lang} onValueChange={v=>{choose(v);toggle("");notify("");}}>
+      <Picker enabled={!busy} cancelLabel={t("Cancel|Kanselahin|Kanselahon")} selectedValue={lang} onValueChange={v=>{choose(v);toggle("");notify("");}}>
         {langs.map((l, i) => (
           <Picker.Item value={i} key={i} label={l} />
         ))}

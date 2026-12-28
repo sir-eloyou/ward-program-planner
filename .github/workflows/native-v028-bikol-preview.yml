@@ -83,8 +83,8 @@ jobs:
           node-version: 22
       - name: Verify approved public reader checksum
         run: |
-          curl -fsSL --max-time 40 https://ward-program-planner.vercel.app/assets/index-conduct-review-5bd64115a652.js -o /tmp/reader.js
-          echo '022920e04409e1dc5d7e9678340251b9a382024de286f8148658df5ce6eaaa1a  /tmp/reader.js' | sha256sum -c -
+          curl -fsSL --max-time 40 https://ward-program-planner.vercel.app/assets/index-bikol-refined-41bc7ba8b3f0.js -o /tmp/reader.js
+          echo '953f53b6052debcc533d4229a774d559fac158b04f92ebf4a58e9602b6bbe55a  /tmp/reader.js' | sha256sum -c -
       - working-directory: mobile
         run: |
           npm ci --legacy-peer-deps --include=dev --no-audit
