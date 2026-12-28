@@ -34,3 +34,8 @@
 @media(max-width:679px){#root .wp-programs.wp-list .wp-entry .wp-actions{display:grid;grid-template-columns:42px;width:42px;gap:0}#root .wp-programs.wp-list .wp-entry .wp-actions .wp-direct-extra,#root .wp-programs.wp-list .wp-entry .wp-actions .wp-direct-conduct{display:none}#root .wp-programs.wp-grid .wp-entry .wp-actions .wp-direct-conduct svg{display:none}}
 @media(max-width:359px){#root .wp-programs.wp-grid .wp-entry{padding:8px}#root .wp-programs.wp-grid .wp-entry .wp-actions{gap:4px;grid-template-columns:minmax(0,1fr) 42px}}
 @media(min-width:680px){#root .wp-programs.wp-grid .wp-entry{padding:14px}}
+
+/* Keep active pagination arrows clearly readable against the neutral surface. */
+#root .wp-pagination .wp-pages button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;width:44px;min-height:44px;height:44px;padding:0;border:1px solid #afc5d2;border-radius:9px;background:#fff;color:#15364b;font-size:1.5rem;font-weight:700;line-height:1;box-shadow:none;opacity:1}
+#root .wp-pagination .wp-pages button:disabled{opacity:.42;color:#637b88;cursor:default}
+#root .wp-pagination .wp-pages button:focus-visible{outline:2px solid #1a587b;outline-offset:2px}
