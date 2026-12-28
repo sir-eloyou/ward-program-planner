@@ -17,7 +17,9 @@ old=server(R/'before',8790);new=server(R/'after',8791)
 def btn(p,name):return p.get_by_role('button',name=name,exact=True).first
 def start(p,url):
  p.goto(url);expect(p.locator('#root .hero')).to_be_visible(timeout=30000)
- if btn(p,'Got it').count():btn(p,'Got it').click()
+ advisory=p.locator('dialog.planner-advisory[open]')
+ expect(advisory).to_be_visible(timeout=15000)
+ expect(btn(p,'Got it')).to_be_visible();btn(p,'Got it').click();expect(advisory).to_have_count(0)
  p.evaluate('document.fonts.ready')
  expect(p.locator('#root .hero')).to_be_visible()
 def check(p):
