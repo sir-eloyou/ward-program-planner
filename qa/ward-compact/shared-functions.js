@@ -38,7 +38,7 @@ function ga({i:item,l:editLanguage,programLanguage=editLanguage,save,t,manual}) 
       setQuery("");setPage(0);close();save();
     };
     const searchLabel=lang===3?t("Search Bikol hymns by number or title"):t("Search hymns by number or title|Hanapin ang himno sa numero o pamagat|Pangitaa ang himno pinaagi sa numero o titulo");
-    const results=focused&&(normalized||lang===3)&&W.jsxs("div",{className:"hymn-floating-results"+(above?" hymn-above":""),role:"region","aria-label":t("Hymn suggestions|Mga mungkahing himno|Mga sugyot nga himno"),onFocusCapture:open,onBlurCapture:hide,children:[
+    const results=focused&&(normalized||lang===3)&&W.jsxs("div",{className:"hymn-floating-results"+(above?" hymn-above":""),role:"region","aria-label":t("Hymn suggestions|Mga mungkahing himno|Mga sugyot nga himno"),onFocusCapture:()=>{clearTimeout(blurTimer.current);setFocused(true)},onBlurCapture:hide,children:[
       W.jsx("small",{children:t("Matches|Mga resulta|Mga resulta")+": "+rows.length+" · "+t("Page|Pahina|Panid")+" "+(current+1)+"/"+pages}),
       !rows.length&&W.jsx("small",{children:t("No match. Enter manually below.|Walang resulta. I-type sa ibaba.|Walay resulta. Isulat sa ubos.")}),
       ...visible.map(row=>W.jsxs("button",{type:"button",className:"hymnResult",onMouseDown:event=>event.preventDefault(),onClick:()=>choose(row),children:[

@@ -21,7 +21,7 @@ s=old.read_text();i=s.index('function ga(');j=s.index('function va(',i)
 s=s[:i]+(Q/'shared-functions.js').read_text()+s[j:]
 oldinv='n.jsx(ga,{i:e,l:A,save:P,t:F},A)'
 assert s.count(oldinv)==1
-s=s.replace(oldinv,'n.jsx(ga,{i:e,l:A,programLanguage:resolveOutputLanguage(t,I,"read"),save:P,t:F,manual:A===3?null:[st(e.num,A,`Hymn number|Bilang ng himno|Numero sa himno`,void 0,()=>e.stale=e.script.map(Boolean)),Ct(e)]},A)')
+s=s.replace(oldinv,'n.jsx(ga,{i:e,l:A,programLanguage:Number.isInteger(I.programLanguage)?I.programLanguage:outputLocale("read"),save:P,t:F,manual:A===3?null:[st(e.num,A,`Hymn number|Bilang ng himno|Numero sa himno`,void 0,()=>e.stale=e.script.map(Boolean)),Ct(e)]},A)')
 oldmanual='C(e.k)&&A!==3&&st(e.num,A,`Hymn number|Bilang ng himno|Numero sa himno`,void 0,()=>e.stale=e.script.map(Boolean)),((C(e.k)&&A!==3)||[1,4,7,8,13,15,16].includes(e.k))&&Ct(e),'
 assert s.count(oldmanual)==1
 s=s.replace(oldmanual,'[1,4,7,8,13,15,16].includes(e.k)&&!C(e.k)&&Ct(e),')

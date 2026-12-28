@@ -26,7 +26,7 @@ with sync_playwright() as pw:
  for w,h in [(320,760),(390,844),(768,1024),(1366,900)]:
   c=browser.new_context(viewport={'width':w,'height':h},service_workers='block')
   c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(O) or r.request.url.startswith(('data:','blob:')) else r.abort())
-  p=c.new_page();p.set_default_timeout(12000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+  p=c.new_page();p.set_default_timeout(12000);errors=[];p.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',e,flush=True)));decision={'accept':True};p.on('dialog',lambda d:d.accept() if decision['accept'] else d.dismiss())
   start(p);btn(p,'Members').click();d=p.locator('.compact-directory');expect(d).to_be_visible()
   expect(d).to_contain_text('No saved names yet');snap(p,f'{w}-empty-directory',d)
   choose_member(p,'Synthetic Ada');expect(d.locator('.directory-row')).to_have_count(1)
@@ -34,9 +34,9 @@ with sync_playwright() as pw:
   snap(p,f'{w}-one-directory',d);choose_member(p,'Synthetic Bea');choose_member(p,'Synthetic Chris')
   expect(d.locator('.directory-row')).to_have_count(3);snap(p,f'{w}-many-directory',d)
   d.locator('.directory-search input').fill('zzzz');expect(d).to_contain_text('No matching names');d.locator('.directory-search input').fill('')
-  p.once('dialog',lambda v:v.dismiss());d.get_by_role('button',name='Remove from saved names: Synthetic Chris').click();expect(d.locator('.directory-row')).to_have_count(3)
-  p.once('dialog',lambda v:v.accept());d.get_by_role('button',name='Remove from saved names: Synthetic Chris').click();expect(d.locator('.directory-row')).to_have_count(2)
-  btn(p,'Sacrament Meeting').click();p.get_by_label('Title',exact=True).fill('Synthetic QA meeting');p.get_by_label('Presiding',exact=True).fill('Synthetic Ada')
+  decision['accept']=False;d.get_by_role('button',name='Remove from saved names: Synthetic Chris').click();expect(d.locator('.directory-row')).to_have_count(3);decision['accept']=True
+  d.get_by_role('button',name='Remove from saved names: Synthetic Chris').click();expect(d.locator('.directory-row')).to_have_count(2)
+  btn(p,'Sacrament Meeting').click();p.get_by_label('Program language',exact=True).select_option('0');p.get_by_label('Title',exact=True).fill('Synthetic QA meeting');p.get_by_label('Presiding',exact=True).fill('Synthetic Ada')
   opening=p.locator('summary').filter(has_text=re.compile('Opening hymn',re.I)).first;opening.scroll_into_view_if_needed();opening.click()
   picker=p.locator('.compact-hymn-picker:visible').first;expect(picker).to_be_visible()
   sel=picker.get_by_role('combobox');expect(sel).to_have_value('match');assert sel.locator('option').count()==5
@@ -45,11 +45,14 @@ with sync_playwright() as pw:
   snap(p,f'{w}-hymn-floating',search)
   search.press('Escape');expect(results).to_have_count(0)
   search.fill('Spirit');search.press('ArrowDown');expect(p.locator(':focus')).to_have_class('hymnResult')
-  p.once('dialog',lambda v:v.accept());p.keyboard.press('Enter');expect(picker.locator('.hymn-selected')).not_to_contain_text('No hymn selected')
+  p.keyboard.press('Enter');expect(picker.locator('.hymn-selected')).not_to_contain_text('No hymn selected')
   expect(sel).to_have_value('match')
+  for edition in ['0','1','2']:
+   sel.select_option(edition);search.fill('#2');expect(results).to_be_visible();expect(results.locator('.hymnResult').first).to_be_visible();search.press('Escape')
+   expect(sel).to_have_value(edition)
   sel.select_option('3');search.fill('#16');expect(results).to_be_visible()
   candidate=results.get_by_role('button',name=re.compile('#16 An Paratubos Nagadan')).first
-  expect(candidate).to_be_visible();p.once('dialog',lambda v:v.accept());candidate.click()
+  expect(candidate).to_be_visible();candidate.click()
   expect(picker.locator('.hymn-selected')).to_contain_text('An Paratubos Nagadan');expect(p.get_by_label('Program language',exact=True)).to_have_value('0')
   expect(picker.locator('.hymn-selected a')).to_have_attribute('href',re.compile('churchofjesuschrist.org'))
   picker.locator('.hymn-other summary').click();expect(picker.get_by_label('Hymn number',exact=True)).to_be_visible();snap(p,f'{w}-hymn-details',picker)
@@ -57,10 +60,16 @@ with sync_playwright() as pw:
   # Program assignment survives member removal and history remains reachable.
   btn(p,'Back').click();btn(p,'Members').click();d=p.locator('.compact-directory');d.get_by_role('button',name='Synthetic Ada',exact=True).click()
   expect(d.locator('.directory-history-list')).to_contain_text('Synthetic QA meeting')
-  p.once('dialog',lambda v:v.accept());d.get_by_role('button',name='Remove from saved names: Synthetic Ada').click()
+  d.get_by_role('button',name='Remove from saved names: Synthetic Ada').click()
   expect(d.locator('.directory-history-list')).to_contain_text('Synthetic QA meeting')
-  expect(d.get_by_role('button',name='Save: Synthetic Ada')).to_be_visible()
+  expect(d.get_by_role('button',name='Save name: Synthetic Ada')).to_be_visible()
   snap(p,f'{w}-member-history',d);overflow(p);assert not errors,errors
-  print('PASS compact directory and edition picker',w,flush=True)
+  for locale in ['Tagalog','Cebuano','Bikol (Bicolano)','English']:
+   p.locator('.languageToggle').click();p.get_by_role('menuitemradio',name=locale,exact=True).click()
+   if not d.is_visible():p.locator('.program-list-toolbar .buttons button').last.click()
+   expect(d).to_be_visible();expect(d.locator('.directory-row')).to_have_count(2);overflow(p)
+   assert d.bounding_box()['height']<550
+   snap(p,f'{w}-locale-'+re.sub(r'[^A-Za-z]+','-',locale),d)
+  print('PASS compact directory and edition picker, four interface locales',w,flush=True)
   c.close()
  browser.close()
