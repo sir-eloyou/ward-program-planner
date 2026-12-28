@@ -375,9 +375,9 @@ module.exports = function createProgramBrowser(React, RN) {
   }
   function Segment({label,icon,selected,testID,onPress,expand,iconOnly=false}){
     return h(Pressable,{testID,accessibilityRole:"button",accessibilityLabel:label,accessibilityState:{selected},onPress,
-      style:({pressed})=>({flex:expand?1:undefined,flexShrink:iconOnly?0:1,minWidth:iconOnly?44:0,minHeight:44,borderRadius:7,paddingHorizontal:7,paddingVertical:7,
+      style:({pressed})=>({flex:expand?1:undefined,flexShrink:iconOnly?0:1,minWidth:iconOnly?48:0,minHeight:48,borderRadius:7,paddingHorizontal:7,paddingVertical:7,
         borderWidth:1,borderColor:selected?edge:soft,
-        backgroundColor:selected?white:soft,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:4,opacity:pressed ? .72 : 1})},
+        backgroundColor:selected?white:soft,flexDirection:"row",flexWrap:"nowrap",alignContent:"center",alignItems:"center",justifyContent:"center",gap:4,opacity:pressed ? .72 : 1})},
       icon&&glyph(icon,iconOnly?21:16,selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:13,color:selected?blue:ink,textAlign:"center",flexShrink:1}]},label));
   }
   function ProgramBrowser({

@@ -210,18 +210,14 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  assertCentered("New program");
  assertChurchFocus(width,fontScale);
  tap("Programs");
- const summary=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-attendance-summary");assert(summary);
- const tile=summary.findAllByType("View").find(n=>n.props.testID==="ward-attendance-total-tile");assert.equal(tile.props.accessibilityLabel,"Total attendances: 0");
- assert.equal(summary.findAllByType("Text").find(n=>n.props.testID==="ward-attendance-total").children.join(""),"0");
- assert.equal(summary.findAllByType("View").find(n=>n.props.testID==="ward-attendance-layout").props.style.flexDirection,width>=680&&fontScale<=1.2?"row":"column");
- assert.equal(summary.findAllByType("View").find(n=>n.props.testID==="ward-attendance-progress").props.accessibilityValue.now,0);
- assert.ok(allText().includes("1 program not recorded"));
- assert.ok(allText().some(t=>t==="0/1 programs recorded"),"missing separate completion count");
- assert.ok(!allText().some(t=>t.includes("Total attendances: 00/1")||t.includes("Sacrament MeetingDraft")||t==="Dec27"),"merged semantic badges");
+ assert.ok(!tree.root.findAllByType("View").some(n=>n.props.testID==="ward-attendance-summary"),"aggregate attendance panel must not render");
+ assert.ok(!allText().some(t=>t.includes("Total attendances")||t.includes("programs recorded")),"aggregate replaced by card attendance strips");
  const card=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-compact-program-list");assert.ok(card,"compact list card missing");
  const cardOpen=card.findAllByType("Pressable").find(n=>n.props.testID==="ward-program-open");assert.ok(cardOpen);
  assert.ok(cardOpen.props.accessibilityLabel.includes("Sacrament Meeting")&&cardOpen.props.accessibilityLabel.includes("Draft")&&cardOpen.props.accessibilityLabel.includes("09:00 AM"));
  assert.ok(cardOpen.props.accessibilityLabel.includes("Attendance"),cardOpen.props.accessibilityLabel);
+ assert.ok(card.findAllByType("View").some(n=>n.props.testID==="ward-program-attendance-strip"));
+ assert.equal(card.findAllByType("Text").find(n=>n.props.testID==="ward-program-attendance-count").children.join(""),"—");
  const menu=card.findAllByType("Pressable").find(n=>n.props.testID==="ward-program-menu");assert.ok(menu);assert.ok(flatStyle(menu.props.style({pressed:false})).minHeight>=44);
  tapNode(menu);
  for(const action of ["share","edit","conduct","duplicate","archive","delete"]){const option=tree.root.findAllByType("Pressable").find(n=>n.props.testID==="ward-program-action-"+action);assert.ok(option,"Missing "+action);assert.ok(flatStyle(option.props.style({pressed:false})).minHeight>=44);}
@@ -229,8 +225,13 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  tap("Calendar");
  assertCentered("Calendar");assertCentered("Members");
  const pickNode=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);
- const equalActions=pickNode("ward-program-list-actions");assert.ok(equalActions,"missing equal Calendar/Members row");
- assert.equal(equalActions.findAllByType("Pressable").length,2);
+ const equalActions=pickNode("ward-program-list-actions");assert.ok(equalActions,"missing separate Members control");
+ assert.equal(equalActions.findAllByType("Pressable").length,1);
+ assert.equal(equalActions.findAllByType("Pressable")[0].props.accessibilityLabel,"Members");
+ const viewSegment=pickNode("ward-program-view-segment");assert.ok(viewSegment);
+ assert.deepEqual(viewSegment.findAllByType("Pressable").map(n=>n.props.accessibilityLabel),["List","Grid","Calendar"]);
+ for(const button of viewSegment.findAllByType("Pressable"))assert.equal(button.findAllByType("Text").length,0);
+ assert.equal(viewSegment.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Calendar").props.accessibilityState.selected,true);
  assert.ok(pickNode("ward-month-calendar")&&pickNode("ward-selected-date-agenda"),"full month calendar and selected-date agenda required");
  const monthDays=tree.root.findAllByType("Pressable").filter(n=>String(n.props.testID).startsWith("ward-month-day-"));
  const now=new Date();assert.equal(monthDays.length,new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),"full real month");
