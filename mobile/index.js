@@ -1132,33 +1132,77 @@ function LiveSurface({night,children}) {
   useEffect(()=>()=>setMode(null),[setMode]);
   return <Night.Provider value={night}>{children}</Night.Provider>;
 }
-// Floating suggestions remain anchored to search and do not increase editor height.
-function NativeHymnSearch({items,txt}){
-  const ref=useRef(null),{height}=useWindowDimensions(),night=useContext(Night);
-  const [placement,setPlacement]=useState({above:false,height:220});
-  const [keyboardTop,setKeyboardTop]=useState(null);
-  const result=items.find(x=>String(x?.props?.className||"").startsWith("hymn-floating-results"));
-  const input=items.find(x=>x?.props?.tag==="input");
-  const position=()=>{
-    ref.current?.measureInWindow((_x,y,_w,h)=>{
-      const bottom=Math.min(height,keyboardTop??height),below=Math.max(0,bottom-y-h-14),above=Math.max(0,y-70),up=below<180&&above>below;
-      setPlacement({above:up,height:Math.max(82,Math.min(240,(up?above:below)))});
-    });
+// Keep the popover in the root native viewport, not as an absolute child of
+// the short search anchor. Android otherwise clips accessibility/touch bounds
+// to the anchor even while overflow is drawn on screen.
+const HymnOverlay=React.createContext(null);
+const hymnPlacement=require("./hymn-overlay.cjs");
+function HymnOverlayProvider({children:content}){
+  const surface=useRef(null),active=useRef(null),keyboardTop=useRef(null),frame=useRef(null);
+  const [shown,setShown]=useState(null);
+  const refresh=()=>{
+    if(frame.current!=null)return;
+    frame.current=setTimeout(()=>{
+      frame.current=null;
+      const entry=active.current;
+      if(!entry){setShown(null);return}
+      const rootView=surface.current,anchor=entry.anchor.current;
+      if(!rootView?.measureInWindow||!anchor?.measureInWindow)return;
+      rootView.measureInWindow((rx,ry,rw,rh)=>{
+        if(active.current!==entry)return;
+        anchor.measureInWindow((x,y,w,h)=>{
+          if(active.current!==entry)return;
+          const position=hymnPlacement({x:rx,y:ry,width:rw,height:rh},{x,y,width:w,height:h},keyboardTop.current);
+          if(!position){setShown(null);return}
+          setShown({...entry,position});
+        });
+      });
+    },32)
+  };
+  const api=useRef(null);
+  if(!api.current)api.current={
+    show(entry){active.current=entry;refresh()},
+    clear(id){if(active.current?.id===id){active.current=null;setShown(null)}},
+    refresh
   };
   useEffect(()=>{
-    const show=Keyboard?.addListener?.("keyboardDidShow",event=>setKeyboardTop(event.endCoordinates.screenY));
-    const hide=Keyboard?.addListener?.("keyboardDidHide",()=>setKeyboardTop(null));
-    return()=>{show?.remove();hide?.remove()};
+    const show=Keyboard?.addListener?.("keyboardDidShow",event=>{keyboardTop.current=event.endCoordinates.screenY;refresh()});
+    const hide=Keyboard?.addListener?.("keyboardDidHide",()=>{keyboardTop.current=null;refresh()});
+    return()=>{show?.remove();hide?.remove();clearTimeout(frame.current);active.current=null};
   },[]);
-  useEffect(()=>{if(result){const id=setTimeout(position,100);return()=>clearTimeout(id)}},[!!result,height,keyboardTop]);
-  return <View ref={ref} collapsable={false} onLayout={position} style={{position:"relative",overflow:"visible",zIndex:result?100:1}}>
+  return <HymnOverlay.Provider value={api.current}>
+    <View ref={surface} collapsable={false} style={{flex:1,position:"relative"}} onLayout={refresh}>
+      {content}
+      {shown&&<View pointerEvents="box-none" style={{position:"absolute",top:0,right:0,bottom:0,left:0,zIndex:1000,elevation:18}}>
+        <View accessibilityLabel="Hymn suggestions" style={{position:"absolute",left:shown.position.left,top:shown.position.top,width:shown.position.width,maxHeight:shown.position.height,overflow:"hidden",borderColor:border,borderWidth:1,borderRadius:10,backgroundColor:shown.night?"#192c3d":"white",elevation:10}}>
+          <Night.Provider value={shown.night}>
+            <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled style={{flexGrow:0,maxHeight:shown.position.height}} contentContainerStyle={{padding:8,gap:5}}>
+              {mix(children(shown.result.props.children),shown.txt,"hymn-floating-results")}
+            </ScrollView>
+          </Night.Provider>
+        </View>
+      </View>}
+    </View>
+  </HymnOverlay.Provider>;
+}
+function PlannerScrollView({children:content,...props}){
+  const popup=useContext(HymnOverlay);
+  return <ScrollView {...props} ref={r=>{root=r}} scrollEventThrottle={32} onScroll={()=>popup?.refresh()}>{content}</ScrollView>;
+}
+function NativeHymnSearch({items,txt}){
+  const popup=useContext(HymnOverlay),ref=useRef(null),id=useRef(Symbol("hymn-popup")),night=useContext(Night);
+  const result=items.find(x=>String(x?.props?.className||"").startsWith("hymn-floating-results"));
+  const input=items.find(x=>x?.props?.tag==="input");
+  useEffect(()=>{
+    if(!popup)return;
+    if(result)popup.show({id:id.current,anchor:ref,result,txt,night});
+    else popup.clear(id.current);
+    return()=>popup.clear(id.current);
+  },[popup,result,night]);
+  return <View ref={ref} collapsable={false} onLayout={()=>popup?.refresh()} style={{position:"relative"}}>
     {mix([input].filter(Boolean),txt,"hymn-search-anchor")}
-    {result&&<View accessibilityLabel="Hymn suggestions" style={{position:"absolute",left:0,right:0,...(placement.above?{bottom:"100%"}:{top:"100%"}),maxHeight:placement.height,zIndex:100,elevation:12,overflow:"hidden",borderColor:border,borderWidth:1,borderRadius:10,backgroundColor:night?"#192c3d":"white"}}>
-      <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled style={{flexGrow:0,maxHeight:placement.height}} contentContainerStyle={{padding:8,gap:5}}>{mix(children(result.props.children),txt,"hymn-floating-results")}</ScrollView>
-    </View>}
   </View>;
 }
-
 function Host(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
@@ -2254,13 +2298,13 @@ function App() {
     <SafeAreaProvider>
       <LiveLayout.Provider value={{mode:liveMode,setMode:setLiveMode}}>
       <SafeAreaView style={{ flex: 1, backgroundColor: liveMode==="night"?"#102d44":paper }}>
+        <HymnOverlayProvider>
         <StatusBar barStyle={liveMode==="night"?"light-content":"dark-content"} />
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
           <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt}>
-          <ScrollView
-            ref={(r) => (root = r)}
+          <PlannerScrollView
             keyboardShouldPersistTaps="handled"
             style={{flex:1,backgroundColor:liveMode==="night"?"#102d44":paper}}
             contentContainerStyle={{ paddingBottom: liveMode?0:32,flexGrow:liveMode?1:0 }}
@@ -2268,7 +2312,7 @@ function App() {
             <Advisory>
               <Planner key={version} data={data} />
             </Advisory>
-          </ScrollView>
+          </PlannerScrollView>
           </UpdateProvider>
         ) : (
           <ActivityIndicator />
@@ -2281,6 +2325,7 @@ function App() {
             <Action outline label="Cancel" onPress={() => resolve(null)} />
           </Dialog>
         )}
+      </HymnOverlayProvider>
       </SafeAreaView>
       </LiveLayout.Provider>
     </SafeAreaProvider>

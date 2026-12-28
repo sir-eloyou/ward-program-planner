@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict");
+const p=require("./hymn-overlay.cjs");
+const root={x:0,y:44,width:390,height:756};
+let a=p(root,{x:28,y:120,width:332,height:48},500);
+assert(a&&!a.above&&a.top===129&&a.height===240);
+a=p(root,{x:28,y:414,width:332,height:48},500);
+assert(a&&a.above&&a.top>=0&&a.top+a.height<=414-44);
+assert.equal(p(root,{x:28,y:700,width:332,height:48},500),null);
+assert.equal(p({x:0,y:44,width:320,height:100},{x:10,y:55,width:300,height:48},144),null);
+console.log("PASS native root popup below/above/keyboard clipping and insufficient-space hide");

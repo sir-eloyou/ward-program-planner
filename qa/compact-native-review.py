@@ -79,5 +79,18 @@ tap('Opening hymn','opening-hymn',partial=True)
 field('Search hymns by number or title','Spirit','hymn-search')
 capture('compact-hymn-keyboard-'+str(width))
 tap('The Spirit of God','hymn-result',partial=True)
-capture('compact-hymn-selected-'+str(width))
-print('PASS actual compact Android directory and hymn selection',width,flush=True)
+proof=hierarchy(capture('compact-hymn-selected-'+str(width)))
+assert label(proof,'#2 · The Spirit of God',True) is not None,'Selected summary did not change to the actual hymn'
+assert label(proof,'No hymn selected') is None,'Hymn remains unselected'
+hide_keyboard()
+# Explicit Bikol edition must not overwrite existing other-edition data.
+for _ in range(4):scroll(False)
+tap('Hymn edition','edition-select',partial=False)
+tap('Bikol (Bicolano)','edition-bikol',scrollable=False)
+field('Search Bikol hymns by number or title','16','bikol-search')
+capture('compact-bikol-keyboard-'+str(width))
+tap('An Paratubos Nagadan','bikol-result',partial=True)
+tap('OK','bikol-confirm',scrollable=False)
+proof=hierarchy(capture('compact-bikol-selected-'+str(width)))
+assert label(proof,'#16 · An Paratubos Nagadan',True) is not None,'Bikol selection not actually saved'
+print('PASS actual compact Android directory and selected English/Bikol hymn summaries',width,flush=True)
