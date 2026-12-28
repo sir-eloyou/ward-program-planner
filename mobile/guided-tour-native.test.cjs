@@ -7,7 +7,7 @@ let App, saved, seen=0, programWrites=0;
 const mock = {
   react: React,
   "react-native": {
-    useWindowDimensions: () => ({ width: 390, height: 844 }),
+    useWindowDimensions: () => ({ width:Number(process.env.TOUR_QA_WIDTH||390), height:Number(process.env.TOUR_QA_HEIGHT||844), fontScale:Number(process.env.TOUR_QA_SCALE||1) }),
     View: "View",
     Text: "Text",
     Pressable: "Pressable",
@@ -113,6 +113,13 @@ const guideButton=label=>{
 };
 create();tap("Got it");assert.ok(found("ward-tour-offer"));
 tap("Start tour");assert.equal(seen,1);assert.equal(programWrites,0);
+const layout=tree.root.findAll(n=>n.type==="View"&&n.props.testID==="ward-tour-layout")[0];
+const width=Number(process.env.TOUR_QA_WIDTH||390),height=Number(process.env.TOUR_QA_HEIGHT||844);
+assert.equal(layout.props.style.flexDirection,width>=650&&width>height?"row":"column");
+const side=tree.root.findAll(n=>n.type==="View"&&n.props.testID==="ward-tour-instructions")[0];
+if(width>=650&&width>height){assert.ok(side.props.style.width<=380);assert.equal(side.props.style.borderLeftWidth,2);assert.equal(side.props.style.borderTopWidth,0);}
+else{assert.equal(side.props.style.width,undefined);assert.equal(side.props.style.borderTopWidth,2);}
+
 for(const target of ["new","template","assignment","share","timer","attendance"]){
   assert.ok(found("ward-tour-highlight-"+target),"Actual target missing "+target);
   if(target==="assignment"){guideButton("Back");assert.ok(found("ward-tour-highlight-template"));guideButton("Next");assert.ok(found("ward-tour-highlight-assignment"));}

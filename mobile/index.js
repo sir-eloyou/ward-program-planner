@@ -2211,7 +2211,8 @@ function TourScreen({locale,step,onNext,onBack,onFinish}){
   const practice=useRef(null),scroller=useRef(null),viewport=useRef(null),offset=useRef(0),previousStep=useRef(step);
   if(previousStep.current!==step){previousStep.current=step;offset.current=0;}
   if(!practice.current)practice.current=GuidedTour.example(initial,locale);
-  const {height}=useWindowDimensions();
+  const {width,height}=useWindowDimensions();
+  const sideBySide=width>=650&&width>height;
   function reveal(target){
     if(!target?.measureInWindow||!viewport.current?.measureInWindow)return;
     target.measureInWindow((x,y,w,h)=>viewport.current?.measureInWindow((vx,vy,vw,vh)=>{
@@ -2221,12 +2222,13 @@ function TourScreen({locale,step,onNext,onBack,onFinish}){
     }));
   }
   return <View testID="ward-guided-tour" style={{flex:1,backgroundColor:paper}}>
-    <View style={{backgroundColor:navy,padding:10,gap:4}}>
+    <View style={{backgroundColor:navy,padding:10,gap:sideBySide?8:4,flexDirection:sideBySide?"row":"column",alignItems:sideBySide?"center":"stretch",flexWrap:sideBySide?"wrap":"nowrap"}}>
       <Text accessibilityRole="header" style={[heading,{color:"white",fontSize:20}]}>{t(["Guided tour","Gabay sa paggamit","Giya sa paggamit","Giya sa paggamit"])}</Text>
-      <Text style={[base,{color:"white",fontSize:14}]}>{(step+1)+" / "+GuidedTour.steps.length+" · "+t(["Practice only · no saved changes","Halimbawa lamang · walang mase-save","Praktis lamang · walay i-save","Praktis sana · mayo nin ma-save"])}</Text>
-      <Text style={[base,{color:"#e4edf2",fontSize:13}]}>{t(["Use Next to explore the highlighted controls.","Gamitin ang Susunod upang makita ang mga naka-highlight na control.","Gamita ang Sunod aron makita ang mga control.","Gamita an Sunod para mahiling an mga control."])}</Text>
+      <Text style={[base,{color:"white",fontSize:14,flexShrink:1}]}>{(step+1)+" / "+GuidedTour.steps.length+" · "+t(["Practice only · no saved changes","Halimbawa lamang · walang mase-save","Praktis lamang · walay i-save","Praktis sana · mayo nin ma-save"])}</Text>
+      {!sideBySide&&<Text style={[base,{color:"#e4edf2",fontSize:13}]}>{t(["Use Next to explore the highlighted controls.","Gamitin ang Susunod upang makita ang mga naka-highlight na control.","Gamita ang Sunod aron makita ang mga control.","Gamita an Sunod para mahiling an mga control."])}</Text>}
     </View>
-    <View ref={viewport} collapsable={false} style={{flex:1,minHeight:0}}>
+    <View testID="ward-tour-layout" style={{flex:1,minHeight:0,flexDirection:sideBySide?"row":"column"}}>
+    <View ref={viewport} testID="ward-tour-sample" collapsable={false} style={{flex:1,minHeight:0,minWidth:0}}>
       <ScrollView ref={scroller} key={step} onScroll={e=>{offset.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={16}
         keyboardShouldPersistTaps="never" removeClippedSubviews={false} contentContainerStyle={{paddingBottom:24}}>
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -2238,16 +2240,18 @@ function TourScreen({locale,step,onNext,onBack,onFinish}){
         </View>
       </ScrollView>
     </View>
-    <View style={{backgroundColor:"white",borderTopWidth:2,borderColor:"#ae7b25",padding:10,gap:8}}>
-      <ScrollView style={{maxHeight:Math.max(55,height*.25)}} keyboardShouldPersistTaps="handled">
+    <View testID="ward-tour-instructions" style={{backgroundColor:"white",borderTopWidth:sideBySide?0:2,borderLeftWidth:sideBySide?2:0,borderColor:"#ae7b25",padding:10,gap:8,...(sideBySide?{width:Math.min(380,Math.round(width*.42)),minWidth:0,flexShrink:0}: {})}}>
+      <ScrollView style={sideBySide?{flex:1,minHeight:0}:{maxHeight:Math.max(55,height*.25)}} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[heading,{fontSize:21}]}>{t(info.title)}</Text>
         <Text style={[base,{marginTop:6}]}>{t(info.body)}</Text>
+        {sideBySide&&<Text style={[base,{marginTop:8,fontSize:13,color:"#526d7d"}]}>{t(["Use Next to explore the highlighted controls.","Gamitin ang Susunod upang makita ang mga naka-highlight na control.","Gamita ang Sunod aron makita ang mga control.","Gamita an Sunod para mahiling an mga control."])}</Text>}
       </ScrollView>
       <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
         <Action label={t(["Skip","Laktawan","Laktawi","Laktawan"])} outline onPress={onFinish} layout={{flexGrow:1}}/>
         <Action disabled={step===0} label={t(["Back","Bumalik","Balik","Bumalik"])} outline onPress={onBack} layout={{flexGrow:1}}/>
         <Action label={step===GuidedTour.steps.length-1?t(["Finish","Tapusin","Humanon","Tapuson"]):t(["Next","Susunod","Sunod","Sunod"])} onPress={onNext} layout={{flexGrow:2}}/>
       </View>
+    </View>
     </View>
   </View>;
 }
