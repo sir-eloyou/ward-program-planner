@@ -36,22 +36,29 @@ def hero(p,t):
  value=h.evaluate("(el)=>{const a=getComputedStyle(el,'::after'),b=el.getBoundingClientRect();return {bg:a.backgroundImage,iw:parseFloat(a.width),ih:parseFloat(a.height),w:b.width,margin:a.margin,padding:getComputedStyle(el).padding}}")
  assert ('valley-complete-91c09e6b2ea1.webp' in value['bg'] if t=='light' else 'ward-hero-dark-trace-' in value['bg']),value
  assert abs(value['iw']-value['w'])<=2 and abs(value['iw']/value['ih']-1372/778)<.02 and value['padding']=='0px',value
- assert h.evaluate("el=>{const b=el.getBoundingClientRect();return Math.max(el.querySelector('button').getBoundingClientRect().bottom,el.querySelector(':scope>div').getBoundingClientRect().bottom)<=b.bottom-parseFloat(getComputedStyle(el,'::after').height)+2}")
+ wide=p.evaluate("matchMedia('(min-width:1000px), (min-width:768px) and (orientation:landscape)').matches")
+ if wide:
+  bounds=h.evaluate("el=>{const a=el.getBoundingClientRect(),b=el.querySelector('button').getBoundingClientRect(),d=el.querySelector(':scope>div').getBoundingClientRect();return {width:b.width,height:b.height,right:a.right-b.right,bottom:a.bottom-b.bottom,copy:d.bottom,artTop:a.bottom-parseFloat(getComputedStyle(el,'::after').height),hit:el.querySelector('button').contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}}")
+  # Offset is in the bottom safe foreground, and the complete image stays intact.
+  assert bounds['width']>=190 and bounds['height']>=64 and 13<=bounds['right']<=31 and 13<=bounds['bottom']<=30 and bounds['copy']<=bounds['artTop']+2,bounds
+  assert contrast(rgb(p,h.locator('button')),rgb(p,h.locator('button'),'backgroundColor'))>=4.5
+ else:
+  assert h.evaluate("el=>{const b=el.getBoundingClientRect();return Math.max(el.querySelector('button').getBoundingClientRect().bottom,el.querySelector(':scope>div').getBoundingClientRect().bottom)<=b.bottom-parseFloat(getComputedStyle(el,'::after').height)+2}")
  assert h.evaluate("el=>getComputedStyle(el).overflow==='hidden'")
 def choose(p,name):
  card=p.locator('.ward-appearance-card');expect(card).to_be_visible();card.get_by_role('button',name=re.compile('^'+name)).click();expect(card.get_by_role('button',name=re.compile('^'+name))).to_have_attribute('aria-pressed','true')
 def overflow(p):assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
 results=[]
 with sync_playwright() as pw:
- engines=[('chromium',320,740),('chromium',390,844),('chromium',768,1024),('chromium',844,390),('chromium',1366,900),('webkit',390,844),('webkit',768,1024),('webkit',1366,900)]
+ engines=[('chromium',320,740),('chromium',390,844),('chromium',768,1024),('chromium',844,390),('chromium',1024,768),('chromium',1366,900),('webkit',390,844),('webkit',768,1024),('webkit',1024,768),('webkit',1366,900)]
  if os.environ.get('LOCAL_CHROME'):engines=[('chromium',390,844)]
  for engine,w,h in engines:
   b=pw.chromium.launch(executable_path=os.environ.get('LOCAL_CHROME'),args=['--no-sandbox']) if engine=='chromium' else pw.webkit.launch()
   c=b.new_context(viewport={'width':w,'height':h},service_workers='block',color_scheme='light',accept_downloads=True)
   c.route('**/*',lambda r:r.continue_() if r.request.url.startswith((O,'data:','blob:')) else r.abort())
-  p=c.new_page();p.set_default_timeout(16000);errs=[];p.on('pageerror',lambda e:errs.append(str(e)));p.goto(O);ready(p);mode(p,'light');hero(p,'light');snap(p,f'{engine}-{w}-light-dashboard')
+  p=c.new_page();p.set_default_timeout(16000);errs=[];p.on('pageerror',lambda e:errs.append(str(e)));p.goto(O);ready(p);mode(p,'light');hero(p,'light');snap(p,f'{engine}-{w}-light-dashboard');p.locator('.hero').screenshot(path=str(OUT/f'{engine}-{w}-light-hero.png'));p.locator('.hero > button').click();expect(p.locator('.hero')).to_have_count(0);expect(p.get_by_role('heading',name='Templates',exact=True)).to_be_visible();route(p,'Dashboard',w)
   route(p,'Settings',w);expect(p.locator('.ward-appearance-card')).to_be_visible();choose(p,'Dark');mode(p,'dark');assert p.evaluate("localStorage.getItem('ward-appearance-v1')")=='dark';snap(p,f'{engine}-{w}-dark-settings')
-  route(p,'Dashboard',w);hero(p,'dark');assert rgb(p,p.locator('body'),'backgroundColor')=='rgb(20, 35, 54)';snap(p,f'{engine}-{w}-dark-dashboard');overflow(p)
+  route(p,'Dashboard',w);hero(p,'dark');assert rgb(p,p.locator('body'),'backgroundColor')=='rgb(20, 35, 54)';snap(p,f'{engine}-{w}-dark-dashboard');p.locator('.hero').screenshot(path=str(OUT/f'{engine}-{w}-dark-hero.png'));p.locator('.hero > button').click();expect(p.locator('.hero')).to_have_count(0);expect(p.get_by_role('heading',name='Templates',exact=True)).to_be_visible();route(p,'Dashboard',w);overflow(p)
   footer=p.locator('#root footer > .planner-footer-contact');expect(footer.get_by_role('link',name='angelobcaringal@gmail.com',exact=True)).to_have_attribute('href','mailto:angelobcaringal@gmail.com');expect(footer.get_by_role('link',name='GitHub project repository',exact=True)).to_have_attribute('href','https://github.com/sir-eloyou/ward-program-planner');expect(footer.locator('.apk-download')).to_have_attribute('href',re.compile('Ward-Planner-v0.2.9.apk'))
   for link in [footer.get_by_role('link',name='angelobcaringal@gmail.com',exact=True),footer.get_by_role('link',name='GitHub project repository',exact=True)]:
    dim=link.bounding_box();assert dim['width']>=44 and dim['height']>=44
