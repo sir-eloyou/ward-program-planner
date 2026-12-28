@@ -38,9 +38,9 @@ def hero(p,t):
  assert abs(value['iw']-value['w'])<=2 and abs(value['iw']/value['ih']-1372/778)<.02 and value['padding']=='0px',value
  wide=p.evaluate("matchMedia('(min-width:1000px), (min-width:768px) and (orientation:landscape)').matches")
  if wide:
-  bounds=h.evaluate("el=>{const a=el.getBoundingClientRect(),b=el.querySelector('button').getBoundingClientRect(),d=el.querySelector(':scope>div').getBoundingClientRect();return {width:b.width,height:b.height,right:a.right-b.right,bottom:a.bottom-b.bottom,copy:d.bottom,artTop:a.bottom-parseFloat(getComputedStyle(el,'::after').height),hit:el.querySelector('button').contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}}")
-  # Offset is in the bottom safe foreground, and the complete image stays intact.
-  assert bounds['width']>=190 and bounds['height']>=64 and 13<=bounds['right']<=31 and 13<=bounds['bottom']<=30 and bounds['copy']<=bounds['artTop']+2,bounds
+  bounds=h.evaluate("el=>{const a=el.getBoundingClientRect(),b=el.querySelector('button').getBoundingClientRect(),d=el.querySelector(':scope>div').getBoundingClientRect(),h=el.querySelector('h1').getBoundingClientRect();return {width:b.width,height:b.height,left:Math.abs(b.left-h.left),subLeft:Math.abs(b.left-d.left),gap:b.top-d.bottom,artGap:a.bottom-parseFloat(getComputedStyle(el,'::after').height)-b.bottom,hit:el.querySelector('button').contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}}")
+  # Action sits beneath subtitle, aligned to heading and subtitle, above unchanged full-width artwork.
+  assert bounds['width']>=190 and bounds['height']>=64 and bounds['left']<=2 and bounds['subLeft']<=2 and 8<=bounds['gap']<=25 and 12<=bounds['artGap']<=32,bounds
   assert contrast(rgb(p,h.locator('button')),rgb(p,h.locator('button'),'backgroundColor'))>=4.5
  else:
   assert h.evaluate("el=>{const b=el.getBoundingClientRect();return Math.max(el.querySelector('button').getBoundingClientRect().bottom,el.querySelector(':scope>div').getBoundingClientRect().bottom)<=b.bottom-parseFloat(getComputedStyle(el,'::after').height)+2}")
