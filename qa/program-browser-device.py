@@ -27,7 +27,16 @@ def find(value,tag,*,partial=False,resource=False,scrollable=True,forward=True,r
  for i in range(retries):
   tree=hierarchy(capture(f'{tag}-{width}-{i}'));node=matching(tree,value,partial,resource)
   if node is not None:return node
-  if scrollable:scroll(forward)
+  if scrollable:
+   # Scroll inside the actual visible modal ScrollView, not the underlying page
+   # or fixed Close/footer. Landscape captured bounds were [454,126][1234,466].
+   sheet=matching(tree,'ward-program-sheet-scroll',resource=True)
+   if sheet is not None:
+    x,y,x2,y2=rect(sheet);cx=(x+x2)//2
+    a,b=y2-18,y+18
+    if not forward:a,b=b,a
+    sh('input','swipe',str(cx),str(a),str(cx),str(b),'350')
+   else:scroll(forward)
   else:time.sleep(.4)
  raise AssertionError('Cannot observe visible '+value+' for '+tag)
 
@@ -72,6 +81,9 @@ check('Replace all programs?','replacement-dialog',partial=True,scrollable=False
 time.sleep(2);dismiss_notes()
 navigate('Programs')
 check('24 programs','fixture-count');capture('program-list-'+str(width))
+top_page();tapv('Past','filter-past');check('0 programs','past-count');top_page();tapv('Archived','filter-archived');check('0 programs','archived-count');top_page();tapv('Upcoming','filter-upcoming');check('24 programs','upcoming-count')
+top_page();tapv('Members','members-open');check('Member directory','members-panel');top_page();tapv('Members','members-close');check('24 programs','post-members-count')
+top_page();check('Attendance: 7','attendance-recorded',partial=True);check('Attendance: 0','attendance-zero',partial=True);check('Attendance: not recorded','attendance-unrecorded',partial=True);capture('attendance-strip-'+str(width))
 # Accessible card name includes title, date, status and attendance; the list
 # may be below summary, scroll to the observed pagination control.
 check('QA Program 01','first-program',partial=True)
@@ -83,25 +95,40 @@ tapv('ward-program-next','page3',resource=True);tapv('ward-program-next','page4'
 top_page();field=find('ward-program-search','search',resource=True);click_box(rect(field));sh('input','text','QA%sProgram%s01');time.sleep(.5);sh('input','keyevent','4');time.sleep(.5)
 check('1 program','search-count');check('QA Program 01','search-one',partial=True);capture('search-one-'+str(width))
 top_page();tapv('ward-program-search-clear','clear-search',resource=True);check('24 programs','search-restored');check('1–6 of 24','page-reset')
+top_page();tapv('Program actions: QA Program 01','list-menu')
+for action in ['Share','Edit','Conduct','Duplicate','Archive','Delete']:check(action,'list-action-'+action,scrollable=True)
+capture('list-menu-stack-'+str(width));tapv('ward-program-sheet-close','list-menu-close',resource=True,scrollable=False)
 top_page();tapv('ward-program-view-grid','grid',resource=True)
 check('QA Program 01','grid-first',partial=True);capture('program-grid-'+str(width))
 if scale>1.25:check('List layout for larger text','large-font-fallback',forward=False)
 # Verify menu labels are present on actual card and Cancel leaves records intact.
 tapv('Program actions: QA Program 01','program-menu')
 for action in ['Share','Edit','Conduct','Duplicate','Archive','Delete']:check(action,'action-'+action,scrollable=True)
-tapv('ward-program-sheet-close','menu-close',resource=True,scrollable=False)
+capture('grid-menu-stack-'+str(width));tapv('ward-program-sheet-close','menu-close',resource=True,scrollable=False)
 top_page();tapv('Calendar','calendar-open')
 check('Month planner','month-header');capture('month-calendar-'+str(width))
+# Actual Android layout bounds of visible cells must be square; skip clipped cells.
+tree=hierarchy(capture('square-calendar-'+str(width)))
+cells=[rect(n) for n in tree.iter('node') if visible(n) and 'ward-month-day-' in (n.get('resource-id') or '')]
+assert len(cells)>=7,('calendar cells not visible',cells)
+assert all(abs((x2-x)-(y2-y))<=3 for x,y,x2,y2 in cells),('day cell is not square',cells)
 today=datetime.date.today();target=datetime.date.fromisoformat(meta['day'])
 # The fixture starts one day ahead, so month navigation is exercised if needed.
 if (today.year,today.month)!=(target.year,target.month):
  tapv('Next month','target-month')
 tapv('ward-month-day-'+meta['day'],'select-day',resource=True)
-check('2 programs','agenda-count');check('QA Program 01','agenda-first',partial=True);capture('agenda-first-'+str(width))
+check('2 programs','agenda-count',forward=not (width>=768 and width>height))
+# On the landscape two-column calendar, clicking a late-month date scrolls the
+# selected-date count above the top edge. In the captured failed run both QA
+# cards were visible, the correct day was selected, but the count text had
+# reversed clipping bounds [1533,48][1656,43]. Scroll backward to actually
+# expose the exact count before reading the cards; do not accept clipped text.
+capture('selected-date-count-'+str(width))
+check('QA Program 01','agenda-first',partial=True);capture('agenda-first-'+str(width))
 check('QA Program 02','agenda-second',partial=True);capture('agenda-second-'+str(width))
 top_page();tapv('Next month','forward-month');capture('next-month-'+str(width))
 top_page();tapv('Previous month','back-month');tapv('ward-month-day-'+meta['day'],'return-day',resource=True)
-check('2 programs','agenda-again');capture('selected-date-return-'+str(width))
+check('2 programs','agenda-again',forward=not (width>=768 and width>height));capture('selected-date-return-'+str(width))
 top_page();tapv('Today','today',scrollable=True);capture('calendar-today-'+str(width))
 # Verify data persists after a normal app relaunch.
 sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(3)

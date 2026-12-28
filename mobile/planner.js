@@ -1835,7 +1835,7 @@ module.exports = function planner(runtime) {
         an = F(`Share|Ibahagi|Ipaambit`);
       function describeProgram(p) {
         const draft=p.items.some(T);
-        return {title:D(p,t.ui),draft,status:F(draft?`Draft|Burador|Draft`:`Ready|Handa|Andam`),
+        return {title:D(p,t.ui),draft,attendanceCount:attendanceValue(p),attendanceLabel:F(`Attendance|Dumalo|Mitambong`),attendanceMissing:F(`Not recorded|Hindi pa naitala|Wala pa matala`),status:F(draft?`Draft|Burador|Draft`:`Ready|Handa|Andam`),
           attendance:attendanceValue(p)===null?F(`Attendance: not recorded|Dumalo: hindi pa naitala|Mitambong: wala pa matala`):
             F(`Attendance|Dumalo|Mitambong`)+`: `+attendanceValue(p)};
       }
@@ -2133,7 +2133,7 @@ module.exports = function planner(runtime) {
                         n.jsxs(`div`, {
                           className: `buttons`,
                           children: [
-                            n.jsxs(`button`, {
+                            !runtime.ProgramBrowser && n.jsxs(`button`, {
                               className: `outline`,
                               "aria-pressed": u === `week`,
                               onClick: () => p(u === `week` ? `` : `week`),
@@ -2156,6 +2156,15 @@ module.exports = function planner(runtime) {
                         }),
                       ],
                     }),
+                    runtime.ProgramBrowser && n.jsx(runtime.ProgramBrowser,{
+                      programs:ht,locale:t.ui,filter:re,view:programView,
+                      setView:setProgramView,describe:describeProgram,
+                      onOpen:it,actions:programActions,
+                      filterLabels:[F("Upcoming|Paparating|Umaabot"),F("Past|Nakalipas|Milabay"),F("Archived|Nakatago|Gitago")],
+                      onFilter:ie,types:o.map(F),onAdd:(type,day)=>at({...x(type,t.ward),day}),
+                      membersPanel:u === `members` ? n.jsx(_a,{d:t,t:F,roles:l,labels:c,save:P,display:D,enter:it}):null,
+                    }),
+                    !runtime.ProgramBrowser && n.jsxs(n.Fragment,{children:[
                     u === `week` && (runtime.MonthBrowser ? n.jsx(runtime.MonthBrowser,{
                       programs:t.list,locale:t.ui,types:o.map(F),
                       describe:describeProgram,onOpen:it,actions:programActions,
@@ -2202,7 +2211,7 @@ module.exports = function planner(runtime) {
                         ),
                       }),
                     }),
-                    n.jsx(runtime.AttendanceSummary,{stats:attendanceStats(ht),t:F}),
+
                     runtime.ProgramBrowser ? n.jsx(runtime.ProgramBrowser,{
                       programs:ht,locale:t.ui,filter:re,view:programView,
                       setView:setProgramView,describe:describeProgram,
@@ -2345,6 +2354,7 @@ ht.length === 0 &&
                       );
                     }),
 ]}),
+                    ]}),
                     ]}),
                   ],
                 }),

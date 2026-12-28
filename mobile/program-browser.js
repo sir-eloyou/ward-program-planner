@@ -11,8 +11,11 @@ module.exports = function createProgramBrowser(React, RN) {
     Pressable,
     Modal,
     ScrollView,
-    useWindowDimensions
+    useWindowDimensions,
+    Glyph
   } = RN;
+  const h=React.createElement;
+  const glyph=(name,size=18,color=blue)=>Glyph?h(Glyph,{name,size,color,accessible:false}):null;
   const {
     searchPrograms,
     paginate,
@@ -59,6 +62,7 @@ module.exports = function createProgramBrowser(React, RN) {
   const labels = lang => ({
     list: tr(lang, "List", "Listahan", "Listahan", "Listahan"),
     grid: tr(lang, "Grid", "Grid", "Grid", "Grid"),
+    calendar: tr(lang, "Calendar", "Kalendaryo", "Kalendaryo", "Kalendaryo"),
     query: tr(lang, "Search programs…", "Maghanap ng programa…", "Pangitaa ang programa…", "Maghanap nin programa…"),
     noResults: tr(lang, "No matching programs.", "Walang katugmang programa.", "Walay miangay nga programa.", "Mayong tugmang programa."),
     empty: tr(lang, "No programs here yet.", "Wala pang programa rito.", "Wala pay programa dinhi.", "Mayo pang programa digdi."),
@@ -145,7 +149,8 @@ module.exports = function createProgramBrowser(React, RN) {
     visible,
     onClose,
     children,
-    closeLabel
+    closeLabel,
+    menuStyle=false
   }) {
     const {width,height}=useWindowDimensions();
     // Landscape Android navigation bars may overlay a transparent Modal. Reserve
@@ -169,7 +174,7 @@ module.exports = function createProgramBrowser(React, RN) {
       testID: "ward-program-action-sheet",
       style: [panel, {
         width: "100%",
-        maxWidth: 420,
+        maxWidth: menuStyle ? 300 : 420,
         maxHeight: compact ? Math.max(150,height-104) : "85%",
         padding: 14,
         gap: 10
@@ -185,7 +190,7 @@ module.exports = function createProgramBrowser(React, RN) {
         minHeight: 0
       },
       contentContainerStyle: {
-        gap: 7
+        gap: menuStyle ? 0 : 7
       }
     }, children), /*#__PURE__*/React.createElement(Action, {
       testID: "ward-program-sheet-close",
@@ -320,12 +325,11 @@ module.exports = function createProgramBrowser(React, RN) {
         fontSize: 12,
         color: muted
       }]
-    }, program.ward), /*#__PURE__*/React.createElement(Text, {
-      style: [text, {
-        fontSize: 13,
-        color: muted
-      }]
-    }, info.attendance)), !grid && /*#__PURE__*/React.createElement(View, {
+    }, program.ward), h(View,{testID:"ward-program-attendance-strip",style:{backgroundColor:soft,borderRadius:7,paddingHorizontal:7,paddingVertical:5,flexDirection:"row",alignItems:"center",gap:5,minWidth:0}},
+      glyph("users",18,blue),
+      h(Text,{style:[strong,{fontSize:12,color:muted,flex:1,minWidth:0}]},info.attendanceCount==null?(info.attendanceLabel||"Attendance")+" · "+(info.attendanceMissing||"Not recorded"):(info.attendanceLabel||"Attendance")),
+      h(Text,{testID:"ward-program-attendance-count",style:[strong,{fontSize:23,lineHeight:29,color:ink,textAlign:"right",fontVariant:["tabular-nums"],flexShrink:1}]},info.attendanceCount==null?"—":String(info.attendanceCount))
+    )), !grid && /*#__PURE__*/React.createElement(View, {
       style: {
         alignItems: "center",
         justifyContent: "space-between"
@@ -358,24 +362,22 @@ module.exports = function createProgramBrowser(React, RN) {
       label: selected?.title || L.menu,
       visible: !!program,
       onClose: onClose,
-      closeLabel: L.close
-    }, program && actions(program).map(({
-      key,
-      label,
-      run,
-      danger
-    }) => /*#__PURE__*/React.createElement(Action, {
-      key: key,
-      testID: "ward-program-action-" + key,
-      label: label,
-      onPress: () => {
-        onClose();
-        setTimeout(run, 250);
-      },
-      style: danger ? {
-        borderColor: "#b34d4d"
-      } : undefined
-    }, label)));
+      closeLabel: L.close,
+      menuStyle:true
+    }, program && actions(program).map(({key,label,run,danger},i)=>h(Pressable,{
+      key,testID:"ward-program-action-"+key,accessibilityRole:"button",accessibilityLabel:label,
+      onPress:()=>{onClose();setTimeout(run,250);},
+      style:({pressed})=>({minHeight:44,flexDirection:"row",alignItems:"center",gap:10,paddingVertical:10,paddingHorizontal:8,
+        borderTopWidth:i?1:0,borderColor:edge,borderRadius:5,backgroundColor:pressed?soft:white})
+    },glyph({share:"share-2",edit:"pen-line",conduct:"play",duplicate:"copy",archive:"archive",restore:"archive",delete:"trash"}[key],18,danger?"#b34d4d":blue),
+      h(Text,{style:[strong,{fontSize:15,flex:1,color:danger?"#b34d4d":ink}]},label)
+    )));
+  }
+  function Segment({label,icon,selected,testID,onPress,expand}){
+    return h(Pressable,{testID,accessibilityRole:"button",accessibilityLabel:label,accessibilityState:{selected},onPress,
+      style:({pressed})=>({flex:expand?1:undefined,flexShrink:1,minWidth:0,minHeight:44,borderRadius:7,paddingHorizontal:7,paddingVertical:7,
+        backgroundColor:selected?white:soft,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:4,opacity:pressed ? .72 : 1})},
+      icon&&glyph(icon,16,selected?blue:ink),h(Text,{style:[strong,{fontSize:13,color:selected?blue:ink,textAlign:"center",flexShrink:1}]},label));
   }
   function ProgramBrowser({
     programs,
@@ -385,7 +387,8 @@ module.exports = function createProgramBrowser(React, RN) {
     setView,
     describe,
     onOpen,
-    actions
+    actions,
+    filterLabels=[], onFilter, types=[], onAdd=()=>{}, membersPanel
   }) {
     const L = labels(locale),
       {
@@ -418,77 +421,25 @@ module.exports = function createProgramBrowser(React, RN) {
         width: "100%",
         gap: 9
       }
-    }, /*#__PURE__*/React.createElement(View, {
-      style: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 6,
-        flexWrap: "wrap"
-      }
-    }, /*#__PURE__*/React.createElement(Text, {
-      testID: "ward-program-count",
-      style: [strong, {
-        color: muted
-      }]
-    }, found.length + " " + (found.length === 1 ? L.program : L.programs)), /*#__PURE__*/React.createElement(View, {
-      style: {
-        flexDirection: "row",
-        gap: 4,
-        padding: 3,
-        backgroundColor: soft,
-        borderRadius: 9
-      }
-    }, ["list", "grid"].map(v => /*#__PURE__*/React.createElement(Action, {
-      key: v,
-      testID: "ward-program-view-" + v,
-      selected: view === v,
-      solid: view === v,
-      onPress: () => {
-        setView(v);
-        setPage(1);
-      }
-    }, L[v])))), view === "grid" && !effectiveGrid && width > 0 && /*#__PURE__*/React.createElement(Text, {
-      style: [text, {
-        fontSize: 13,
-        color: muted
-      }]
-    }, L.largeText), /*#__PURE__*/React.createElement(View, {
-      style: [panel, {
-        minHeight: 48,
-        flexDirection: "row",
-        alignItems: "center",
-        paddingHorizontal: 10,
-        gap: 5
-      }]
-    }, /*#__PURE__*/React.createElement(TextInput, {
-      testID: "ward-program-search",
-      accessibilityLabel: L.query,
-      value: query,
-      onChangeText: v => {
-        setQuery(v);
-        setPage(1);
-      },
-      placeholder: L.query,
-      placeholderTextColor: muted,
-      autoCorrect: false,
-      returnKeyType: "search",
-      style: [text, {
-        flex: 1,
-        minHeight: 48,
-        paddingVertical: 8
-      }]
-    }), !!query && /*#__PURE__*/React.createElement(Action, {
-      testID: "ward-program-search-clear",
-      label: L.clear,
-      onPress: () => {
-        setQuery("");
-        setPage(1);
-      },
-      style: {
-        borderWidth: 0
-      }
-    }, "\xD7")), !result.count && /*#__PURE__*/React.createElement(View, {
+    }, h(View,{testID:"ward-program-toolbar",style:{gap:8}},
+      h(View,{style:{flexDirection:width>=650&&fontScale<=1.2?"row":"column",alignItems:width>=650&&fontScale<=1.2?"center":"stretch",gap:8}},
+        h(View,{style:[panel,{flex:width>=650&&fontScale<=1.2?1:undefined,minWidth:0,minHeight:46,flexDirection:"row",alignItems:"center",paddingHorizontal:10,gap:6}]},
+          glyph("search",18,muted),
+          h(TextInput,{testID:"ward-program-search",accessibilityLabel:L.query,value:query,onChangeText:v=>{setQuery(v);setPage(1);},placeholder:L.query,placeholderTextColor:muted,autoCorrect:false,returnKeyType:"search",style:[text,{flex:1,minWidth:0,minHeight:46,paddingVertical:8}]}),
+          !!query&&h(Action,{testID:"ward-program-search-clear",label:L.clear,onPress:()=>{setQuery("");setPage(1);},style:{borderWidth:0}},"×")
+        ),
+        h(View,{testID:"ward-program-view-segment",style:{flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,borderRadius:10,padding:3,gap:2}},
+          ["list","grid","calendar"].map(v=>h(Segment,{key:v,label:L[v],icon:{list:"list",grid:"grid",calendar:"calendar-days"}[v],selected:view===v,testID:"ward-program-view-"+v,expand:width<650||fontScale>1.2,onPress:()=>{setView(v);setPage(1);}}))
+        )
+      ),
+      h(View,{style:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:5}},
+        filterLabels.length>0&&h(View,{testID:"ward-program-filter-segment",style:{flexDirection:"row",backgroundColor:soft,padding:3,gap:2,borderRadius:9,flexShrink:1,minWidth:0}},
+          filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>onFilter(i),expand:false}))),
+        h(Text,{testID:"ward-program-count",accessibilityLiveRegion:"polite",style:[text,{color:muted,fontSize:13,marginLeft:"auto"}]},found.length+" "+(found.length===1?L.program:L.programs))
+      )
+    ),membersPanel,view==="calendar" ? h(MonthBrowser,{programs:found,locale,types,describe,onOpen,actions,onAdd}) : h(React.Fragment,null,
+    view === "grid" && !effectiveGrid && width > 0 && h(Text,{style:[text,{fontSize:13,color:muted}]},L.largeText),
+    !result.count && /*#__PURE__*/React.createElement(View, {
       style: [panel, {
         padding: 16
       }]
@@ -563,7 +514,7 @@ module.exports = function createProgramBrowser(React, RN) {
       actions: actions,
       L: L,
       onClose: () => setMenu(null)
-    }));
+    })));
   }
   function MonthBrowser({
     programs,
@@ -603,6 +554,8 @@ module.exports = function createProgramBrowser(React, RN) {
       testID: "ward-month-calendar",
       style: [panel, {
         width: wide ? undefined : "100%",
+        maxWidth: 500,
+        alignSelf: wide?"flex-start":"center",
         flex: wide ? 1.25 : undefined,
         padding: 10,
         gap: 8
@@ -650,7 +603,7 @@ module.exports = function createProgramBrowser(React, RN) {
       key: i,
       style: {
         flexDirection: "row",
-        alignItems: "stretch",
+        alignItems: "flex-start",
         gap: 3
       }
     }, week.map((day, j) => {
@@ -678,7 +631,7 @@ module.exports = function createProgramBrowser(React, RN) {
         }) => ({
           flex: 1,
           minWidth: 0,
-          minHeight: 44,
+          aspectRatio: 1,
           borderRadius: 6,
           borderWidth: 1,
           borderColor: active ? navy : day === now ? blue : edge,
@@ -686,14 +639,15 @@ module.exports = function createProgramBrowser(React, RN) {
           opacity: pressed ? .7 : 1,
           alignItems: "center",
           justifyContent: "center",
-          paddingVertical: 4,
-          gap: 2
+          paddingVertical: 0,
+          gap: 1
         })
       }, /*#__PURE__*/React.createElement(Text, {
         style: [strong, {
           color: active ? white : ink,
-          fontSize: 14
-        }]
+          fontSize: 14,
+          lineHeight: 17
+        }],maxFontSizeMultiplier:1.3
       }, +day.slice(-2)), /*#__PURE__*/React.createElement(View, {
         style: {
           height: 7,

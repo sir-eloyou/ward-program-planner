@@ -177,7 +177,7 @@ tap('Teleprompter');tap('Sections');tap('Edit');tap('Back')
 act(()=>tree.unmount())
 act(()=>{tree=test.create(React.createElement(App))})
 tap('Programs')
-assert.ok(tree.root.findAllByType('Text').some(t=>t.children.join('').includes('Attendance: 10')))
+assert.ok(tree.root.findAllByType('Text').some(t=>t.props.testID==='ward-program-attendance-count'&&t.children.join('')==='10'))
 act(()=>tree.unmount())
 console.log('Extended interactions passed')
 

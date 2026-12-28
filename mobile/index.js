@@ -49,7 +49,7 @@ const {ThemeContext,PaintScope,AppearancePanel,View,Text,Pressable,TextInput,Scr
   View:NativeView,Text:NativeText,Pressable:NativePressable,TextInput:NativeTextInput,ScrollView:NativeScrollView,
   SafeAreaView:NativeSafeAreaView,Switch:NativeSwitch,ActivityIndicator:NativeActivityIndicator,
 });
-const {ProgramBrowser,MonthBrowser}=require("./program-browser")(React,{View,Text,TextInput,Pressable,Modal,ScrollView,useWindowDimensions});
+const {ProgramBrowser,MonthBrowser}=require("./program-browser")(React,{View,Text,TextInput,Pressable,Modal,ScrollView,useWindowDimensions,Glyph});
 const UpdateCheck=require("./update-check.cjs");
 const GuidedTour=require("./guided-tour.cjs");
 const TourContext=React.createContext(null);
