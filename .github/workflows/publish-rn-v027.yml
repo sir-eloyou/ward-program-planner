@@ -1,0 +1,98 @@
+name: Publish approved Ward Planner v0.2.7 Android preview
+on:
+  push:
+    branches: [release/rn-v0.2.7-publish]
+    paths: ['.github/workflows/publish-rn-v027.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TARGET: 'e2421dbcb6a5fcd76aa3408b73b8e236fdb71221'
+      RUN: '52143931702'
+      TAG: 'v0.2.7-rn-preview.1'
+      APK_SHA: '6b8821aa6c297dc94493646cf4c6af9004014ab922dfd49851ff6243b9c1e840'
+      AAB_SHA: '12d82e5e117f153cc3cadd38d603eb53aa30a759a18ab3911b66f39032069fcc'
+      SIGNER: 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c'
+    steps:
+      - name: Require exact approved source, build and supplemental device checks
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$RUN" --json headSha --jq .headSha)" = "$TARGET"
+          test "$(gh run view "$RUN" --json jobs --jq '[.jobs[]|select(.name=="build" and .conclusion=="success")]|length')" = 1
+          test "$(gh run view "$RUN" --json jobs --jq '[.jobs[]|select(.name=="link-browser" and .conclusion=="success")]|length')" = 1
+          # Exact main candidate: 768 main views pass. Original phone jobs
+          # reached the final visual assertion; supplemental hash-pinned runs
+          # resolved actual fullscreen gutter checks and all prompter interactions.
+          test "$(gh run view "$RUN" --json jobs --jq '[.jobs[]|select(.name=="phone (768)" and .conclusion=="success")]|length')" = 1
+          test "$(gh run view 52146827174 --json headSha --jq .headSha)" = b9f00b08d8b8d3c37a4e5035aa669a794b4af9a2
+          for job in 161248314158 161248314460; do
+            gh run view 52146827174 --job "$job" --log > "device-$job.log"
+            grep -F 'Observed dark fullscreen edges left/right/top 0.0 0.0 0.0 bottom full-white band rows 0' "device-$job.log"
+          done
+          test "$(gh run view 52148754665 --json headSha --jq .headSha)" = d7e0b404ee0863108d3dc1a0c3f787155478ef4f
+          test "$(gh run view 52148754665 --json jobs --jq '[.jobs[]|select(.name=="responsive-proof (320)" and .conclusion=="success")]|length')" = 1
+          test "$(gh run view 52151180805 --json headSha --jq .headSha)" = bfae2a64384526362668c48def953bffe5ec74e7
+          test "$(gh run view 52151180805 --json conclusion --jq .conclusion)" = success
+          for width in 390 768; do
+            test "$(gh run view 52151180805 --json jobs --jq '[.jobs[]|select(.name=="responsive-proof ('"$width"')" and .conclusion=="success")]|length')" = 1
+          done
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts" --jq '[.artifacts[]|select(.id==17989848758 and .name=="ward-native-v027-approved-ui-candidate" and .expired==false)]|length')" = 1
+          test "$(gh repo view "$GH_REPO" --json visibility --jq .visibility)" = PUBLIC
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "Existing release or tag; refusing overwrite"
+            exit 1
+          fi
+          gh run download "$RUN" -n ward-native-v027-approved-ui-candidate -D release
+          cd release
+          sha256sum -c SHA256SUMS.txt
+          echo "$APK_SHA  Ward-Planner-React-Native.apk" | sha256sum -c -
+          echo "$AAB_SHA  app-release.aab" | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs Ward-Planner-React-Native.apk | tee checked-signer.txt
+          grep -F "$SIGNER" checked-signer.txt
+          "$tools/aapt" dump badging Ward-Planner-React-Native.apk > checked-manifest.txt
+          grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='10' versionName='0.2.7'" checked-manifest.txt
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do grep -q "$abi" checked-manifest.txt; done
+          jarsigner -verify app-release.aab | grep 'jar verified'
+          echo "Approved artifact sizes:"
+          ls -l Ward-Planner-React-Native.apk app-release.aab SHA256SUMS.txt
+      - name: Publish approved test-signed prerelease only
+        run: |
+          set -euo pipefail
+          cd release
+          cat > notes.md <<'EOF'
+          Android React Native preview 0.2.7. Same preview package and signing certificate as 0.2.6; install as an update without uninstalling. Keep a private verified backup of your records.
+
+          - Compact navy-and-gold header with globe language chooser and right hamburger menu, retaining Settings inside navigation.
+          - Spacious program cards with large date tile, status, time, attendance and labeled actions.
+          - Edit and Preview tabs preserve the draft and selected preview format; Conduct remains accessible, Share and Print live in Preview.
+          - Central Bikol program and interface language plus verified edition-specific official hymn metadata. Original local-language draft wording is subject to native-speaker review; uncertain ecclesiastical terms retain indicated fallback.
+          - Existing local records, secure encrypted sharing, print/PDF, timer, fullscreen and teleprompter retained.
+
+          The exact original signed universal APK/AAB passed CI build and reader checks, isolated Android emulator tests across 320, 390 and 768dp (320 at increased text scale), and supplemental fullscreen/Scroll/Pause/Sections checks against the identical hash-pinned APK. Physical-device testing of this update remains pending. Test-signed prerelease, not a Play Store release; web and Flutter remain separate.
+          EOF
+          gh release create "$TAG" --prerelease --target "$TARGET" --title "Ward Planner · React Native Android preview 0.2.7" --notes-file notes.md Ward-Planner-React-Native.apk app-release.aab SHA256SUMS.txt
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha')" = "$TARGET"
+          test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
+          gh release view "$TAG" --json url,tagName,targetCommitish,isPrerelease,assets --jq '{url,tagName,targetCommitish,isPrerelease,assets:[.assets[]|{name,size,url}]}'
+      - name: Verify public anonymous release downloads byte for byte
+        run: |
+          set -euo pipefail
+          mkdir anonymous
+          cd anonymous
+          BASE="https://github.com/$GH_REPO/releases/download/$TAG"
+          for asset in Ward-Planner-React-Native.apk app-release.aab SHA256SUMS.txt; do
+            curl -fLsS --retry 3 --retry-delay 3 --max-time 120 "$BASE/$asset" -o "$asset"
+          done
+          sha256sum -c SHA256SUMS.txt
+          echo "$APK_SHA  Ward-Planner-React-Native.apk" | sha256sum -c -
+          echo "$AAB_SHA  app-release.aab" | sha256sum -c -
+          echo "Verified anonymous public URLs: $BASE/Ward-Planner-React-Native.apk and $BASE/app-release.aab"
+          ls -l *
+          curl -fLsS --retry 3 "https://api.github.com/repos/$GH_REPO/releases/tags/$TAG" | jq '{id,tag_name,target_commitish,prerelease,published_at,html_url,assets:[.assets[]|{id,name,size,download_count,browser_download_url,digest}]}'
