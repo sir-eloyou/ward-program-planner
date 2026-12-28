@@ -17,6 +17,7 @@ import {
   useWindowDimensions,
   ActivityIndicator,
   AccessibilityInfo,
+  Animated,
   AppState,
   NativeModules,
   NativeEventEmitter,
@@ -2198,13 +2199,50 @@ function TourTarget({target,children}){
     {children}
   </View>;
 }
+// Use the original brand chapel linework, without the square or a halo.
+const welcomeChapel=logo.replace(/<rect[^>]*\/>/g,"");
 function TourOffer({locale,begin,skip}){
   const t=values=>GuidedTour.copy(values,locale);
-  return <View testID="ward-tour-offer" style={[box,{margin:12,borderColor:"#ad8244",backgroundColor:"#fff8e8"}]}>
-    <Text accessibilityRole="header" style={heading}>{t(["Welcome to Ward Planner","Maligayang pagdating sa Ward Planner","Maayong pag-abot sa Ward Planner","Welcome sa Ward Planner"])}</Text>
-    <Text style={base}>{t(["Take a quick guided tour using example data. Your own records will not change.","May maikling gabay gamit ang halimbawa. Hindi mababago ang iyong mga tala.","Mubo nga giya gamit ang pananglitan. Dili mausab ang imong mga rekord.","May halipot na giya gamit an halimbawa. Dai mababago an saimong mga rekord."])}</Text>
-    <View style={row}><Action label={t(["Start tour","Simulan ang tour","Sugdi ang tour","Simulan an tour"])} onPress={begin}/><Action label={t(["Skip","Laktawan","Laktawi","Laktawan"])} outline onPress={skip}/></View>
-  </View>;
+  const {width,height,fontScale=1}=useWindowDimensions();
+  const compact=height<520,iconSize=compact?Math.max(60,Math.min(88,Math.round(height*.19))):106;
+  const canAnimate=typeof Animated?.Value==="function"&&typeof Animated?.sequence==="function";
+  const mark=useRef(canAnimate?new Animated.Value(0):null).current;
+  const content=useRef(canAnimate?new Animated.Value(0):null).current;
+  useEffect(()=>{
+    if(!canAnimate)return;
+    return GuidedTour.animateWelcome(Animated,AccessibilityInfo,mark,content);
+  },[]);
+  const MotionView=canAnimate&&Animated.View?Animated.View:View;
+  const markStyle=canAnimate?{opacity:mark,transform:[{scale:mark.interpolate({inputRange:[0,1],outputRange:[.92,1]})}]}:{};
+  const contentStyle=canAnimate?{opacity:content}:{};
+  const title=t(["Welcome to Ward Planner","Maligayang pagdating sa Ward Planner","Maayong pag-abot sa Ward Planner","Welcome sa Ward Planner"]);
+  const start=t(["Start tour","Simulan ang tour","Sugdi ang tour","Simulan an tour"]);
+  const skipTitle=t(["Skip for now","Laktawan muna","Laktawi una","Laktawan muna"]);
+  return <ScrollView testID="ward-tour-offer" style={{flex:1,backgroundColor:navy}} keyboardShouldPersistTaps="handled"
+    contentContainerStyle={{flexGrow:1,justifyContent:"center",alignItems:"center",paddingHorizontal:22,paddingVertical:compact?10:24}}>
+    <View testID="ward-welcome-content" style={{width:"100%",maxWidth:compact?620:460,minWidth:0,alignItems:"center",gap:compact?6:12}}>
+      <MotionView testID="ward-welcome-logo" accessible={false} importantForAccessibility="no-hide-descendants" style={markStyle}>
+        <SvgXml xml={welcomeChapel} width={iconSize} height={iconSize}/>
+      </MotionView>
+      <MotionView testID="ward-welcome-actions" style={[{width:"100%",alignItems:"center",gap:compact?5:10},contentStyle]}>
+        <Text style={[base,{color:"#f5d492",fontFamily:"SourceBold",fontSize:13,letterSpacing:.7,textAlign:"center"}]}>WARD PLANNER</Text>
+        <Text accessibilityRole="header" style={[heading,{color:"#f7f9fa",fontSize:compact?23:27,textAlign:"center",lineHeight:compact?31:36}]}>{title}</Text>
+        <Text style={[base,{color:"#dce9f1",fontSize:compact?15:18,textAlign:"center"}]}>{t(["Learn the essentials in six quick steps.","Alamin ang mga pangunahing gamit sa anim na hakbang.","Kat-oni ang unom ka importanteng lakang.","Aramon an unom na mahalagang lakang."])}</Text>
+        <Text style={[base,{color:"#dce9f1",fontSize:14,textAlign:"center"}]}>{t(["Use a practice program. Your real records stay unchanged.","Halimbawang programa lamang. Hindi magbabago ang iyong tunay na tala.","Pananglitan nga programa lamang. Dili mausab ang imong tinuod nga rekord.","Halimbawang programa sana. Dai mababago an saimong tunay na rekord."])}</Text>
+        <Pressable testID="ward-welcome-start" accessibilityRole="button" accessibilityLabel={start} onPress={begin}
+          style={({pressed})=>[primary,{width:"100%",maxWidth:340,minHeight:50,marginTop:compact?3:10,backgroundColor:"#f5d492",opacity:pressed?.8:1}]}>
+          <Text style={[base,{fontFamily:"SourceBold",fontSize:18,color:navy,textAlign:"center"}]}>{start}</Text>
+        </Pressable>
+        <Pressable testID="ward-welcome-skip" accessibilityRole="button" accessibilityLabel={skipTitle} onPress={skip}
+          style={({pressed})=>({minHeight:48,paddingHorizontal:16,paddingVertical:8,justifyContent:"center",opacity:pressed?.7:1})}>
+          <Text style={[base,{fontFamily:"SourceSemibold",color:"#f7f9fa",fontSize:16,textAlign:"center"}]}>{skipTitle}</Text>
+        </Pressable>
+        <Text testID="ward-welcome-advisory" style={[base,{color:"#dce9f1",fontSize:12,textAlign:"center",maxWidth:460}]}>
+          {t(["Independent, unofficial app. Not affiliated with, endorsed by, or an official app of The Church of Jesus Christ of Latter-day Saints.","Malaya at di-opisyal na app. Hindi kaanib, inendorso, o opisyal na app ng Ang Simbahan ni Jesucristo ng mga Banal sa mga Huling Araw.","Independente ug dili opisyal nga app. Dili kauban, giendorso, o opisyal nga app sa Ang Simbahan ni Jesukristo sa mga Santos sa Ulahing mga Adlaw.","Independente asin dai opisyal na app. Dai kaanib, inendorso, o opisyal na app kan The Church of Jesus Christ of Latter-day Saints."])}
+        </Text>
+      </MotionView>
+    </View>
+  </ScrollView>;
 }
 function TourScreen({locale,step,onNext,onBack,onFinish}){
   const t=values=>GuidedTour.copy(values,locale),info=GuidedTour.steps[step];
@@ -2273,8 +2311,11 @@ function App() {
     [tourStep,setTourStep]=useState(null),
     [advisoryAccepted,setAdvisoryAccepted]=useState(session["ward-planner-advisory-v1"]==="accepted");
   const tourStepRef=useRef(null);tourStepRef.current=tourStep;
+  const tourOfferRef=useRef(false);tourOfferRef.current=tourOffer;
   const markTourSeen=()=>{
     try{store.runSync("INSERT OR REPLACE INTO onboarding (id,seen) VALUES (1,?)",1);}catch{}
+    // The same independent/unofficial notice is shown on full-screen welcome.
+    session["ward-planner-advisory-v1"]="accepted";setAdvisoryAccepted(true);
     setTourOffer(false);
   };
   const finishTour=()=>{markTourSeen();setTourStep(null);};
@@ -2289,7 +2330,7 @@ function App() {
       );
       const row = store.getFirstSync("SELECT data FROM state WHERE id=1");
       // Independent metadata table. Never touch the program state row.
-      try{store.execSync("CREATE TABLE IF NOT EXISTS onboarding (id INTEGER PRIMARY KEY,seen INTEGER NOT NULL)");const pref=store.getFirstSync("SELECT seen FROM onboarding WHERE id=1");setTourOffer(!row&&pref?.seen!==1);}catch{}
+      try{store.execSync("CREATE TABLE IF NOT EXISTS onboarding (id INTEGER PRIMARY KEY,seen INTEGER NOT NULL)");const pref=store.getFirstSync("SELECT seen FROM onboarding WHERE id=1");setTourOffer(!row&&pref?.seen!==1);if(pref?.seen===1){session["ward-planner-advisory-v1"]="accepted";setAdvisoryAccepted(true);}}catch{}
       const saved = row ? JSON.parse(row.data) : initial();
       if (!Array.isArray(saved.list) || !Array.isArray(saved.templates))
         throw Error("Invalid saved records");
@@ -2306,7 +2347,7 @@ function App() {
     reload();
     const listener = BackHandler.addEventListener(
       "hardwareBackPress",
-      () => {if(tourStepRef.current!==null){if(tourStepRef.current>0)setTourStep(v=>GuidedTour.back(v));else setTourStep(null);return true;}return !!goBack?.();},
+      () => {if(tourOfferRef.current)return false;if(tourStepRef.current!==null){if(tourStepRef.current>0)setTourStep(v=>GuidedTour.back(v));else setTourStep(null);return true;}return !!goBack?.();},
     );
     return () => listener.remove();
   }, []);
@@ -2318,13 +2359,13 @@ function App() {
   return (
     <SafeAreaProvider>
       <LiveLayout.Provider value={{mode:liveMode,setMode:setLiveMode}}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: liveMode==="night"?"#102d44":paper }}>
-        <StatusBar barStyle={liveMode==="night"?"light-content":"dark-content"} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: tourOffer||(!ready&&!error&&!fontError)?navy:liveMode==="night"?"#102d44":paper }}>
+        <StatusBar barStyle={tourOffer||!ready||liveMode==="night"?"light-content":"dark-content"} />
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
-          <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt||tourStep!==null}>
-          {tourOffer&&advisoryAccepted&&!liveMode&&tourStep===null&&<TourOffer locale={data.ui} begin={startTour} skip={markTourSeen}/>}
+          <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt||tourOffer||tourStep!==null}>
+          {tourOffer?<TourOffer locale={data.ui} begin={startTour} skip={markTourSeen}/>:<>
           <TourReplayContext.Provider value={startTour}>
           <ScrollView
             ref={(r) => (root = r)}
@@ -2338,6 +2379,7 @@ function App() {
           </ScrollView>
           </TourReplayContext.Provider>
           {tourStep!==null&&<TourScreen locale={data.ui} step={tourStep} onBack={()=>setTourStep(v=>GuidedTour.back(v))} onNext={()=>{if(tourStep===GuidedTour.steps.length-1)finishTour();else setTourStep(v=>GuidedTour.next(v));}} onFinish={finishTour}/>}
+          </>}
           </UpdateProvider>
         ) : (
           <ActivityIndicator />

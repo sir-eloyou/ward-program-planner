@@ -111,7 +111,13 @@ const guideButton=label=>{
   assert.ok(button,"Guide button absent "+label);
   act(()=>button.props.onPress());
 };
-create();tap("Got it");assert.ok(found("ward-tour-offer"));
+create();assert.ok(found("ward-tour-offer"));
+assert.ok(!found("ward-native-header"),"Dashboard must not mount before first launch welcome choice");
+assert.ok(found("ward-welcome-logo")&&found("ward-welcome-advisory"));
+const welcome=tree.root.findAll(n=>n.type==="ScrollView"&&n.props.testID==="ward-tour-offer")[0];assert.equal(welcome.props.style.backgroundColor,"#153650");
+const icon=tree.root.findAll(n=>n.type==="SvgXml").find(n=>n.props.xml?.includes("M3 42h45")||n.props.xml?.includes("M3 42h42"));assert.ok(icon);assert.ok(!icon.props.xml.includes("<rect"),"Welcome icon must have no tile or badge");
+assert.equal(programWrites,0);
+
 tap("Start tour");assert.equal(seen,1);assert.equal(programWrites,0);
 const layout=tree.root.findAll(n=>n.type==="View"&&n.props.testID==="ward-tour-layout")[0];
 const width=Number(process.env.TOUR_QA_WIDTH||390),height=Number(process.env.TOUR_QA_HEIGHT||844);
@@ -133,6 +139,6 @@ assert.ok(found("ward-tour-highlight-new"));guideButton("Skip");
 assert.equal(saved,savedBefore);assert.equal(programWrites,writesBefore);assert.equal(JSON.parse(saved).list[0].attendance,17);
 unmount();create();if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Got it"))tap("Got it");
 assert.ok(!found("ward-tour-offer"));unmount();
-saved=undefined;seen=0;create();if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Got it"))tap("Got it");
-assert.ok(found("ward-tour-offer"));tap("Skip");assert.equal(seen,1);unmount();create();assert.ok(!found("ward-tour-offer"));unmount();
+saved=undefined;seen=0;create();
+assert.ok(found("ward-tour-offer"));assert.ok(!found("ward-native-header"));tap("Skip for now");assert.ok(found("ward-native-header"));assert.equal(seen,1);unmount();create();assert.ok(!found("ward-tour-offer"));assert.ok(found("ward-native-header"));unmount();
 console.log("Native components: first-launch offer, actual six highlighted targets, Back, Finish, once, Settings replay, Skip, original record retention PASS");

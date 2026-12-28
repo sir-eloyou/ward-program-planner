@@ -9,6 +9,7 @@ let App, saved, clipboard='', shared='', rejectUpload=false; const posts=[],barC
 const {randomBytes,webcrypto}=require('node:crypto');
 const originalFetch=global.fetch;
 global.fetch=async(url,init)=>{assert.match(url,/https:\/\/ward-program-planner\.vercel\.app\/\.netlify\/functions\/program\?id=[a-f0-9]{64}/);assert.equal(init.method,'POST');assert.equal(init.headers.Origin,'https://ward-program-planner.vercel.app');posts.push(Buffer.from(init.body));return {status:rejectUpload?403:201};};
+let tourSeen=0;
 const mock = {
   react: React,
   "react-native": {
@@ -51,11 +52,13 @@ const mock = {
   "expo-sqlite": {
     openDatabaseSync: () => ({
       execSync() {},
-      getFirstSync() {
+      getFirstSync(sql) {
+        if(sql.includes("onboarding"))return {seen:tourSeen||0};
         return saved && { data: saved };
       },
       withTransactionSync: (fn) => fn(),
-      runSync(_, s) {
+      runSync(sql, s) {
+        if(sql.includes("onboarding")){tourSeen=s;return;}
         saved = s;
       },
     }),
@@ -109,7 +112,7 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
 (async()=>{
  try{
  await act(async()=>{tree=test.create(React.createElement(App));});
- await tap("Got it");
+ if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Skip for now"))await tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Got it"))await tap("Got it");
  const menuToggle=()=>tree.root.findAllByType("Pressable").find(x=>x.props.testID==="ward-menu-toggle");
  const menuOptions=()=>tree.root.findAllByType("Pressable").filter(x=>x.props.testID?.startsWith("ward-menu-option-"));
  const openNav=async()=>{await act(async()=>menuToggle().props.onPress());assert.deepEqual(menuOptions().map(x=>x.props.accessibilityLabel),["Dashboard","Programs","Templates","Settings"]);};

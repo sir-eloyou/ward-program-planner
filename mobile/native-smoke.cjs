@@ -4,6 +4,7 @@ const babel = require("@babel/core"),
   test = require("react-test-renderer");
 global.IS_REACT_ACT_ENVIRONMENT = true;
 let App, saved;
+let tourSeen=0;
 const mock = {
   react: React,
   "react-native": {
@@ -41,11 +42,13 @@ const mock = {
   "expo-sqlite": {
     openDatabaseSync: () => ({
       execSync() {},
-      getFirstSync() {
+      getFirstSync(sql) {
+        if(sql.includes("onboarding"))return {seen:tourSeen||0};
         return saved && { data: saved };
       },
       withTransactionSync: (fn) => fn(),
-      runSync(_, s) {
+      runSync(sql, s) {
+        if(sql.includes("onboarding")){tourSeen=s;return;}
         saved = s;
       },
     }),
@@ -102,7 +105,8 @@ function tap(label) {
 act(() => {
   tree = test.create(React.createElement(App));
 });
-tap("Got it");
+if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Skip for now"))tap("Skip for now");
+else if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Got it"))tap("Got it");
 tap("Sacrament Meeting");
 act(() =>
   tree.root

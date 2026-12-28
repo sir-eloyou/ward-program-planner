@@ -21,4 +21,24 @@ function example(initial,locale) {
   data.list[0].attendance=null;
   return data;
 }
-module.exports={steps,copy,routeFor,next,back,example};
+// Independent native animation policy. A missing, failed or enabled reduced-
+// motion preference shows the complete screen without transitions.
+function animateWelcome(animated,accessibility,mark,content) {
+  let active=true,animation,staticMode=false;
+  const immediate=()=>{staticMode=true;animation?.stop();mark.setValue(1);content.setValue(1);};
+  const animate=()=>{
+    if(!active||staticMode)return;
+    animation=animated.sequence([
+      animated.timing(mark,{toValue:1,duration:260,useNativeDriver:true}),
+      animated.timing(content,{toValue:1,duration:220,useNativeDriver:true}),
+    ]);
+    animation.start();
+  };
+  const sub=accessibility?.addEventListener?.("reduceMotionChanged",reduced=>{if(active&&reduced)immediate()});
+  try {
+    if(accessibility?.isReduceMotionEnabled)Promise.resolve(accessibility.isReduceMotionEnabled()).then(reduced=>{if(active){if(reduced)immediate();else animate();}}).catch(()=>{if(active)immediate()});
+    else immediate();
+  }catch{immediate();}
+  return()=>{active=false;animation?.stop();sub?.remove?.();};
+}
+module.exports={steps,copy,routeFor,next,back,example,animateWelcome};

@@ -5,6 +5,7 @@ const babel = require("@babel/core"),
 global.IS_REACT_ACT_ENVIRONMENT = true;
 let App, saved, copied;
 let viewport={width:390,height:844,fontScale:1};
+let tourSeen=0;
 const mock = {
   react: React,
   "react-native": {
@@ -43,11 +44,13 @@ const mock = {
   "expo-sqlite": {
     openDatabaseSync: () => ({
       execSync() {},
-      getFirstSync() {
+      getFirstSync(sql) {
+        if(sql.includes("onboarding"))return {seen:tourSeen||0};
         return saved && { data: saved };
       },
       withTransactionSync: (fn) => fn(),
-      runSync(_, s) {
+      runSync(sql, s) {
+        if(sql.includes("onboarding")){tourSeen=s;return;}
         saved = s;
       },
     }),
@@ -150,14 +153,14 @@ function assertChurchFocus(width,fontScale){
 // Explicitly cover the narrowest viewport with large accessibility text.
 viewport={width:320,height:740,fontScale:1.3};saved=undefined;
 act(()=>{tree=test.create(React.createElement(App))});
-if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
 assertChurchFocus(320,1.3);assertCentered("New program");
 act(()=>tree.unmount());
 console.log("PASS Church Focus at 320dp with accessibility text, original-artwork dimensions and all normal responsive widths");
 for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  viewport={width,height:844,fontScale};saved=undefined;
  act(()=>{tree=test.create(React.createElement(App))});
- if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
  assert.ok(!tree.root.findAllByType("Pressable").some(n=>/Download Android app/.test(n.props.accessibilityLabel||"")));
  assert.ok(tree.root.findAllByType("Pressable").some(n=>/GitHub project repository/.test(n.props.accessibilityLabel||"")));
  assertCentered("New program");
@@ -313,7 +316,7 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
 (async()=>{
  viewport={width:390,height:844,fontScale:1};saved=undefined;
  act(()=>{tree=test.create(React.createElement(App))});
- if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
  tap("Sacrament Meeting");tapNode(search("Opening hymn"));
  // Search using the Tagalog hymn catalogue tab while output remains English.
  tap("Tagalog");type("Search hymns by number or title","katotohanan ng diyos");
@@ -390,7 +393,7 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  }
  assert.equal(sidecarCases,540);
  saved=undefined;act(()=>{tree=test.create(React.createElement(App))});
- if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
  tap("Sacrament Meeting");
  tap("Program language · Use app defaults");tap("Bikol (Bicolano)");
  assert.equal(JSON.parse(saved).list[0].programLanguage,3);
@@ -424,7 +427,7 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  act(()=>tree.unmount());
  // New locale visual: longer Half-page word uses intentional two lines, no hidden text.
  saved=undefined;act(()=>{tree=test.create(React.createElement(App))});
- if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
  tap("Language — English");tap("Bikol (Bicolano)");tap("Pagtipon para sa Sakramento");tap("Hilingon");
  assert.equal(tree.root.findAllByType("Text").find(n=>n.props.testID==="ward-preview-half-label").children.join(""),"½\npahina");
  assert(tree.root.findAllByType("Switch").some(n=>n.props.accessibilityLabel==="Kabangang pahina"));
