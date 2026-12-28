@@ -40,6 +40,7 @@ import * as Print from "expo-print";
 import { serializeDocument, offlineLink, secureProgramLink } from "./share-link";
 import { hourglassSvg } from "./countdown";
 import QR from "react-native-qrcode-svg";
+import { ProgramBrowser, MonthBrowser } from "./program-browser";
 import { symbols, logo, original } from "./art";
 const UpdateCheck=require("./update-check.cjs");
 const InstalledNotes=require("./update-notes.json");
@@ -2104,6 +2105,8 @@ const runtime = {
   Design,
   PreviewTools,
   AttendanceSummary,
+  ProgramBrowser,
+  MonthBrowser,
   styleOf,
   React,
   jsx: { jsx, jsxs: jsx, Fragment: React.Fragment },
