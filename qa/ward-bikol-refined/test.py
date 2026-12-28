@@ -407,6 +407,14 @@ def attendance_design(engine):
   page.goto(ORIGIN+"/__attendance_before",wait_until="domcontentloaded")
   expect(b("Sacrament Meeting")).to_be_visible(timeout=30000)
   if b("Got it").count():b("Got it").click()
+  # The app creates one default demo entry in a brand-new disposable browser
+  # database. Clear only that seeded fixture through UI before 0-of-1 checks.
+  page.on("dialog",lambda d:d.accept())
+  while page.locator(".entry").count():
+   before=page.locator(".entry").count()
+   page.locator(".entry").first.get_by_role("button",name="Menu").click()
+   b("Delete").click()
+   expect(page.locator(".entry")).to_have_count(before-1)
   b("Sacrament Meeting").click();page.get_by_label("Title",exact=True).fill("QA Attendance Blank")
   expect(page.locator(".attendance-field input")).to_have_value("")
   b("Back").click()
