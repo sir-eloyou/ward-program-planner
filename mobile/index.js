@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useContext, useRef } from "react";
 import { registerRootComponent } from "expo";
 import {
-  View,
-  Text,
-  Pressable,
-  TextInput,
-  ScrollView,
+  View as NativeView,
+  Text as NativeText,
+  Pressable as NativePressable,
+  TextInput as NativeTextInput,
+  ScrollView as NativeScrollView,
   Modal,
-  Switch,
+  Switch as NativeSwitch,
   Image,
   Linking,
   Alert,
@@ -15,13 +15,14 @@ import {
   StatusBar,
   Share,
   useWindowDimensions,
-  ActivityIndicator,
+  useColorScheme,
+  ActivityIndicator as NativeActivityIndicator,
   AccessibilityInfo,
   AppState,
   NativeModules,
   NativeEventEmitter,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView as NativeSafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { SvgXml } from "react-native-svg";
 
@@ -41,6 +42,11 @@ import { serializeDocument, offlineLink, secureProgramLink } from "./share-link"
 import { hourglassSvg } from "./countdown";
 import QR from "react-native-qrcode-svg";
 import { symbols, logo, original } from "./art";
+const {createAppearance,normalizeAppearance,resolveAppearance,color:appearanceColor,PALETTE:appearancePalette}=require("./appearance.cjs");
+const {ThemeContext,PaintScope,AppearancePanel,View,Text,Pressable,TextInput,ScrollView,SafeAreaView,Switch,ActivityIndicator}=createAppearance(React,{
+  View:NativeView,Text:NativeText,Pressable:NativePressable,TextInput:NativeTextInput,ScrollView:NativeScrollView,
+  SafeAreaView:NativeSafeAreaView,Switch:NativeSwitch,ActivityIndicator:NativeActivityIndicator,
+});
 const {ProgramBrowser,MonthBrowser}=require("./program-browser")(React,{View,Text,TextInput,Pressable,Modal,ScrollView,useWindowDimensions});
 const UpdateCheck=require("./update-check.cjs");
 const InstalledNotes=require("./update-notes.json");
@@ -442,13 +448,13 @@ function Lang({ value, label, onSelect }) {
   );
 }
 function Glyph({ name, size = 18, color }) {
-  const night = useContext(Night);
+  const night = useContext(Night),theme=useContext(ThemeContext);
   return (
     <SvgXml
       width={size}
       height={size}
       xml={symbols[name]}
-      color={color || (night ? "white" : blue)}
+      color={theme.paint?appearanceColor(color||blue):color || (night ? "white" : blue)}
     />
   );
 }
@@ -738,6 +744,19 @@ const HERO_FOCUS_WIDTH=HERO_SOURCE_WIDTH-HERO_FOCUS_LEFT;
 function Hero({ items }) {
   const {width,fontScale=1}=useWindowDimensions(),
     stacked=width<680||fontScale>1.2;
+  const theme=useContext(ThemeContext);
+  if(theme.paint)return <View testID="ward-home-hero" style={{width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:appearancePalette.hero}}>
+    <View testID="ward-hero-copy" style={{width:"100%",paddingHorizontal:20,paddingTop:20,paddingBottom:16,alignItems:"flex-start",gap:8}}>
+      <View style={row}><Glyph name="calendar-days" size={16} color={appearancePalette.gold}/><Text style={[base,{fontFamily:"SourceBold",color:appearancePalette.gold,letterSpacing:.7,fontSize:11}]}>{textOf(items[0]).toUpperCase()}</Text></View>
+      <Text accessibilityRole="header" style={[heading,{width:"100%",fontSize:stacked?31:33,letterSpacing:-1.65,lineHeight:stacked?35:38,marginTop:4}]}>{textOf(items[1])}</Text>
+      <Text style={[base,{width:"100%",lineHeight:22,color:appearancePalette.muted,marginBottom:5}]}>{textOf(items[2])}</Text>
+      {items[3]}
+    </View>
+    <View testID="ward-hero-dark-artwork" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={{width:"100%",alignSelf:"stretch",aspectRatio:1372/778,flexShrink:0,overflow:"hidden"}}>
+      <SvgXml xml={require("./theme-landscape-dark.cjs").replace(/<title>[\s\S]*?<\/title>/,"")} width="100%" height="100%"/>
+    </View>
+  </View>;
   return <View testID="ward-home-hero" style={{
     width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:"#fff6e7",
     paddingHorizontal:20,paddingVertical:stacked?20:26,
@@ -1685,7 +1704,7 @@ function Paper({ children, program }) {
     night = useContext(Night),
     corner = frame ? corners[frame] : original;
   return (
-    <View
+    <PaintScope paint={false}><View
       style={[
         box,
         {
@@ -1729,7 +1748,7 @@ function Paper({ children, program }) {
           </View>
         ))}
       {children}
-    </View>
+    </View></PaintScope>
   );
 }
 function Design({ program, save, t, expanded, hideTrigger=false }) {
@@ -2105,6 +2124,7 @@ const runtime = {
   Design,
   PreviewTools,
   AttendanceSummary,
+  AppearancePanel,
   ProgramBrowser,
   MonthBrowser,
   styleOf,
@@ -2172,7 +2192,10 @@ function App() {
     [input, change] = useState(""),
     [version, bump] = useState(0),
     [liveMode,setLiveMode]=useState(null),
+    [appearance,setAppearance]=useState("system"),
     [advisoryAccepted,setAdvisoryAccepted]=useState(session["ward-planner-advisory-v1"]==="accepted");
+  const deviceScheme=typeof useColorScheme==="function"?useColorScheme():"light";
+  const resolvedAppearance=resolveAppearance(appearance,deviceScheme);
   notifyAdvisoryAccepted=()=>setAdvisoryAccepted(true);
   ask = setPrompt;
   reload = () => {
@@ -2186,6 +2209,7 @@ function App() {
       if (!Array.isArray(saved.list) || !Array.isArray(saved.templates))
         throw Error("Invalid saved records");
       people = saved.members || [];
+      setAppearance(normalizeAppearance(saved.appearance));
       load(saved);
       bump((v) => v + 1);
     } catch (e) {
@@ -2210,8 +2234,9 @@ function App() {
   return (
     <SafeAreaProvider>
       <LiveLayout.Provider value={{mode:liveMode,setMode:setLiveMode}}>
+      <ThemeContext.Provider value={{preference:appearance,resolved:resolvedAppearance,paint:!liveMode&&resolvedAppearance==="dark",setPreference:setAppearance}}>
       <SafeAreaView style={{ flex: 1, backgroundColor: liveMode==="night"?"#102d44":paper }}>
-        <StatusBar barStyle={liveMode==="night"?"light-content":"dark-content"} />
+        <StatusBar barStyle={liveMode==="night"||(!liveMode&&resolvedAppearance==="dark")?"light-content":"dark-content"} />
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
@@ -2239,6 +2264,7 @@ function App() {
           </Dialog>
         )}
       </SafeAreaView>
+      </ThemeContext.Provider>
       </LiveLayout.Provider>
     </SafeAreaProvider>
   );

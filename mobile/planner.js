@@ -2538,6 +2538,7 @@ ht.length === 0 &&
                   children: [
                     st(t, `ward`, `Ward / Branch`),
                     ct(`ui`, ut),
+                    runtime.AppearancePanel&&n.jsx(runtime.AppearancePanel,{locale:t.ui,value:t.appearance,onChange:value=>{t.appearance=value;P();}}),
                     t.ui===3&&n.jsx("small",{className:"fieldHelp",children:bikolDraft.strings.draftReviewNotice+" "+F("Program language follows Bikol when no output language is explicitly chosen.")+" "+F("Saved custom text and hymn titles stay unchanged.")}),
                     ct(`read`, tt[0]),
                     ct(`print`, tt[2]),

@@ -168,10 +168,10 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
   assert.deepEqual(labels(shell.findByProps({testID:"ward-live-toolbar-edit"})),["Edit"]);
   const compact=width<360||fontScale>1.2;
   assert.deepEqual(labels(top),compact?["Toggle fullscreen"]:["Decrease text size","Increase text size","Toggle night mode","Toggle fullscreen"]);
-  const second=shell.findAllByProps({testID:"ward-conduct-secondary-actions"});
+  const second=shell.findAllByType("View").filter(n=>n.props.testID==="ward-conduct-secondary-actions");
   assert.equal(second.length,compact?1:0);
   if(compact)assert.deepEqual(labels(second[0]),["Decrease text size","Increase text size","Toggle night mode"]);
-  for(const slot of shell.findAllByProps({testID:"ward-conduct-control-slot"}))assert(slot.props.style.width>=48);
+  for(const slot of shell.findAllByType("View").filter(n=>n.props.testID==="ward-conduct-control-slot"))assert(slot.props.style.width>=48);
   assert.equal(shell.findByProps({testID:"ward-live-timer"}).props.style.width,"100%");
   assert.deepEqual(labels(shell.findByProps({testID:"ward-live-timer-details"})),["Reset"]);
   assertClockBox();
