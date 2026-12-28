@@ -56,7 +56,7 @@ jobs:
       - run: python qa/ward-program-views/patch.py
       - run: python qa/ward-refresh/validate_release.py ward-central-bikol-review --previous ward-refresh-20261228-2
       - run: |
-          for f in ward-central-bikol-review/public/assets/index-program-views-*.js; do node --input-type=module --check < "$f"; done
+          for f in ward-central-bikol-review/public/assets/*program-views-*.js; do node --input-type=module --check < "$f"; done
           node qa/ward-link-v029/counter.test.mjs
           node qa/ward-link-v029/counter-cache.test.mjs
       - run: python qa/ward-program-views/test.py

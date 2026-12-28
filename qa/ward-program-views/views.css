@@ -6,3 +6,17 @@
 @media(min-width:680px){.wp-controls{flex-wrap:nowrap}.wp-programs.wp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wp-programs .wp-entry{grid-template-columns:78px minmax(0,1fr) auto;padding:14px;gap:16px}.wp-programs .wp-entry .wp-day{height:80px}.wp-programs.wp-grid .wp-entry{padding:14px}.wp-grid .wp-entry .wp-day{height:64px}.wp-programs.wp-list .wp-entry .wp-direct-extra{display:none}.wp-calendar-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.wp-calendar-layout .wp-entry{grid-template-columns:54px minmax(0,1fr) auto;padding:10px;gap:8px}.wp-calendar-layout .wp-programs .wp-entry .wp-day{height:67px}.wp-calendar{padding:16px}}
 @media(min-width:1060px){.wp-programs.wp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.wp-programs.wp-list .wp-entry .wp-direct-extra{display:flex}.wp-calendar{padding:20px}.wp-calendar-layout{grid-template-columns:1fr 1.1fr;gap:22px}.wp-cal-day,.wp-cal-blank{min-height:53px}.wp-calendar-layout .wp-entry{grid-template-columns:65px minmax(0,1fr) auto;padding:12px}.wp-calendar-layout .wp-entry .wp-direct-extra{display:none!important}}
 @media(prefers-color-scheme:dark){/* existing app styles own dark mode; avoid forcing inherited foreground on white controls */.wp-search input,.wp-programs .wp-entry,.wp-calendar,.wp-entry .wp-menu{color:#17384e}}
+
+/* Override existing .entry mobile button-width rules that otherwise reserve the full row. */
+.wp-programs .wp-entry .wp-actions{width:auto;max-width:100%;min-width:0;flex:none}
+.wp-programs .wp-entry .wp-actions button{flex:0 0 auto;width:auto;min-width:42px;min-height:44px}
+.wp-programs .wp-entry .wp-actions button.wp-more{flex:0 0 42px;width:42px;min-width:42px}
+.wp-programs .wp-entry .wp-desc{width:100%;max-width:100%}
+.wp-programs.wp-grid .wp-entry .wp-actions{width:100%;max-width:100%;display:flex}
+.wp-programs.wp-grid .wp-entry .wp-actions .wp-direct-conduct{flex:1 1 auto;min-width:0;width:auto;white-space:normal;overflow-wrap:normal;text-align:center}
+.wp-calendar .wp-cal-day.selected[aria-pressed=true]{background:#15364b;color:#fff;box-shadow:none}
+.wp-members-button{min-width:44px;min-height:44px;display:inline-flex;align-items:center;gap:6px;flex:none}
+.wp-members-button svg{flex:none}
+@media(max-width:679px){.wp-programs.wp-list .wp-entry{grid-template-columns:65px minmax(0,1fr) 44px}.wp-calendar-layout .wp-programs.wp-list .wp-entry{grid-template-columns:58px minmax(0,1fr) 44px}.wp-controls{gap:8px}.wp-members-button{padding:8px;white-space:normal}}
+@media(max-width:359px){.wp-programs.wp-list .wp-entry{grid-template-columns:56px minmax(0,1fr) 42px}.wp-calendar-layout .wp-programs.wp-list .wp-entry{grid-template-columns:52px minmax(0,1fr) 42px}}
+@media(min-width:680px) and (max-width:1059px){.wp-calendar-layout .wp-programs.wp-list .wp-entry{grid-template-columns:54px minmax(0,1fr) 42px}}
