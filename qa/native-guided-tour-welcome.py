@@ -113,26 +113,28 @@ def fresh_prepare(reduced=False):
  for key in ("animator_duration_scale","window_animation_scale","transition_animation_scale"):sh("settings","put","global",key,"0" if reduced else "1")
  namespace["W"]=W;namespace["H"]=H
 def fresh_launch():
- for i in range(5):
+ for i in range(8):
   sh("am","start","-W","-n",pkg+"/.MainActivity");time.sleep(3)
   p=capture(tag+f"-welcome-launch-{i}");tree=hierarchy(p)
   if label(tree,"Start tour") is not None:
    assert label(tree,"Navigation menu",True) is None,"Dashboard appeared before welcome choice"
    assert label(tree,"Welcome to Ward Planner",True) is not None
    return
-  if label(tree,"Quickstep isn't responding",True):
+  if label(tree,"Quickstep isn't responding",True) is not None:
    close=label(tree,"Close app")
    if close is not None:click_box(rect(close));time.sleep(1)
   sh("am","force-stop",pkg)
  raise AssertionError("Standalone welcome not visible")
 fresh_prepare()
 record=None
+fresh_launch()
+# Start recording only after visible standalone welcome, so encoder startup cannot
+# interfere with emulator app launch and Quickstep.
 if W in (390,768,844,1024):
  size="780x1688" if W==390 else "1152x1536" if W==768 else "1688x780" if W==844 else "1536x900"
  record=sp.Popen(["adb","shell","screenrecord","--size",size,"--bit-rate","6000000","--time-limit","150","/sdcard/ward-guided-tour.mp4"],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
  time.sleep(.5)
 try:
- fresh_launch()
  welcome=capture(tag+"-standalone-welcome")
  rgb=np.array(Image.open(welcome).convert("RGB"));navy=np.max(np.abs(rgb.astype(int)-np.array([21,54,80])),axis=2)<12
  assert int(navy.sum())>rgb.shape[0]*rgb.shape[1]*.55,"Welcome must occupy the standalone navy screen"

@@ -27,7 +27,16 @@ def find(value,tag,*,partial=False,resource=False,scrollable=True,forward=True,r
  for i in range(retries):
   tree=hierarchy(capture(f'{tag}-{width}-{i}'));node=matching(tree,value,partial,resource)
   if node is not None:return node
-  if scrollable:scroll(forward)
+  if scrollable:
+   # Scroll inside the actual visible modal ScrollView, not the underlying page
+   # or fixed Close/footer. Landscape captured bounds were [454,126][1234,466].
+   sheet=matching(tree,'ward-program-sheet-scroll',resource=True)
+   if sheet is not None:
+    x,y,x2,y2=rect(sheet);cx=(x+x2)//2
+    a,b=y2-18,y+18
+    if not forward:a,b=b,a
+    sh('input','swipe',str(cx),str(a),str(cx),str(b),'350')
+   else:scroll(forward)
   else:time.sleep(.4)
  raise AssertionError('Cannot observe visible '+value+' for '+tag)
 
