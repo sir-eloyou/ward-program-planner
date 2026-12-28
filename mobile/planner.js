@@ -287,319 +287,134 @@ module.exports = function planner(runtime) {
       .map(({entry})=>entry)
       .sort((a,b)=>rank(a)-rank(b) || Number((a[language]||a[0])[0])-Number((b[language]||b[0])[0]));
   }
-  function ga({ i: e, l: t, save: n, t: r }) {
-    const selectedLanguage=t;
-    t=t===3?0:t;
-    const [showBikol,setShowBikol]=Ca.useState(selectedLanguage===3||e.hymnEdition===3);
-    const [bikolQuery,setBikolQuery]=Ca.useState("");
-    const [bikolPage,setBikolPage]=Ca.useState(0);
-    let [i, a] = Ca.useState(``),
-      [s, c] = Ca.useState(!1),
-      [page, setPage] = Ca.useState(0),
-      deferredQuery=Ca.useDeferredValue(i),
-      o = wa(deferredQuery).replace(/^#/, ``),
-      waiting = i !== deferredQuery,
-      l = Ca.useMemo(()=>hymnMatches(o,t,s),[o,t,s]),
-      pages = Math.max(1,Math.ceil(l.length/hymnPageSize)),
-      currentPage = Math.min(page,pages-1),
-      visible = l.slice(currentPage*hymnPageSize,(currentPage+1)*hymnPageSize);
-    let d = ma.find((t) =>
-        t.some((t, n) => t && t[0] === e.num[n] && t[1] === e.text[n]),
-      ),
-      f = ee(e, selectedLanguage);
-    function p(e) {
-      return W.jsx(`span`, {
-        className: `editions`,
-        children: e.map((e, t) =>
-          W.jsxs(
-            `span`,
-            {
-              className: e ? `` : `absent`,
-              children: [D[t], ` `, e ? `#` + e[0] : `—`],
-            },
-            t,
-          ),
-        ),
-      });
-    }
-    const chosen=bikolEntry(e);
-    const results=bikolSearch(bikolQuery);
-    const bikolPages=Math.max(1,Math.ceil(results.length/15));
-    const pageIndex=Math.min(bikolPage,bikolPages-1);
-    const browseTabs=W.jsxs("div",{className:"tabs",children:[
-      W.jsx("button",{className:!showBikol?"on":"",onClick:()=>setShowBikol(false),children:"English / Tagalog / Cebuano hymns"}),
-      W.jsx("button",{className:showBikol?"on":"",onClick:()=>setShowBikol(true),children:"Browse Bikol hymns"})
-    ]});
-    const useBikol=chosen&&W.jsx("button",{className:e.hymnEdition===3?"on":"outline",onClick:()=>{e.hymnEdition=3;e.stale=e.script.map(Boolean);n()},children:"Use selected Bikol hymn"});
-    if(showBikol)return W.jsxs("div",{className:"lookup",children:[
-      browseTabs,
-      W.jsx("strong",{children:bikolManifest.title+" · 45 official entries"}),
-      W.jsx("a",{className:"link",href:bikolManifest.source,target:"_blank",rel:"noopener noreferrer",children:"Official Bikol hymnal source"}),
-      W.jsxs("label",{children:["Search Bikol hymns by number or title",W.jsx("input",{type:"search",value:bikolQuery,onChange:(event)=>{setBikolQuery(event.target.value);setBikolPage(0)}})]}),
-      W.jsx("small",{children:"Selected output edition: "+(f.edition||"Not set")}),
-      chosen&&W.jsxs("div",{children:[W.jsx("strong",{children:"#"+chosen.number+" · "+chosen.title}),W.jsx("a",{className:"link",href:chosen.source,target:"_blank",rel:"noopener noreferrer",children:"Official selected hymn source"}),useBikol]}),
-      W.jsx("button",{className:e.hymnEdition==null?"on":"outline",onClick:()=>{delete e.hymnEdition;e.stale=e.script.map(Boolean);n()},children:"Match program language"}),
-      W.jsx("small",{children:"Hymn edition is independent of program language. Existing saved hymn details are not overwritten."}),
-      W.jsx("small",{children:"Matches: "+results.length+" · Page "+(pageIndex+1)+"/"+bikolPages}),
-      !results.length&&W.jsx("small",{children:"No verified Bikol edition match. Keep the original hymn or choose another."}),
-      ...results.slice(pageIndex*15,(pageIndex+1)*15).map(entry=>W.jsxs("div",{children:[
-        W.jsxs("button",{className:"hymnResult",onClick:async()=>{if(hasHymn(e)&&chosen?.id!==entry.id&&!(await confirm("Use this Bikol hymn? Existing other-edition details are kept.")))return;selectBikol(e,entry);n()},children:[W.jsx("strong",{children:"#"+entry.number+" "+entry.title}),W.jsx("small",{children:bikolManifest.categoryLabels[entry.category]+" · Bikol"})]}),
-        W.jsx("a",{className:"link",href:entry.source,target:"_blank",rel:"noopener noreferrer",children:"Official source"})
-      ]},entry.id)),
-      W.jsxs("div",{className:"buttons",children:[W.jsx("button",{disabled:pageIndex===0,onClick:()=>setBikolPage(pageIndex-1),children:"Previous page"}),W.jsx("button",{disabled:pageIndex+1>=bikolPages,onClick:()=>setBikolPage(pageIndex+1),children:"Next page"})]})
-    ]});
-    return W.jsxs(`div`, {
-      className: `lookup`,
-      children: [
-        browseTabs,
-        useBikol,
-        W.jsxs(`label`, {
-          children: [
-            r(
-              `Search hymns by number or title|Hanapin ang himno sa numero o pamagat|Pangitaa ang himno pinaagi sa numero o titulo`,
-            ),
-            W.jsx(`input`, {
-              type: `search`,
-              value: i,
-              onChange: (e) => {a(e.target.value);setPage(0);},
-            }),
-          ],
-        }),
-        d && p(d),
-        W.jsx('small', {children:r('Hymn edition for all outputs|Edisyon ng himno sa lahat ng output|Edisyon sa himno sa tanang output')}),
-        W.jsxs('div', {className:'tabs',children:[
-          W.jsx('button',{className:e.hymnEdition == null ? 'on' : '',onClick:()=>{delete e.hymnEdition;e.stale=e.script.map(Boolean);n();},children:r('Match program language|Itugma sa wika ng programa|Ipares sa pinulongan sa programa')}),
-          ...D.slice(0,3).map((language,edition)=>W.jsx('button',{className:e.hymnEdition===edition?'on':'',onClick:()=>{e.hymnEdition=edition;e.stale=e.script.map(Boolean);n();},children:r('Use|Gamitin ang|Gamita ang')+' '+language},'hymn-edition-'+edition))
-        ]}),
-        W.jsx('small',{children:r('Selected output edition|Napiling edisyon ng output|Napiling edisyon sa output')+': '+(f.edition||r('Not set|Hindi pa napili|Wala pa mapili'))}),
-
-        f.fallback &&
-          W.jsxs(`strong`, {
-            children: [
-              D[t],
-              ` ·`,
-              ` `,
-              r(
-                `No local entry. Showing|Walang lokal na entry. Ipinapakita ang|Walay lokal nga entry. Gipakita ang`,
-              ),
-              ` `,
-              f.fallback,
-              ` `,
-              f.number && `#` + f.number,
-              ` `,
-              f.title,
-            ],
-          }),
-        (o || d) &&
-          W.jsx(`small`, {
-            children: r(
-              `— Not listed in this edition|— Wala sa listahan ng edisyong ito|— Wala sa lista niini nga edisyon`,
-            ),
-          }),
-        o &&
-          W.jsxs(`label`, {
-            children: [
-              W.jsx(`input`, {
-                type: `checkbox`,
-                checked: s,
-                onChange: (e) => {c(e.target.checked);setPage(0);},
-              }),
-              ` `,
-              D[t],
-              ` `,
-              r(`only|lamang|lamang`),
-            ],
-          }),
-        waiting && W.jsx(`small`, { children:r(`Searching…|Naghahanap…|Nangita…`) }),
-        o && !waiting &&
-          W.jsxs(`div`, {
-            className: `results`,
-            children: [
-              l.length>0 && W.jsx(`small`, {children: r(`Matches|Mga resulta|Mga resulta`) + ': ' + l.length + ' · ' + r(`Page|Pahina|Panid`) + ' ' + (currentPage+1) + '/' + pages}),
-              !l.length &&
-                r(
-                  `No match. Enter manually below.|Walang resulta. I-type sa ibaba.|Walay resulta. Isulat sa ubos.`,
-                ),
-              visible.map((i) =>
-                W.jsxs(
-                  `button`,
-                  {
-                    className: `hymnResult`,
-                    onClick: async () => {
-                      (!hasHymn(e) ||
-                        (await confirm(
-                          r(
-                            `Replace hymn details in all languages?|Palitan ang himno sa lahat ng wika?|Ilisan ang himno sa tanang pinulongan?`,
-                          ),
-                        ))) &&
-                        ((e.num = i.map((e) => e?.[0] || ``)),
-                        (e.text = i.map((e) => e?.[1] || ``)),
-                        (e.hymnEdition = i[t] ? t : i.findIndex(Boolean)),
-                        (e.stale = e.script.map(Boolean)),
-                        a(``),
-                        setPage(0),
-                        n());
-                    },
-                    children: [
-                      W.jsxs(`span`, {
-                        children: [
-                          W.jsxs(`b`, { children: [`#`, (i[t] || i[0])[0]] }),
-                          ` `,
-                          (i[t] || i[0])[1],
-                          ` `,
-                          !i[t] && `(English)`,
-                        ],
-                      }),
-                      t !== 0 &&
-                        i[t] &&
-                        W.jsx(`span`, {
-                          className: `originalTitle`,
-                          children: i[0][1],
-                        }),
-                      p(i),
-                    ],
-                  },
-                  i[0][0],
-                ),
-              ),
-              pages>1 && W.jsxs(`div`,{className:`buttons`,children:[
-                W.jsx(`button`,{className:`outline`,disabled:currentPage===0,onClick:()=>setPage(Math.max(0,currentPage-1)),children:r(`Previous page|Nakaraang pahina|Miaging panid`)}),
-                W.jsx(`button`,{className:`outline`,disabled:currentPage>=pages-1,onClick:()=>setPage(Math.min(pages-1,currentPage+1)),children:r(`Next page|Susunod na pahina|Sunod nga panid`)}),
-              ]}),
-            ],
-          }),
-      ],
+  function ga({i:item,l:editLanguage,programLanguage=editLanguage,save,t,manual}) {
+    const [query,setQuery]=Ca.useState(""),[focused,setFocused]=Ca.useState(false),[all,setAll]=Ca.useState(false),[page,setPage]=Ca.useState(0),[above,setAbove]=Ca.useState(false);
+    const anchor=Ca.useRef(null),blurTimer=Ca.useRef(null);
+    const edition=Number.isInteger(item.hymnEdition)&&item.hymnEdition>=0&&item.hymnEdition<D.length?String(item.hymnEdition):"match";
+    const lang=edition==="match"?programLanguage:Number(edition);
+    const resolved=ee(item,programLanguage),bik=bikolEntry(item);
+    const normalized=wa(query).replace(/^#/,"");
+    const regular=hymnMatches(normalized,lang===3?0:lang,!all);
+    const rows=lang===3?bikolSearch(query).map(entry=>({id:entry.id,bikol:true,number:String(entry.number),title:entry.title,entry,source:entry.source})):regular.map(entry=>{
+      const index=entry[lang]?lang:entry.findIndex(Boolean);
+      return {id:entry[0][0],bikol:false,number:entry[index][0],title:entry[index][1],entry,index};
     });
+    const pages=Math.max(1,Math.ceil(rows.length/15)),current=Math.min(page,pages-1),visible=rows.slice(current*15,(current+1)*15);
+    const close=()=>{clearTimeout(blurTimer.current);setFocused(false)};
+    const open=event=>{
+      clearTimeout(blurTimer.current);setFocused(true);
+      const target=event?.currentTarget;
+      if(target?.getBoundingClientRect){const rect=target.getBoundingClientRect(),height=globalThis.visualViewport?.height||globalThis.innerHeight||800;setAbove(height-rect.bottom<250&&rect.top>height-rect.bottom)}
+    };
+    const hide=()=>{clearTimeout(blurTimer.current);blurTimer.current=setTimeout(()=>setFocused(false),200)};
+    Ca.useEffect(()=>()=>clearTimeout(blurTimer.current),[]);
+    const changeEdition=value=>{
+      if(value==="match")delete item.hymnEdition;else item.hymnEdition=Number(value);
+      item.stale=item.script.map(Boolean);setQuery("");setPage(0);setAll(false);close();save();
+    };
+    const choose=async row=>{
+      if(row.bikol){
+        if(hasHymn(item)&&bik?.id!==row.entry.id&&!(await confirm(t("Use this Bikol hymn? Existing other-edition details are kept."))))return;
+        selectBikol(item,row.entry);
+        if(edition==="match")delete item.hymnEdition;
+      }else{
+        if(hasHymn(item)&&!(await confirm(t("Replace hymn details in all languages?|Palitan ang himno sa lahat ng wika?|Ilisan ang himno sa tanang pinulongan?"))))return;
+        item.num=row.entry.map(value=>value?.[0]||"");
+        item.text=row.entry.map(value=>value?.[1]||"");
+        if(edition==="match")delete item.hymnEdition;
+        item.stale=item.script.map(Boolean);
+      }
+      setQuery("");setPage(0);close();save();
+    };
+    const searchLabel=lang===3?t("Search Bikol hymns by number or title"):t("Search hymns by number or title|Hanapin ang himno sa numero o pamagat|Pangitaa ang himno pinaagi sa numero o titulo");
+    const results=focused&&(normalized||lang===3)&&W.jsxs("div",{className:"hymn-floating-results"+(above?" hymn-above":""),role:"region","aria-label":t("Hymn suggestions|Mga mungkahing himno|Mga sugyot nga himno"),onFocusCapture:open,onBlurCapture:hide,children:[
+      W.jsx("small",{children:t("Matches|Mga resulta|Mga resulta")+": "+rows.length+" · "+t("Page|Pahina|Panid")+" "+(current+1)+"/"+pages}),
+      !rows.length&&W.jsx("small",{children:t("No match. Enter manually below.|Walang resulta. I-type sa ibaba.|Walay resulta. Isulat sa ubos.")}),
+      ...visible.map(row=>W.jsxs("button",{type:"button",className:"hymnResult",onMouseDown:event=>event.preventDefault(),onClick:()=>choose(row),children:[
+        W.jsx("strong",{children:"#"+row.number+" "+row.title}),
+        W.jsx("small",{children:row.bikol?D[3]:D[row.index]})
+      ]},row.id)),
+      pages>1&&W.jsxs("div",{className:"buttons",children:[
+        W.jsx("button",{type:"button",className:"outline",disabled:current===0,onMouseDown:event=>event.preventDefault(),onClick:()=>setPage(current-1),children:t("Previous page|Nakaraang pahina|Miaging panid")}),
+        W.jsx("button",{type:"button",className:"outline",disabled:current+1>=pages,onMouseDown:event=>event.preventDefault(),onClick:()=>setPage(current+1),children:t("Next page|Susunod na pahina|Sunod nga panid")})
+      ]})
+    ]});
+    return W.jsxs("div",{className:"lookup compact-hymn-picker",children:[
+      W.jsxs("label",{children:[t("Hymn edition|Edisyon ng himno|Edisyon sa himno"),
+        W.jsxs("select",{"aria-label":t("Hymn edition|Edisyon ng himno|Edisyon sa himno"),value:edition,onChange:event=>changeEdition(event.target.value),children:[
+          W.jsx("option",{value:"match",children:t("Match program language|Itugma sa wika ng programa|Ipares sa pinulongan sa programa")}),
+          ...D.map((name,index)=>W.jsx("option",{value:String(index),children:name},index))
+        ]})
+      ]}),
+      W.jsxs("div",{className:"hymn-selected",children:[
+        W.jsx("strong",{children:resolved.title?((resolved.number?"#"+resolved.number+" · ":"")+resolved.title):t("No hymn selected|Wala pang napiling himno|Wala pay napili nga himno")}),
+        resolved.title&&W.jsx("small",{children:resolved.edition+(resolved.fallback?" · "+t("No local entry. Showing|Walang lokal na entry. Ipinapakita ang|Walay lokal nga entry. Gipakita ang")+" "+resolved.fallback:"")}),
+        resolved.source&&W.jsx("a",{className:"link",href:resolved.source,target:"_blank",rel:"noopener noreferrer",children:t("Official selected hymn source")})
+      ]}),
+      W.jsxs("div",{className:"hymn-search-anchor",ref:anchor,onBlurCapture:event=>{if(!event.currentTarget?.contains?.(event.relatedTarget))hide()},children:[
+        W.jsx("input",{type:"search",value:query,placeholder:searchLabel,"aria-label":searchLabel,"aria-expanded":!!results,"data-hymn-search":true,onFocus:open,onBlur:hide,onChange:event=>{setQuery(event.target.value);setPage(0);setFocused(true)},onKeyDown:event=>{
+          if(event.key==="Escape"){close();event.preventDefault()}
+          if(event.key==="ArrowDown"){const button=event.currentTarget.parentElement?.querySelector(".hymnResult");if(button){event.preventDefault();button.focus();clearTimeout(blurTimer.current)}}
+        }}),
+        results
+      ]}),
+      W.jsxs("details",{className:"hymn-other",children:[
+        W.jsx("summary",{children:t("Other editions & manual entry|Ibang edisyon at manu-manong paglalagay|Ubang edisyon ug manwal nga pagsulod")}),
+        W.jsxs("div",{className:"hymn-other-fields",children:[
+          W.jsx("small",{children:t("Hymn edition is independent of program language. Existing saved hymn details are not overwritten.")}),
+          lang!==3&&W.jsxs("label",{children:[W.jsx("input",{type:"checkbox",checked:all,onChange:event=>{setAll(event.target.checked);setPage(0)}}),t("Include other editions in search|Isama ang ibang edisyon sa paghahanap|Iapil ang ubang edisyon sa pagpangita")]}),
+          bik&&W.jsxs("div",{children:[W.jsx("strong",{children:"#"+bik.number+" · "+bik.title}),W.jsx("a",{className:"link",href:bik.source,target:"_blank",rel:"noopener noreferrer",children:t("Official selected hymn source")})]}),
+          W.jsx("a",{className:"link",href:bikolManifest.source,target:"_blank",rel:"noopener noreferrer",children:t("Official Bikol hymnal source")}),
+          ...D.slice(0,3).map((name,index)=>W.jsx("small",{children:name+" · "+(item.num[index]?"#"+item.num[index]+" ":"")+(item.text[index]||"—")},index)),
+          editLanguage===3?W.jsx("small",{children:t("No verified Bikol edition match. Keep the original hymn or choose another.")}):manual
+        ]})
+      ]})
+    ]});
   }
-  function _a({ d: e, t, roles: n, labels: r, save: i, display: a, enter: o }) {
-    let [s, c] = Ca.useState(``),
-      [l, u] = Ca.useState(``),
-      d = e.members || [],
-      f = e.list
-        .flatMap((e) => [
-          ...e.roles.slice(0, 4).map((t, r) => ({ n: t, role: n[r], q: e })),
-          ...e.items
-            .filter((e) => !e.hidden && ![0, 6, 12, 14, 16].includes(e.k))
-            .map((t) => ({ n: t.name, role: r[t.k], q: e })),
-        ])
-        .filter((e) => e.n?.trim())
-        .sort((e, t) => t.q.day.localeCompare(e.q.day)),
-      p = Ta([...d, ...f.map((e) => e.n)]),
-      m = (e) => d.some((t) => wa(t) === wa(e));
-    function h(t) {
-      ((e.members = m(t) ? d.filter((e) => wa(e) !== wa(t)) : [...d, t.trim()]),
-        i());
-    }
-    return W.jsxs(`section`, {
-      className: `panel directory`,
-      children: [
-        W.jsx(`h2`, {
-          children: t(
-            `Member directory|Listahan ng mga miyembro|Lista sa mga miyembro`,
-          ),
-        }),
-        W.jsx(`p`, {
-          children: t(
-            `Save names for autocomplete. Assignment history comes from your programs, including archived meetings.|I-save ang mga pangalan. Mula sa mga programa ang kasaysayan ng mga tungkulin.|Tipigi ang mga ngalan. Ang kasaysayan gikan sa imong mga programa.`,
-          ),
-        }),
-        W.jsxs(`form`, {
-          className: `bar`,
-          onSubmit: (e) => {
-            (e.preventDefault(),
-              s.trim() && !m(s) && (h(s), u(s.trim()), c(``)));
-          },
-          children: [
-            W.jsx(`input`, {
-              type: `search`,
-              value: s,
-              placeholder: t(
-                `Search or add a name|Maghanap o magdagdag ng pangalan|Pangitaa o idugang ang ngalan`,
-              ),
-              onChange: (e) => {
-                (c(e.target.value), u(``));
-              },
-            }),
-            W.jsxs(`button`, {
-              className: `primary`,
-              disabled: !s.trim() || m(s),
-              children: [W.jsx(na, {}), t(`Save|I-save|Tipigi`)],
-            }),
-          ],
-        }),
-        W.jsxs(`div`, {
-          className: `directoryGrid`,
-          children: [
-            W.jsx(`div`, {
-              className: `results`,
-              children: p
-                .filter((e) => wa(e).includes(wa(s)))
-                .map((e) =>
-                  W.jsxs(
-                    `div`,
-                    {
-                      className: `bar`,
-                      children: [
-                        W.jsx(`button`, {
-                          "aria-pressed": wa(e) === wa(l),
-                          onClick: () => u(e),
-                          children: e,
-                        }),
-                        W.jsx(`button`, {
-                          title: t(
-                            m(e)
-                              ? `Remove from saved names|Alisin sa listahan|Kuhaa sa lista`
-                              : `Save name|I-save|Tipigi`,
-                          ),
-                          onClick: () => h(e),
-                          children: m(e) ? W.jsx(Ei, {}) : W.jsx(ni, {}),
-                        }),
-                      ],
-                    },
-                    e,
-                  ),
-                ),
-            }),
-            W.jsxs(`div`, {
-              children: [
-                W.jsx(`h3`, {
-                  children:
-                    l ||
-                    t(
-                      `Assignment history|Mga naitalagang gawain|Mga buluhaton`,
-                    ),
-                }),
-                W.jsx(`div`, {
-                  className: `results`,
-                  children: f
-                    .filter((e) =>
-                      l ? wa(e.n) === wa(l) : wa(e.n).includes(wa(s)),
-                    )
-                    .map(({ n, q: r, role: i }, s) =>
-                      W.jsxs(
-                        `button`,
-                        {
-                          onClick: () => o(r),
-                          children: [
-                            r.day,
-                            ` · `,
-                            a(r, e.ui),
-                            W.jsx(`br`, {}),
-                            n,
-                            ` — `,
-                            t(i),
-                          ],
-                        },
-                        s,
-                      ),
-                    ),
-                }),
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
+  function _a({d:data,t,roles,labels,save,display,enter}) {
+    const [query,setQuery]=Ca.useState(""),[selected,setSelected]=Ca.useState(""),[expanded,setExpanded]=Ca.useState(false);
+    const saved=data.members||[], assignments=data.list.flatMap(program=>[
+      ...program.roles.slice(0,4).map((name,index)=>({name,role:roles[index],program})),
+      ...program.items.filter(item=>!item.hidden&&![0,6,12,14,16].includes(item.k)).map(item=>({name:item.name,role:labels[item.k],program}))
+    ]).filter(entry=>entry.name?.trim()).sort((a,b)=>b.program.day.localeCompare(a.program.day));
+    const isSaved=name=>saved.some(value=>wa(value)===wa(name));
+    const names=Ta([...saved,...assignments.map(entry=>entry.name)]).filter(name=>wa(name).includes(wa(query)));
+    const history=assignments.filter(entry=>selected?wa(entry.name)===wa(selected):wa(entry.name).includes(wa(query)));
+    const commitName=async name=>{
+      if(isSaved(name)){
+        if(!await confirm(t("Remove this saved name? Assignment history is kept.|Alisin ang naka-save na pangalan? Mananatili ang kasaysayan.|Kuhaon ang gitipig nga ngalan? Magpabilin ang kasaysayan.")))return;
+        data.members=(data.members||[]).filter(value=>wa(value)!==wa(name));
+      }else data.members=Ta([...(data.members||[]),name.trim()]);
+      save();
+    };
+    const add=event=>{event?.preventDefault?.();if(query.trim()&&!isSaved(query)){commitName(query);setSelected(query.trim());setQuery("");setExpanded(true)}};
+    const saveLabel=t("Save|I-save|Tipigi"),searchLabel=t("Search or add a name|Maghanap o magdagdag ng pangalan|Pangitaa o idugang ang ngalan"),historyLabel=t("Assignment history|Mga naitalagang gawain|Mga buluhaton");
+    return W.jsxs("section",{className:"panel directory compact-directory",children:[
+      W.jsx("h2",{children:t("Member directory|Listahan ng mga miyembro|Lista sa mga miyembro")}),
+      W.jsx("small",{children:t("Save names for autocomplete.|I-save ang mga pangalan para sa mga suhestiyon.|Tipigi ang mga ngalan para sa mga sugyot.")}),
+      W.jsxs("form",{className:"directory-search",onSubmit:add,children:[
+        W.jsx("input",{type:"search","aria-label":searchLabel,value:query,placeholder:searchLabel,"data-directory-input":true,onChange:event=>{setQuery(event.target.value);setSelected("");setExpanded(false)}}),
+        W.jsx("button",{className:"primary",type:"submit",disabled:!query.trim()||isSaved(query),children:saveLabel})
+      ]}),
+      W.jsx("div",{className:"directoryGrid",children:[
+        W.jsxs("div",{className:"directory-names",children:[
+          names.length===0&&W.jsx("small",{children:query?t("No matching names.|Walang tugmang pangalan.|Walay motakdo nga ngalan."):t("No saved names yet.|Wala pang naka-save na pangalan.|Wala pay gitipig nga ngalan.")}),
+          ...names.map(name=>W.jsxs("div",{className:"directory-row",children:[
+            W.jsx("button",{className:"directory-name",type:"button","aria-pressed":wa(name)===wa(selected),onClick:()=>{setSelected(name);setExpanded(true)},children:name}),
+            W.jsx("button",{className:"directory-name-action",type:"button","aria-label":t(isSaved(name)?"Remove from saved names|Alisin sa listahan|Kuhaa sa lista":"Save name|I-save|Tipigi")+": "+name,title:t(isSaved(name)?"Remove from saved names|Alisin sa listahan|Kuhaa sa lista":"Save name|I-save|Tipigi"),onClick:()=>commitName(name),children:isSaved(name)?W.jsx(Ei,{}):W.jsx(ni,{})})
+          ]},name))
+        ]}),
+        W.jsxs("div",{className:"directory-history",children:[
+          W.jsx("button",{className:"directory-history-toggle",type:"button","aria-expanded":expanded,onClick:()=>setExpanded(!expanded),children:historyLabel+" ("+history.length+") "+(expanded?"▴":"▾")}),
+          selected&&W.jsx("strong",{children:selected}),
+          (!history.length||expanded)&&W.jsxs("div",{className:"directory-history-list",children:[
+            !history.length&&W.jsx("small",{children:t("No assignments yet.|Wala pang naitalagang gawain.|Wala pay buluhaton.")}),
+            ...history.map(({name,program,role},index)=>W.jsx("button",{className:"directory-history-entry",type:"button",onClick:()=>enter(program),children:program.day+" · "+display(program,data.ui)+" — "+name+" · "+t(role)},index)),
+            expanded&&history.length>0&&W.jsx("small",{children:t("Includes archived meetings.|Kasama ang mga naka-archive na pulong.|Apil ang gi-archive nga mga miting.")})
+          ]})
+        ]})
+      ]})
+    ]});
   }
   function va({
     d: e,
@@ -1710,13 +1525,14 @@ module.exports = function planner(runtime) {
         ],
       });
     }
-    function ne({ data: t }) {
+    function ne({ data: t, tourRoute }) {
       let [u, p] = e.useState(``),
         [h, _] = e.useState(!1),
         [, w] = e.useState(0),
-        [E, ee] = e.useState(`home`),
-        [te, ne] = e.useState(``),
+        [E, ee] = e.useState(tourRoute || `home`),
+        [te, ne] = e.useState(tourRoute ? t.list[0]?.id : ``),
         [re, ie] = e.useState(0),
+        [programView,setProgramView]=e.useState(`list`),
         [ae, oe] = e.useState(``),
         [se, ce] = e.useState(0),
         [previewFormat,setPreviewFormat] = e.useState(2),
@@ -1832,6 +1648,7 @@ module.exports = function planner(runtime) {
       function attendanceField(p) {
         return n.jsxs(`label`, {
           className: `attendance-field`,
+          "data-tour-target":"attendance",
           children: [
             F(
               `Attendance (actual headcount)|Dumalo (aktuwal na bilang)|Mitambong (aktuwal nga ihap)`,
@@ -2016,6 +1833,22 @@ module.exports = function planner(runtime) {
         }),
         [nn, V] = e.useState(),
         an = F(`Share|Ibahagi|Ipaambit`);
+      function describeProgram(p) {
+        const draft=p.items.some(T);
+        return {title:D(p,t.ui),draft,status:F(draft?`Draft|Burador|Draft`:`Ready|Handa|Andam`),
+          attendance:attendanceValue(p)===null?F(`Attendance: not recorded|Dumalo: hindi pa naitala|Mitambong: wala pa matala`):
+            F(`Attendance|Dumalo|Mitambong`)+`: `+attendanceValue(p)};
+      }
+      function programActions(program){
+        return [
+          {key:"share",label:an,run:()=>V(program)},
+          {key:"edit",label:F(Ee[0]),run:()=>it(program)},
+          {key:"conduct",label:F(pt),run:()=>it(program,`live`)},
+          {key:"duplicate",label:F(Ee[1]),run:()=>ot(program)},
+          {key:program.archived?"restore":"archive",label:F(program.archived?`Restore|Ibalik|Ibalik`:Ee[2]),run:()=>{program.archived=!program.archived;P();}},
+          {key:"delete",label:F(Ee[3]),danger:true,run:async()=>{if(await confirm(F(Ee[3])+`?`)){t.list=t.list.filter(x=>x!==program);P();}}},
+        ];
+      }
       function on() {
         return n.jsxs(`article`, {
           lang: i[be],
@@ -2323,8 +2156,11 @@ module.exports = function planner(runtime) {
                         }),
                       ],
                     }),
-                    u === `week` &&
-                      n.jsx(va, {
+                    u === `week` && (runtime.MonthBrowser ? n.jsx(runtime.MonthBrowser,{
+                      programs:t.list,locale:t.ui,types:o.map(F),
+                      describe:describeProgram,onOpen:it,actions:programActions,
+                      onAdd:(type,day)=>at({...x(type,t.ward),day}),
+                    }) : n.jsx(va, {
                         d: t,
                         t: F,
                         display: D,
@@ -2333,7 +2169,7 @@ module.exports = function planner(runtime) {
                         make: x,
                         enter: it,
                         date: g,
-                      }),
+                      })),
                     u === `members` &&
                       n.jsx(_a, {
                         d: t,
@@ -2344,6 +2180,7 @@ module.exports = function planner(runtime) {
                         display: D,
                         enter: it,
                       }),
+                    (u !== `week` || !runtime.MonthBrowser) && n.jsxs(n.Fragment,{children:[
                     n.jsx(`div`, {
                       className: `bar listTabs`,
                       children: n.jsx(`div`, {
@@ -2366,7 +2203,12 @@ module.exports = function planner(runtime) {
                       }),
                     }),
                     n.jsx(runtime.AttendanceSummary,{stats:attendanceStats(ht),t:F}),
-                    ht.length === 0 &&
+                    runtime.ProgramBrowser ? n.jsx(runtime.ProgramBrowser,{
+                      programs:ht,locale:t.ui,filter:re,view:programView,
+                      setView:setProgramView,describe:describeProgram,
+                      onOpen:it,actions:programActions,
+                    }) : n.jsxs(n.Fragment,{children:[
+ht.length === 0 &&
                       n.jsx(`div`, {
                         className: `panel`,
                         children: F(
@@ -2502,6 +2344,8 @@ module.exports = function planner(runtime) {
                         e.id,
                       );
                     }),
+]}),
+                    ]}),
                   ],
                 }),
               B === 3 &&
@@ -2510,10 +2354,12 @@ module.exports = function planner(runtime) {
                   children: [
                     st(t, `ward`, `Ward / Branch`),
                     ct(`ui`, ut),
+                    runtime.AppearancePanel&&n.jsx(runtime.AppearancePanel,{locale:t.ui,value:t.appearance,onChange:value=>{t.appearance=value;P();}}),
                     t.ui===3&&n.jsx("small",{className:"fieldHelp",children:bikolDraft.strings.draftReviewNotice+" "+F("Program language follows Bikol when no output language is explicitly chosen.")+" "+F("Saved custom text and hymn titles stay unchanged.")}),
                     ct(`read`, tt[0]),
                     ct(`print`, tt[2]),
                     n.jsx(runtime.UpdatePanel,{locale:t.ui}),
+                    runtime.TourReplay&&n.jsx(runtime.TourReplay,{locale:t.ui}),
                     n.jsx(`p`, {
                       children: F(
                         `Programs stay on this device. Clearing app data erases them. Keep backups private.|Nasa app lamang ang mga programa. Mabubura kapag nilinis ang data. Ingatan ang backup.|Dinhi lang sa app ang programa. Mapapas kon limpyohan ang data. Ampingi ang backup.`,
@@ -2662,6 +2508,7 @@ module.exports = function planner(runtime) {
                               n.jsx(
                                 `div`,
                                 {
+                                  "data-tour-target":t===0?"assignment":undefined,
                                   children: st(I.roles, t, e, void 0, () =>
                                     I.items
                                       .filter((e) => e.k === 0)
@@ -2788,7 +2635,7 @@ module.exports = function planner(runtime) {
                                     C(e.k)
                                       ? n.jsx(
                                           ga,
-                                          { i: e, l: A, save: P, t: F },
+                                          { i:e, l:A, programLanguage:resolveOutputLanguage(t,I,"read"), save:P, t:F, manual:A===3?null:[st(e.num,A,`Hymn number|Bilang ng himno|Numero sa himno`,void 0,()=>e.stale=e.script.map(Boolean)),Ct(e)] },
                                           A,
                                         )
                                       : n.jsx(
@@ -2814,17 +2661,7 @@ module.exports = function planner(runtime) {
                                             I.ward,
                                           ]),
                                         ),
-                                    C(e.k) && A!==3 &&
-                                      st(
-                                        e.num,
-                                        A,
-                                        `Hymn number|Bilang ng himno|Numero sa himno`,
-                                        void 0,
-                                        () => (e.stale = e.script.map(Boolean)),
-                                      ),
-                                    ((C(e.k)&&A!==3) ||
-                                      [1, 4, 7, 8, 13, 15, 16].includes(e.k)) &&
-                                      Ct(e),
+                                    [1,4,7,8,13,15,16].includes(e.k)&&!C(e.k)&&Ct(e),
                                     (function (e) {
                                       if (e.hidden) return null;
                                       let t =
