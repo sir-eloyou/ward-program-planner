@@ -98,7 +98,12 @@ html=html.replace('name="ward-release" content="'+OLD+'"','name="ward-release" c
 style='<style id="ward-painted-ridge-review-css">\n'+CSS+'\n</style>\n'
 if '</head>' in html: html=html.replace('</head>',style+'</head>',1)
 elif '<body' in html: html=html.replace('<body',style+'<body',1)
-else:raise AssertionError('No shell insertion point')
+else:
+ # The exact deployed Vite shell omits optional head/body end tags. Insert
+ # immediately before the single React root, after the existing style blocks.
+ roots=list(re.finditer(r'<div\s+id=(?:"root"|\'root\'|root)(?:\s|>)',html))
+ assert len(roots)==1, 'Expected one React root in implicit-body shell'
+ cut=roots[0].start();html=html[:cut]+style+html[cut:]
 new_sw=sw.replace('const version="'+OLD+'"','const version="'+NEW+'"',1)
 new_sw=re.sub(r'^const assets=\[.*\]$',lambda m:'const assets='+json.dumps(json.loads(m.group(0).split('=',1)[1])+[ASSET]),new_sw,count=1,flags=re.M)
 assert NEW in new_sw and ASSET in new_sw
