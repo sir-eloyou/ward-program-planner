@@ -772,15 +772,17 @@ function NativeFooter({items,feedbackLabel="Questions or suggestions?"}){
 // exact mountain/chapel skyline. The card owns the only outer clipping.
 const HERO_FOCUS_WIDTH=1372,HERO_SOURCE_HEIGHT=778;
 function Hero({ items }) {
-  const {width,fontScale=1}=usePlannerDimensions(),
-    stacked=width<680||fontScale>1.2;
+  const {width,height,fontScale=1}=usePlannerDimensions(),
+    wideCta=width>=1000||(width>=768&&width>height),
+    stacked=width<680||fontScale>1.2||wideCta;
+  const cta=wideCta&&React.isValidElement(items[3])?React.cloneElement(items[3],{"data-native-wide-cta":true}):items[3];
   const theme=useContext(ThemeContext);
   if(theme.paint)return <View testID="ward-home-hero" style={{width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:appearancePalette.hero}}>
     <View testID="ward-hero-copy" style={{width:"100%",paddingHorizontal:20,paddingTop:20,paddingBottom:16,alignItems:"flex-start",gap:8}}>
       <View style={row}><Glyph name="calendar-days" size={16} color={appearancePalette.gold}/><Text style={[base,{fontFamily:"SourceBold",color:appearancePalette.gold,letterSpacing:.7,fontSize:11}]}>{textOf(items[0]).toUpperCase()}</Text></View>
       <Text accessibilityRole="header" style={[heading,{width:"100%",fontSize:stacked?31:33,letterSpacing:-1.65,lineHeight:stacked?44:46,marginTop:4}]}>{textOf(items[1])}</Text>
       <Text style={[base,{width:"100%",lineHeight:22,color:appearancePalette.muted,marginBottom:5}]}>{textOf(items[2])}</Text>
-      <TourTarget target="new">{items[3]}</TourTarget>
+      <TourTarget target="new">{cta}</TourTarget>
     </View>
     <View testID="ward-hero-dark-artwork" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{width:"100%",alignSelf:"stretch",aspectRatio:1372/778,flexShrink:0,overflow:"hidden"}}>
@@ -815,7 +817,7 @@ function Hero({ items }) {
         </Text>
       </View>
       <View testID="ward-hero-action" style={{alignSelf:stacked?"flex-start":"center",maxWidth:stacked?"100%":"38%",flexShrink:0}}>
-        <TourTarget target="new">{items[3]}</TourTarget>
+        <TourTarget target="new">{cta}</TourTarget>
       </View>
     </View>
     <View testID="ward-hero-artwork" accessible={false}
@@ -1468,6 +1470,7 @@ function HostContent(p) {
             borderBottomColor: active ? gold : "transparent",
           },
           solid && { paddingHorizontal: 12, minHeight: 48 },
+          p["data-native-wide-cta"] && {minHeight:64,minWidth:192,paddingHorizontal:18,borderRadius:11},
           ["compact-toolbar-action","workspace-tab","preview-format","preview-action"].includes(parent)&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:5},
           parent==="workspace-back"&&{alignSelf:"flex-start",minHeight:48,paddingHorizontal:2,justifyContent:"flex-start"},
           parent==="workspace-conduct"&&{minHeight:48,minWidth:110,paddingHorizontal:10},
