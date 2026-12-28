@@ -1,31 +1,19 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.9",
-  "versionCode": 12,
+  "versionName": "0.2.10",
+  "versionCode": 13,
   "notes": {
     "en": [
-      "Download and verify the new APK in the app; Android asks you to confirm installation.",
-      "Your installed app version is shown in Settings.",
-      "See what changed once after each new app version; reopen these notes any time.",
-      "A redesigned dashboard shows the full church illustration."
+      "Choose Light, Dark or System appearance with the refined full-bleed dashboard and launcher icon.",
+      "Browse programs with search, List, Grid, pagination and a full-month Calendar.",
+      "Use the compact member directory and hymn picker, including exact Bikol hymn selection.",
+      "New first-launch guided tour. Your saved records remain on your device."
     ],
     "tl": [
-      "I-download at i-verify ang bagong APK sa app; hihingi ang Android ng kumpirmasyon bago i-install.",
-      "Makikita na sa Settings ang bersyon ng naka-install na app.",
-      "Makikita ang mga pagbabago pagkatapos ng bawat update; maaari itong buksan ulit.",
-      "Mas maayos na dashboard na ipinapakita ang buong larawan ng simbahan."
-    ],
-    "ceb": [
-      "I-download ug susiha ang bag-ong APK sulod sa app; ang Android mangayo og kumpirmasyon sa pag-install.",
-      "Makita na sa Settings ang bersyon sa naka-install nga app.",
-      "Makita ang mga kausaban human sa matag update; mahimo kining ablihan pag-usab.",
-      "Bag-ong dashboard nga nagpakita sa tibuok hulagway sa simbahan."
-    ],
-    "bik": [
-      "I-download asin seguraduhon an bagong APK sa app; mahagad an Android nin kumpirmasyon bago i-install.",
-      "Mahihiling sa Mga setting an bersyon kan naka-install na app.",
-      "Mahihiling an mga pagbabago pagkatapos kan kada update; pwede ining buksan giraray.",
-      "Bagong dashboard na ipinapahiling an bilog na ladawan kan simbahan."
+      "Piliin ang Light, Dark o System na hitsura.",
+      "Maghanap at gamitin ang List, Grid, pagination at Calendar ng buong buwan.",
+      "Mas compact na member directory at hymn picker.",
+      "Bagong guided tour. Mananatili sa device ang mga naka-save na record."
     ]
   }
 }
