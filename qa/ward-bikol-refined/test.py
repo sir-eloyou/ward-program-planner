@@ -211,7 +211,7 @@ def locale_precedence(engine):
   page.get_by_role("button",name=re.compile("QA Before Bikol Upgrade")).first.click()
   page.get_by_role("button",name=re.compile(r"^Preview & print")).first.click()
   expect(page.locator("article").first).to_be_visible()
-  expect(page.locator("article").first).not_to_contain_text("Pag-abiabi")
+  expect(page.locator("article").first).to_have_attribute("lang","en")
   photo("before-English-output")
   # Load exact new HTML with same IndexedDB and globe preference.
   page.goto(ORIGIN,wait_until="domcontentloaded")
@@ -223,6 +223,8 @@ def locale_precedence(engine):
   p=page.locator("article").first
   expect(p).to_contain_text("Draft na pagsalin sa Bikol")
   expect(p).to_contain_text("QA Before Bikol Upgrade")
+  expect(p).to_have_attribute("lang","bik")
+  b("Iskrip").click()
   expect(p).to_contain_text("Pag-abiabi")
   photo("after-inherited-script")
   b("Agenda").click();expect(p).to_contain_text("Himno sa pagbukas");photo("after-inherited-agenda")
