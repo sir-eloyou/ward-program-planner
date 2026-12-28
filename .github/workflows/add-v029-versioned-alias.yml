@@ -1,0 +1,37 @@
+name: Add approved versioned APK alias without changing updater
+on:
+  push:
+    branches: [release/v0.2.9-versioned-apk-alias]
+    paths: ['.github/workflows/add-v029-versioned-alias.yml']
+permissions:
+  contents: write
+jobs:
+  alias:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: sir-eloyou/ward-program-planner
+      TAG: v0.2.9-rn-preview.1
+      APK: Ward-Planner-React-Native.apk
+      ALIAS: Ward-Planner-v0.2.9.apk
+      EXPECTED: fdc21d5c5de0cfe61294218253692d8b24d0607b7ebb2ce99426d25404316466
+    steps:
+      - name: Verify existing authorized public release and duplicate exact bytes under requested filename
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/releases/tags/$TAG" > before.json
+          jq -e '.id==500357558 and .draft==false and .prerelease==true and .target_commitish=="94b9a520b3d19270a007642ecc80717471535b81" and ([.assets[]|select(.id==956229646 and .name=="Ward-Planner-React-Native.apk" and .size==66980726 and .digest=="sha256:fdc21d5c5de0cfe61294218253692d8b24d0607b7ebb2ce99426d25404316466")]|length)==1 and ([.assets[]|select(.id==956229650 and .name=="ward-planner-update.json" and .digest=="sha256:ca419eb913ef0e5ec26696ca2036c7ab328e640fa2e0f47fedc8722c74703158")]|length)==1 and ([.assets[]|select(.name=="Ward-Planner-v0.2.9.apk")]|length)==0' before.json
+          curl -fLsS --retry 3 "https://github.com/$REPO/releases/download/$TAG/$APK" -o "$ALIAS"
+          echo "$EXPECTED  $ALIAS" | sha256sum -c -
+          test "$(stat -c %s "$ALIAS")" = 66980726
+          gh release upload "$TAG" "$ALIAS" --repo "$REPO"
+          gh api "repos/$REPO/releases/tags/$TAG" > after.json
+          jq -e --arg expected "sha256:$EXPECTED" --arg alias "$ALIAS" '(.assets|length)==5 and ([.assets[]|select(.name==$alias and .digest==$expected and .size==66980726)]|length)==1 and ([.assets[]|select(.id==956229646 and .name=="Ward-Planner-React-Native.apk" and .digest==$expected)]|length)==1 and ([.assets[]|select(.id==956229650 and .name=="ward-planner-update.json" and .digest=="sha256:ca419eb913ef0e5ec26696ca2036c7ab328e640fa2e0f47fedc8722c74703158")]|length)==1' after.json
+          jq '{id,tag_name,target_commitish,assets:[.assets[]|{id,name,size,digest,download_count,browser_download_url}]}' after.json
+          curl -fLsS --retry 3 "https://github.com/$REPO/releases/download/$TAG/$ALIAS" -o anonymous.apk
+          echo "$EXPECTED  anonymous.apk" | sha256sum -c -
+          test "$(stat -c %s anonymous.apk)" = 66980726
+          curl -fLsS --retry 3 "https://github.com/$REPO/releases/download/$TAG/ward-planner-update.json" -o unchanged.json
+          echo 'ca419eb913ef0e5ec26696ca2036c7ab328e640fa2e0f47fedc8722c74703158  unchanged.json' | sha256sum -c -
+          echo 'PASS byte-identical public alias, unchanged updater manifest and canonical asset'
