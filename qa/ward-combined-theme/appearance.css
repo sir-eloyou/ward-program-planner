@@ -1,0 +1,105 @@
+/* Appearance settings and approved Deep Navy theme. Screen-only; PDF/print stay untouched. */
+@media screen{
+#root .ward-appearance-card{margin:0 0 18px;padding:16px;border:1px solid #bfd0dc;background:#fff;border-radius:13px;min-width:0}
+#root .ward-appearance-card h2{font-size:23px;margin:0 0 6px}
+#root .ward-appearance-description{margin:0 0 13px;color:#526a7b}
+#root .ward-appearance-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#root .ward-appearance-choices button{display:flex;min-width:0;min-height:100px;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:5px;text-align:left;line-height:1.25;background:#fff;color:#173651;border:1px solid #bfd0dc;border-radius:10px;padding:10px;overflow-wrap:anywhere;white-space:normal}
+#root .ward-appearance-choices button[aria-pressed=true]{border:2px solid #24678d;background:#e1edf5;padding:9px;color:#173651;box-shadow:none}
+#root .ward-appearance-choices button:focus-visible{outline:3px solid #af7c28;outline-offset:2px}
+#root .ward-appearance-icon{font-size:27px;font-weight:600;line-height:1.15;min-height:31px}
+#root .ward-appearance-label{font-size:15px;font-weight:700}
+#root .ward-appearance-choices small{display:block;color:#526a7b;font-size:12px;line-height:1.3;font-weight:400}
+#root .ward-appearance-current{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #bfd0dc;padding:13px 0 0;margin:15px 0 12px}
+#root .ward-appearance-current small{display:block;font-size:13px;color:#526a7b}
+#root .ward-appearance-current>span{font-weight:700;text-align:right}
+#root .ward-appearance-paper-note{border-radius:8px;background:#edf3f6;padding:11px;margin:0;color:#526a7b;line-height:1.4;font-size:14px}
+@media(max-width:360px){#root .ward-appearance-card{padding:11px}#root .ward-appearance-choices{gap:5px}#root .ward-appearance-choices button{padding:8px;min-height:110px}#root .ward-appearance-choices button[aria-pressed=true]{padding:7px}#root .ward-appearance-choices small{font-size:11px}}
+html[data-ward-theme=dark]{color-scheme:dark;--wd-bg:#142336;--wd-surface:#1f3145;--wd-text:#eff4fb;--wd-muted:#bac9d9;--wd-line:#41576f;--wd-soft:#293e55;--wd-date:#2b415a;--wd-primary:#3274a6;--wd-active:#39536d;--wd-field:#192b40;--wd-nav:#10263c;--wd-gold:#e7c575;--wd-gold-text:#f7d998;--wd-hero:#21354c;--wd-link:#9dc7ec;}
+html[data-ward-theme=light]{color-scheme:light}
+html[data-ward-theme=dark] body{background:var(--wd-bg);color:var(--wd-text)}
+html[data-ward-theme=dark] #root header{background:var(--wd-nav);color:#fff}
+html[data-ward-theme=dark] #root .hero{background:var(--wd-hero)!important;box-shadow:inset 0 0 0 1px var(--wd-line)}
+html[data-ward-theme=dark] #root .hero::after{background-image:url("TRACE_ASSET");background-position:center;background-size:contain;background-repeat:no-repeat}
+html[data-ward-theme=dark] #root .hero small{color:var(--wd-gold)}
+html[data-ward-theme=dark] #root .hero h1{color:var(--wd-text)}
+html[data-ward-theme=dark] #root .hero>div{color:var(--wd-muted)}
+html[data-ward-theme=dark] #root :is(.cards button,.entry,.panel,.menu,details,.languageMenu,.ward-mobile-nav-panel,.directory-row,.directory-history,.wp-calendar,.wp-entry .wp-menu,.preview-control-card,.ward-appearance-card,.wp-pagination .wp-pages button,article.programItem):not(.live:not(.night) *):not(.preview article *):not(.columns aside article *){background:var(--wd-surface);color:var(--wd-text);border-color:var(--wd-line);box-shadow:0 2px 8px #07101d22}
+html[data-ward-theme=dark] #root :is(.programItem,article):not(.preview article):not(.columns aside article):not(.sharedPaper):not(.live:not(.night) article):not(.live.night article){background:var(--wd-surface);color:var(--wd-text);border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root :is(.outline,.wp-more,.wp-members-button,.wp-monthbar button,.wp-calendar-jump button,.wp-calendar .wp-cal-month button,.wp-month-head button,.wp-calendar-create button:not(.primary),.wp-pages button,.ward-mobile-nav-panel button,.directory-name-action,.paper-choices button,.preview-toolbar>button,.preview-toolbar>.preview-half):not(.live:not(.night) *){background:var(--wd-surface);color:var(--wd-text);border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root :is(.primary,.hero button,.preview-toolbar>button.preview-print,.wp-direct-conduct,#android-download .apk-download):not(.live:not(.night) *){background:var(--wd-primary);color:#fff;border-color:var(--wd-primary)}
+html[data-ward-theme=dark] #root :is(button,.wp-title):not(.primary):not(.live:not(.night) *):not(.preview article *):not(.columns aside article *){color:inherit}
+html[data-ward-theme=dark] #root :is(button:hover,.outline:hover):not(.primary):not(.live:not(.night) *){background:var(--wd-soft);border-color:#6a8199;box-shadow:none}
+html[data-ward-theme=dark] #root :is(.primary:hover,.hero button:hover,.preview-toolbar>button.preview-print:hover,.wp-direct-conduct:hover,#android-download .apk-download:hover):not(.live:not(.night) *){background:#4385b6;color:#fff}
+html[data-ward-theme=dark] #root :is(.tabs,.wp-toggle,.wp-list-tabs .tabs,.preview-mode-tabs,.paper-options.preview-design-options,.advanced,.itemScript,.event,.week button,.directory-history,.hymnResult,.hymn-row,.hymn-details):not(.live:not(.night) *){background:var(--wd-soft);color:var(--wd-text);border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root :is(.tabs button,.wp-toggle button,.preview-mode-tabs button):not(.live:not(.night) *){color:var(--wd-muted);background:transparent}
+html[data-ward-theme=dark] #root :is(.tabs .on,.wp-toggle button.on,.preview-mode-tabs button.on,.ward-mobile-nav-panel button[aria-current=page],.languageMenu button[aria-checked=true],button[aria-pressed=true]):not(.live:not(.night) *):not(.wp-cal-day.selected):not(.ward-appearance-choices button){background:var(--wd-active);color:var(--wd-text);border-color:#7395b1;box-shadow:none}
+html[data-ward-theme=dark] #root :is(.wp-day,.day){background:var(--wd-date);color:var(--wd-gold-text)}
+html[data-ward-theme=dark] #root :is(.wp-day b,.wp-day small,.wp-day span,.wp-day em,.day small,.wp-month,.wp-weekday){color:var(--wd-gold-text)}
+html[data-ward-theme=dark] #root :is(.wp-cal-day,.week button){background:var(--wd-soft);color:var(--wd-text);border-color:transparent}
+html[data-ward-theme=dark] #root .wp-cal-blank{background:transparent;color:var(--wd-muted);opacity:.6}
+html[data-ward-theme=dark] #root .wp-cal-day.selected[aria-pressed=true]{background:#356d9c;color:white;box-shadow:inset 0 0 0 2px var(--wd-gold)}
+html[data-ward-theme=dark] #root :is(.wp-cal-day.today,.wp-cal-day[data-today=true]){border-color:var(--wd-gold)}
+html[data-ward-theme=dark] #root :is(.wp-cal-blank,.wp-cal-weekday,.wp-cal-week,.wp-calendar-heading,.wp-calendar-jump,.wp-agenda small,.wp-count,.wp-pagination,.wp-empty,.wp-meta,.wp-attendance,.desc>div,.attendance-status,.attendance-recorded-note,.fieldHelp,.preview-control-title,.languageMenu small,.ward-mobile-nav-caption,.lookup small,.originalTitle,.itemScript small,.ward-appearance-description,.ward-appearance-choices small,.ward-appearance-current small,summary span+span):not(.live:not(.night) *){color:var(--wd-muted)}
+html[data-ward-theme=dark] #root :is(.wp-calendar-jump input,.wp-search input,input:not([type=checkbox]),textarea,select):not(.live:not(.night) *):not(.preview article *):not(.columns aside article *){background-color:var(--wd-field);border-color:var(--wd-line);color:var(--wd-text);color-scheme:dark}
+html[data-ward-theme=dark] #root .wp-search svg{color:var(--wd-muted)}
+html[data-ward-theme=dark] #root :is(input,textarea)::placeholder{color:var(--wd-muted);opacity:.8}
+html[data-ward-theme=dark] #root input[type=checkbox]{accent-color:var(--wd-primary)}
+html[data-ward-theme=dark] #root select:not(.live:not(.night) *){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23bac9d9' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:20px 20px}
+html[data-ward-theme=dark] #root .preview-toolbar select{appearance:auto;background-image:none!important;padding-right:4px}
+html[data-ward-theme=dark] #root select option{background:var(--wd-field);color:var(--wd-text)}
+html[data-ward-theme=dark] #root :is(label,.link,a,.itemScript button,.itemScript b,.advanced summary,.paper-options summary,.settings a,.share details a):not(.preview article *):not(.columns aside article *):not(.live:not(.night) *){color:var(--wd-link)}
+html[data-ward-theme=dark] #root :is(.draft,.wp-badge.draft){background:#f4dfb0;color:#704e17}
+html[data-ward-theme=dark] #root :is(.ready,.wp-badge.ready){background:#c9dcef;color:#193d5c}
+html[data-ward-theme=dark] #root :is(.tone0,.tone1,.tone2,.tone3,.tone4){background:var(--wd-soft);color:#a7c6e2}
+html[data-ward-theme=dark] #root .tone1{color:var(--wd-gold-text)}
+html[data-ward-theme=dark] #root :is(strong:not(.attendance-total-line strong):not(.attendance-recorded-line strong),.preview-translation-alert):not(.preview article *):not(.columns aside article *):not(.live:not(.night) *){background:#443b2e;color:var(--wd-gold-text)}
+html[data-ward-theme=dark] #root .attendance-highlight .attendance-total-tile{background:#183451;color:#fff}
+html[data-ward-theme=dark] #root :is(.attendance-recorded-line,.attendance-recorded-line strong){color:var(--wd-text);background:none}
+html[data-ward-theme=dark] #root .attendance-progress-track{background:var(--wd-soft)}
+html[data-ward-theme=dark] #root .attendance-progress-fill{background:#79a8d2}
+html[data-ward-theme=dark] #root :is(.wp-pages button:disabled){color:var(--wd-muted);opacity:.42}
+html[data-ward-theme=dark] #root :is(.ward-appearance-choices button){color:var(--wd-text);border-color:var(--wd-line);background:var(--wd-surface)}
+html[data-ward-theme=dark] #root .ward-appearance-choices button[aria-pressed=true]{background:var(--wd-active);border-color:#79a8d2;color:var(--wd-text)}
+html[data-ward-theme=dark] #root .ward-appearance-current{border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root .ward-appearance-paper-note{background:var(--wd-soft);color:var(--wd-muted)}
+html[data-ward-theme=dark] :is(dialog.share,dialog.planner-advisory){background:var(--wd-bg);color:var(--wd-text);border:1px solid var(--wd-line)}
+html[data-ward-theme=dark] #root :is(.share [role=status],.editions span,.editions .absent){color:var(--wd-gold-text);background:var(--wd-soft);border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root :is(.results button,.directory-row,.directory-history,.hymnResult,.hymn-row){border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root .directory-row:has(.directory-name[aria-pressed=true]){background:var(--wd-active)}
+html[data-ward-theme=dark] #root .directory-history strong{color:var(--wd-text);background:transparent!important}
+html[data-ward-theme=dark] #root :is(.hymn-floating-results,.hymn-selected,.hymn-other){background:var(--wd-surface);color:var(--wd-text);border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root .hymn-floating-results .hymnResult{background:var(--wd-soft);color:var(--wd-text);border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root :is(.hymnResult strong,.hymn-selected strong){color:var(--wd-text);background:transparent!important;padding-inline:0}
+html[data-ward-theme=dark] #root .hymn-floating-results small{color:var(--wd-muted)}
+html[data-ward-theme=dark] #root .directory-name-action{background:transparent;border:0;color:var(--wd-link);box-shadow:none}
+html[data-ward-theme=dark] #root .directory-name-action:is([aria-label^="Remove from"],[aria-label^="Alisin"],[aria-label^="Kuhaa"],[aria-label^="Alison"]){color:#ffb9b4}
+html[data-ward-theme=dark] #root :is(.paper-choices .frame-sample,.paper-choices .mark-sample){background:#fff;border-color:#d0dae2;border-radius:3px}
+html[data-ward-theme=dark] #root :is(.preview article,.columns aside article,article.sharedPaper){background:#fff!important;color:#173651!important;border:1px solid #c5d2da;color-scheme:light;box-shadow:0 3px 14px #07101d66}
+html[data-ward-theme=dark] #root :is(.preview article,.columns aside article,article.sharedPaper) :is(small,b,em,span,p,div,section,center){color:inherit}
+html[data-ward-theme=dark] #root :is(.preview article,.columns aside article,article.sharedPaper) :is(em,strong){color:#986518}
+html[data-ward-theme=dark] #root :is(.preview article,.columns aside article,article.sharedPaper) strong{background:#fff1d3}
+html[data-ward-theme=dark] #root :is(footer,#android-download,.planner-footer-contact){color:var(--wd-muted);border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root .planner-footer-contact a{color:var(--wd-link)}
+html[data-ward-theme=dark] #root footer>.planner-footer-contact::before{background:var(--wd-surface);border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root footer>.planner-footer-contact>div:first-child{color:var(--wd-muted)}
+html[data-ward-theme=dark] #root footer>.planner-footer-contact>strong{color:var(--wd-gold-text)!important;background:transparent!important}
+html[data-ward-theme=dark] #root footer>.planner-footer-contact>div>a[href^="mailto:"],html[data-ward-theme=dark] #root footer>.planner-footer-contact>a[href="https://github.com/sir-eloyou/ward-program-planner"]{background:var(--wd-soft);color:var(--wd-link)!important;border-color:var(--wd-line)}
+html[data-ward-theme=dark] #root :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--wd-gold);outline-offset:2px}
+/* Conduct keeps its explicit per-session moon toggle, even if global theme is dark. */
+#root .live:not(.night){background:white;color:#173651;color-scheme:light}
+#root .live.night{background:#142336;color:#eff4fb;color-scheme:dark}
+#root .live.night article{background:#1f3145;color:#eff4fb;border-color:#41576f}
+#root .live.night .churchSymbol{background:#fff;border-radius:6px;padding:4px;filter:none}
+#root .live.night :is(.outline,.tabs .on,.conductClock,.conductReset){background:#293e55;color:#eff4fb;border-color:#41576f}
+#root .live.night .timer.conductTimer{background:#1f3145;color:#eff4fb;border-color:#41576f}
+#root .live.night .conductHourglass{color:#e7c575}
+#root .live.night .tabs{background:#293e55;color:#eff4fb}
+#root .live.night .tabs button{color:#bac9d9}
+#root .live.night .tabs button.on{background:#39536d;color:#eff4fb}
+#root .live.night .scrollText b{color:#f7d998}
+}
+@media print{
+html[data-ward-theme=dark],html[data-ward-theme=dark] body{color-scheme:light;background:white!important;color:black!important}
+#root .ward-appearance-card{display:none!important}
+}
