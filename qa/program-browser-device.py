@@ -57,6 +57,11 @@ time.sleep(1.5)
 for attempt in range(8):
  tree=hierarchy(capture('file-picker-'+str(attempt)));item=next((n for n in tree.iter('node') if visible(n) and n.get('text')=='ward-program-fixture.json' and n.get('resource-id','').endswith('/title')),None)
  if item is not None:click_box(rect(item));break
+ # Landscape document picker grid may clip filename under system navigation.
+ # Switch to the observed List view, then select the exact visible filename.
+ if any(n.get('content-desc')=='Preview the file ward-program-fixture.json' for n in tree.iter('node')):
+  list_view=matching(tree,'List view')
+  if list_view is not None:click_box(rect(list_view));continue
  downloads=next((n for n in tree.iter('node') if visible(n) and n.get('text')=='Downloads' and n.get('resource-id','').endswith('/title')),None)
  if downloads is not None:click_box(rect(downloads));continue
  roots=next((node for value in ['Show roots','Open from','Navigate up'] if (node:=matching(tree,value,True)) is not None),None)

@@ -49,7 +49,16 @@ def guide_tap(text,suffix):
  raise AssertionError("Actual bottom guide button not found "+text)
 def step(i):
  time.sleep(.8);p=capture(tag+f"-step-{i+1}")
- assert label(ocr_tree(p),names[i],True) is not None,"Guide title missing from rendered screenshot "+names[i]
+ title=label(ocr_tree(p),names[i],True)
+ if title is None:
+  # Full-screen OCR can miss the bottom instruction heading among multiple
+  # controls. Prove it in the actual coach panel crop, not a synthetic label.
+  im=Image.open(p);sw,shh=im.size
+  q=p.with_name(p.stem+"-instruction-title.png")
+  im.crop((int(sw*.575),int(shh*.15),sw,int(shh*.9)) if W>H else (0,int(shh*.65),sw,int(shh*.94))).save(q)
+  raw=sp.check_output(["tesseract",str(q),"stdout","--psm","6"],stderr=sp.DEVNULL).decode()
+  title=names[i].casefold() in re.sub(r"\s{1,}"," ",raw.casefold())
+ assert title is not None and title is not False,"Guide title missing from rendered screenshot "+names[i]
  # The coach mark must appear in the actual native screen; if the device
  # renders small OCR glyphs differently, also verify the gold border pixels.
  rgb=np.array(Image.open(p).convert("RGB"));mask=(abs(rgb[:,:,0].astype(int)-174)<8)&(abs(rgb[:,:,1].astype(int)-123)<8)&(abs(rgb[:,:,2].astype(int)-37)<8)

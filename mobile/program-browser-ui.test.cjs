@@ -17,10 +17,10 @@ assert.ok(str().includes("1–6 of 24"));press("ward-program-next");assert.ok(st
 act(()=>host("TextInput","ward-program-search").props.onChangeText("QA Program 01"));assert.ok(str().includes("QA Program 01"));assert.ok(!host("View","ward-program-pagination"));
 press("ward-program-search-clear");assert.ok(str().includes("1–6 of 24"));
 press("ward-program-view-grid");assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-compact-program-grid").length,6);
-press("ward-program-menu");for(const key of ["share","edit","conduct","duplicate","archive","delete"])assert.ok(host("Pressable","ward-program-action-"+key));
+viewport={width:844,height:390,fontScale:1};act(()=>tree.update(render()));press("ward-program-menu");assert.equal(host("View","ward-program-action-sheet").props.style.at(-1).maxHeight,286,"landscape sheet stays above system navigation");assert.equal(host("Pressable","ward-program-sheet-close").props.style({pressed:false}).at(-1).flexShrink,0);for(const key of ["share","edit","conduct","duplicate","archive","delete"])assert.ok(host("Pressable","ward-program-action-"+key));
 act(()=>tree.root.findAllByType("Pressable").find(x=>x.props.accessibilityLabel==="Close").props.onPress());
 press("ward-program-open");assert.equal(opened,"0");
-viewport.fontScale=1.3;act(()=>tree.update(render()));assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-compact-program-list").length,6);assert.ok(str().includes("List layout for larger text"));
+viewport={width:390,height:844,fontScale:1.3};act(()=>tree.update(render()));assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-compact-program-list").length,6);assert.ok(str().includes("List layout for larger text"));
 act(()=>tree.unmount());
 viewport={width:768,height:1024,fontScale:1};act(()=>{tree=create(React.createElement(MonthBrowser,{programs:data,locale:0,types:["Sacrament"],describe,onOpen:()=>{},actions,onAdd:()=>{}}));});
 act(()=>host("View","ward-month-browser").props.onLayout({nativeEvent:{layout:{width:720}}}));

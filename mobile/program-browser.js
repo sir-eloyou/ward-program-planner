@@ -147,6 +147,10 @@ module.exports = function createProgramBrowser(React, RN) {
     children,
     closeLabel
   }) {
+    const {width,height}=useWindowDimensions();
+    // Landscape Android navigation bars may overlay a transparent Modal. Reserve
+    // actual usable height so the fixed Close action stays above system UI.
+    const compact=width>height||height<540;
     return /*#__PURE__*/React.createElement(Modal, {
       visible: visible,
       transparent: true,
@@ -157,7 +161,7 @@ module.exports = function createProgramBrowser(React, RN) {
       style: {
         flex: 1,
         backgroundColor: "#10273799",
-        justifyContent: "center",
+        justifyContent: compact ? "flex-start" : "center",
         alignItems: "center",
         padding: 20
       }
@@ -166,7 +170,7 @@ module.exports = function createProgramBrowser(React, RN) {
       style: [panel, {
         width: "100%",
         maxWidth: 420,
-        maxHeight: "85%",
+        maxHeight: compact ? Math.max(150,height-104) : "85%",
         padding: 14,
         gap: 10
       }]
