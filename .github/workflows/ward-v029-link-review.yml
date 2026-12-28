@@ -49,7 +49,9 @@ jobs:
           curl -fLsS --retry 3 'https://api.github.com/repos/sir-eloyou/ward-program-planner/releases/tags/v0.2.9-rn-preview.1' -o ward-v029-release.json
           curl -fLsS --retry 3 'https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.9-rn-preview.1/Ward-Planner-React-Native.apk' -o Ward-Planner-React-Native-v029.apk
           curl -fLsS --retry 3 'https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.9-rn-preview.1/ward-planner-update.json' -o ward-v029-update.json
+          curl -fLsS --retry 3 'https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.9-rn-preview.1/Ward-Planner-v0.2.9.apk' -o Ward-Planner-v0.2.9.apk
       - run: python qa/ward-link-v029/patch.py
+      - run: node qa/ward-link-v029/counter.test.mjs
       - run: python qa/ward-refresh/validate_release.py ward-central-bikol-review --previous ward-refresh-20261228-1
       - run: python qa/ward-link-v029/test.py
       - run: python qa/ward-link-v029/refresh.py

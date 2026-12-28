@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {extractCounts} from '../../ward-central-bikol-review/api/apk-download-count.mjs';
+const tag='v0.2.9-rn-preview.1',root='https://github.com/sir-eloyou/ward-program-planner/releases/download/'+tag+'/',digest='sha256:'+'a'.repeat(64);
+const base={name:'Ward-Planner-React-Native.apk',state:'uploaded',browser_download_url:root+'Ward-Planner-React-Native.apk',id:11,size:66980726,digest,download_count:3};
+const alias={...base,id:12,name:'Ward-Planner-v0.2.9.apk',browser_download_url:root+'Ward-Planner-v0.2.9.apk',download_count:4};
+const release=assets=>({tag_name:tag,draft:false,assets});
+const ret=(assets,n)=>assert.deepEqual(extractCounts([release(assets)]),[{tag,downloads:n}]);
+ret([base],3);ret([base,alias],7);
+ret([base,alias,{...alias,id:13,name:'app-release.aab',download_count:999}],7);
+ret([base,{...alias,digest:'sha256:'+'b'.repeat(64)}],3);ret([base,{...alias,size:2}],3);
+ret([base,{...alias,id:11}],3);ret([base,{...alias,browser_download_url:'https://example.invalid/x'}],3);
+ret([base,alias,{...alias,id:13}],3);ret([base,{...alias,download_count:-1}],3);
+ret([base,{...alias,download_count:0}],3);assert.deepEqual(extractCounts([release([alias])]),[]);
+const oldTag='v0.2.8-rn-preview.1',oldUrl=root.replace(tag,oldTag);
+assert.deepEqual(extractCounts([{tag_name:oldTag,draft:false,assets:[{...base,browser_download_url:oldUrl+base.name,download_count:7}]}]),[{tag:oldTag,downloads:7}]);
+console.log('PASS canonical+verified same-byte versioned alias sum; no AAB, mismatched digest/size/url/duplicated asset or invalid count');

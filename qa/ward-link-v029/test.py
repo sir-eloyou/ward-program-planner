@@ -52,7 +52,7 @@ def setup(c,route='/',allow_sw=False):
  page.goto(ORIGIN+route,wait_until='domcontentloaded');expect(page.locator('#android-download')).to_be_visible(timeout=25000);got(page);return page,errors,external
 def footer(page,tag):
  f=page.locator('#android-download');expect(f).to_be_visible()
- expect(f.locator('a.apk-download')).to_have_attribute('href','https://github.com/sir-eloyou/ward-program-planner/releases/download/'+tag+'/Ward-Planner-React-Native.apk')
+ expect(f.locator('a.apk-download')).to_have_attribute('href',URL if tag==TAG else 'https://github.com/sir-eloyou/ward-program-planner/releases/download/'+tag+'/Ward-Planner-React-Native.apk')
  expect(f.locator('[data-apk-download-count]')).not_to_contain_text('Checking')
  return f
 def btn(page,n):return page.get_by_role('button',name=n,exact=True).first
