@@ -1,7 +1,7 @@
-name: Ward Planner combined web appearance and program review
+name: Ward Planner wide CTA combined review (no publish)
 on:
   push:
-    branches: ['review/ward-web-combined-theme']
+    branches: ['review/ward-web-cta-bottom-right']
 permissions:
   contents: read
   actions: read
@@ -72,7 +72,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Ward-combined-web-theme-actual-review-evidence
+          name: Ward-wide-CTA-actual-review-evidence
           path: |
             ward-combined-theme-review.zip
             ward-central-bikol-review/combined-theme-manifest.json
