@@ -86,21 +86,7 @@ with sync_playwright() as pw:
    pdf=OUT/'post-refresh-share.pdf';download.value.save_as(str(pdf))
    assert 'QA post-refresh share' in subprocess.check_output(['pdftotext',str(pdf),'-'],text=True)
    btn(p,'Copy link').click();p.wait_for_function("document.querySelector('dialog.share [role=status]')?.innerText.includes('Copied')")
-   shared=p.evaluate('navigator.clipboard.readText()');assert re.match(O+r'/#s[A-Za-z0-9_-]{22}
-  results.append({'engine':engine,'width':width,'normalRefresh':'new release + saved draft + open second tab unchanged','notice':'true newer only, cancel leaves editor intact','offline':'new version and saved program preserved'})
-  print('PASS',results[-1],flush=True)
- # Legacy cache-first simulation: updated worker installs automatically on normal reload, but old HTML may have been served first.
- browser=pw.chromium.launch(args=['--no-sandbox'])
- c=browser.new_context(viewport={'width':390,'height':844},service_workers='allow')
- state['mode']='legacy';p=c.new_page();p.goto(O);ready(p);controlled(p,'ward-bikol-nav-2f6b5ad5eab7')
- state['mode']='new';p.reload(wait_until='domcontentloaded');ready(p)
- first=p.locator('meta[name=ward-release]').count()>0
- controlled(p,'ward-refresh-20261228-1')
- if not first:p.reload(wait_until='domcontentloaded');ready(p)
- latest(p);results.append({'legacyCacheFirstSimulation':'first refresh latest' if first else 'second refresh required, old worker served first cached page'})
- print('LEGACY',results[-1],flush=True);c.close();browser.close()
-(R/'evidence/result.json').write_text(json.dumps(results,indent=2));print(json.dumps(results,indent=2));s.shutdown()
-,shared)
+   shared=p.evaluate('navigator.clipboard.readText()');assert re.fullmatch(re.escape(O)+r'/#s[A-Za-z0-9_-]{22}',shared)
    recipient=ctx.new_page();recipient.goto(shared);expect(recipient.locator('article.sharedPaper')).to_be_visible(timeout=25000);got(recipient)
    expect(recipient.locator('article.sharedPaper')).to_contain_text('QA post-refresh share')
    recipient.close();results.append({'postRefreshShare':'Actual PDF and encrypted synthetic recipient pass'})
