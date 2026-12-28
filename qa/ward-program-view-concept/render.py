@@ -26,6 +26,11 @@ with sync_playwright() as p:
    else:
     expect(q.locator('.agenda')).to_contain_text('Ward Council')
     q.locator('[data-date="10"]').click();expect(q.locator('.agenda')).to_contain_text('Fast & Testimony')
+    q.get_by_role('button',name='Next month').click();expect(q.locator('.monthbar')).to_contain_text('February 2027');assert q.locator('[data-date]').count()==28
+    q.screenshot(path=str(OUT/f'Ward-Planner-Web-February-Concept-{w}.png'),full_page=True)
+    q.get_by_role('button',name='Next month').click();assert q.locator('[data-date]').count()==31
+    q.get_by_role('button',name='Next month').click();expect(q.locator('.monthbar')).to_contain_text('April 2027');assert q.locator('[data-date]').count()==30
+    q.get_by_role('button',name='Previous month').click();assert q.locator('[data-date]').count()==31
   c.close()
  b.close()
 server.shutdown()
