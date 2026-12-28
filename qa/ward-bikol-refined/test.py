@@ -148,6 +148,8 @@ def run(engine,browser_name,width,height):
  button("Back").click();page.reload(wait_until="domcontentloaded");expect(button("Programs")).to_be_visible(timeout=25000)
  if button("Got it").count():button("Got it").click()
  button("Programs").click()
+ # Past fixed-date fixture can fall before current CI date.
+ if page.get_by_role("button",name=re.compile("QA Bikol Review")).count()==0:button("Past").click()
  page.get_by_role("button",name=re.compile("QA Bikol Review")).first.click()
  expect(page.get_by_label("Program language",exact=True)).to_have_value("3")
  p=preview("Agenda");expect(p).to_contain_text("An Paratubos Nagadan");expect(p).to_contain_text("Bilang kan nagtambong")
