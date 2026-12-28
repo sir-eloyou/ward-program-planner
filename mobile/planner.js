@@ -120,6 +120,19 @@ module.exports = function planner(runtime) {
     if(data.outputLanguagePreferences?.[mode]||Number.isInteger(chosen)&&chosen>0&&chosen<D.length)return Number.isInteger(chosen)&&chosen>=0&&chosen<D.length?chosen:0;
     return data.ui===3?3:Number.isInteger(chosen)&&chosen>=0&&chosen<D.length?chosen:0;
   };
+  // Conventional Central Bikol date labels, shared with reviewed web draft.
+  // These are display-only; stored ISO date/time values never change.
+  const bikolWeekdays=["Domingo","Lunes","Martes","Miyerkoles","Huwebes","Biyernes","Sabado"];
+  const bikolMonths=["Enero","Pebrero","Marso","Abril","Mayo","Hunyo","Hulyo","Agosto","Setyembre","Oktubre","Nobyembre","Disyembre"];
+  const bikolDate=(value,format="long")=>{
+    const d=value instanceof Date?value:new Date(String(value||"")+"T12:00");
+    if(!Number.isFinite(d.getTime()))return "—";
+    const weekday=bikolWeekdays[d.getDay()],month=bikolMonths[d.getMonth()];
+    if(format==="month")return month.slice(0,3);
+    if(format==="weekday")return weekday;
+    if(format==="short")return weekday.slice(0,3)+", "+d.getDate()+" "+month.slice(0,3);
+    return weekday+", "+d.getDate()+" "+month+" "+d.getFullYear();
+  };
   const bikolText=(value)=>{
     const key=bikolLabels[value];
     if(!value)return "";
@@ -607,7 +620,7 @@ module.exports = function planner(runtime) {
     let p = new Date(c + `T12:00`).getDay(),
       m = Array.from({ length: 7 }, (e, t) => f(t - p)),
       h = (t) =>
-        new Date(t + `T12:00`).toLocaleDateString([`en`, `fil`, `ceb`, `en-PH`][e.ui], {
+        e.ui===3?bikolDate(t,"short"):new Date(t + `T12:00`).toLocaleDateString([`en`, `fil`, `ceb`, `en-PH`][e.ui], {
           weekday: `short`,
           month: `short`,
           day: `numeric`,
@@ -1915,7 +1928,7 @@ module.exports = function planner(runtime) {
         .sort((e, t) => e.day.localeCompare(t.day) * (re === 1 ? -1 : 1));
       function gt(e, t) {
         return e.day
-          ? new Date(e.day + `T12:00`).toLocaleDateString(locale(t), {
+          ? t===3?bikolDate(e.day):new Date(e.day + `T12:00`).toLocaleDateString(locale(t), {
               weekday: `long`,
               month: `long`,
               day: `numeric`,
@@ -2374,9 +2387,9 @@ module.exports = function planner(runtime) {
                                 n.jsx(`small`, {
                                   children:
                                     e.day &&
-                                    r.toLocaleString(locale(t.ui), {
+                                    (t.ui===3?bikolDate(r,"month"):r.toLocaleString(locale(t.ui), {
                                       month: `short`,
-                                    }),
+                                    })),
                                 }),
                                 e.day ? r.getDate() : `—`,
                               ],
@@ -2402,9 +2415,9 @@ module.exports = function planner(runtime) {
                                   children: [
                                     n.jsx(lt, {}),
                                     e.day &&
-                                      r.toLocaleString(locale(t.ui), {
+                                      (t.ui===3?bikolDate(r,"weekday"):r.toLocaleString(locale(t.ui), {
                                         weekday: `long`,
-                                      }),
+                                      })),
                                     n.jsx(Tt, {}),
                                     e.time,
                                     ` `,
@@ -3242,7 +3255,7 @@ module.exports = function planner(runtime) {
       script: vl,
       item: b,
       hymns: ma,
-      bikolManifest,bikolDraft,bikolSearch,selectBikol,bikolEntry,bikolText,bikolScript,resolveOutputLanguage,
+      bikolManifest,bikolDraft,bikolSearch,selectBikol,bikolEntry,bikolText,bikolScript,resolveOutputLanguage,bikolDate,
       hymnMatches,
       hymnPageSize,
       attendanceStats,

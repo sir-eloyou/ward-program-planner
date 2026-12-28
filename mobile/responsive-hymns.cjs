@@ -328,7 +328,10 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
    assert(!rows.some(x=>/\(English\)/.test(x.label)),JSON.stringify(rows.map(x=>x.label)));
    assert.equal(JSON.stringify([program,items]),before,'generated translation mutated saved record');
  }
- console.log("PASS legacy implicit Bikol defaults, explicit output/program precedence, all 11 program types × 17 labels, custom text/hymn identity preserved");
+ assert.equal(p.bikolDate("2027-01-03"),"Domingo, 3 Enero 2027");
+ assert.equal(p.bikolDate("2027-01-03","month"),"Ene");assert.equal(p.bikolDate("2027-01-03","weekday"),"Domingo");
+ assert.equal(p.bikolDate(""),"—");
+ console.log("PASS legacy implicit Bikol defaults, explicit output/program precedence, all 11 program types × 17 labels, dates, custom text/hymn identity preserved");
  assert.equal(p.bikolManifest.entries.length,45);
  assert.equal(new Set(p.bikolManifest.entries.map(x=>x.id)).size,45);
  assert.equal(new Set(p.bikolManifest.entries.map(x=>x.number)).size,45);

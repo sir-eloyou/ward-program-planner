@@ -77,7 +77,19 @@ const opts={randomBytes:async n=>new Uint8Array(randomBytes(n)),digest:key=>webc
    const page=await context.newPage();
    for(const [name,target,title] of [["short-handout",link,publicSample.title],["short-script",scriptLink,scriptDoc.title],["offline-handout",offline,publicSample.title],["bikol-short",bikolLink,bikolDoc.title],["bikol-offline",bikolOffline,bikolDoc.title]]){
     await page.goto(target,{waitUntil:"domcontentloaded"});
-    assert((await page.locator('script[type="module"]').first().getAttribute("src")).includes("index-bikol-refined-41bc7ba8b3f0.js"),"Production reader changed; refresh the exact deployment evidence before claiming compatibility.");
+    // Only exact previously verified web readers are accepted during approved
+    // deployment rollover. Verify actual asset bytes, not just its filename.
+    const readerAsset=new URL(await page.locator('script[type="module"]').first().getAttribute("src"),SHARE_ORIGIN);
+    const approvedReaders={
+      "/assets/index-bikol-refined-41bc7ba8b3f0.js":"953f53b6052debcc533d4229a774d559fac158b04f92ebf4a58e9602b6bbe55a",
+      "/assets/index-bikol-preview-79c24debb5fc.js":"732143a551affb37739bac2abcb6a3733b6b75b8e11b53dcb30c9ba788469820"
+    };
+    assert.equal(readerAsset.origin,SHARE_ORIGIN);
+    assert(approvedReaders[readerAsset.pathname],"Production reader changed; refresh exact deployment evidence before claiming compatibility.");
+    const readerResponse=await page.request.get(readerAsset.href);
+    assert(readerResponse.ok(),"Approved public reader asset unavailable");
+    assert.equal(createHash("sha256").update(await readerResponse.body()).digest("hex"),approvedReaders[readerAsset.pathname]);
+    console.log("Verified active public reader",readerAsset.pathname,approvedReaders[readerAsset.pathname]);
     await page.getByRole("heading",{name:title,exact:true}).waitFor({timeout:25000});
     const advisory=page.getByRole("button",{name:"Got it",exact:true});if(await advisory.isVisible())await advisory.click();
     await page.getByText(name.startsWith("bikol-")?"Inaabiabi mi po kamo.":name==="short-script"?"Welcome to the synthetic QA meeting.":"Synthetic hymn",{exact:true}).waitFor();
