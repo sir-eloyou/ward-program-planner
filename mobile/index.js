@@ -2319,7 +2319,7 @@ function App() {
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
-          <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt||tourOffer||tourStep!==null}>
+          <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt||tourStep!==null}>
           {tourOffer&&advisoryAccepted&&!liveMode&&tourStep===null&&<TourOffer locale={data.ui} begin={startTour} skip={markTourSeen}/>}
           <TourReplayContext.Provider value={startTour}>
           <ScrollView

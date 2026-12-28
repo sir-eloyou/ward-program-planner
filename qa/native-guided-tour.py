@@ -35,7 +35,12 @@ def launch():
   if label(tree,"Navigation menu",True) is not None or label(tree,"Ward Planner",True):return
   time.sleep(.8)
  raise AssertionError("App not visible after restart")
+def dismiss_notes():
+ p=capture(tag+"-release-note-check");tree=hierarchy(p)
+ if label(tree,"What's new",True) is not None and label(tree,"Close") is not None:
+  click_box(rect(label(tree,"Close")));time.sleep(.8)
 start_home(apk,W,H,scale)
+dismiss_notes()
 observed("Start tour","first-launch")
 record=None
 if W==390 and H==844:
@@ -91,6 +96,6 @@ retained=scroll_to("Attendance: 17","retained-qa-count",True)
 assert retained is not None
 assert label(hierarchy(capture(tag+"-retained")),"Practice meeting",True) is None,"Practice example leaked into real programs"
 # Fresh launch: explicitly skip, then verify no repeat after restart.
-start_home(apk,W,H,scale);tap_visible("Skip","first-skip");launch()
+start_home(apk,W,H,scale);dismiss_notes();tap_visible("Skip","first-skip");launch()
 assert label(hierarchy(capture(tag+"-skip-persisted")),"Start tour") is None,"Skip did not persist"
 print("PASS native onboarding start/finish/back, replay, skip and persistence",flush=True)
