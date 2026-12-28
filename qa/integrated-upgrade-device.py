@@ -55,6 +55,7 @@ sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(4)
 for i in range(8):
  p=capture('upgrade-launch-'+str(i));t=hierarchy(p)
  skip=label(t,'Skip for now')
+ if skip is None:skip=label(t,'Got it')
  if skip is not None:click_box(rect(skip));time.sleep(.7);continue
  if label(t,"What's new") is not None or label(t,"You're using the new version",True) is not None:
   dismiss_notes();continue

@@ -62,14 +62,31 @@ def step(i):
   image=Image.open(p);sw,shh=image.size
   image.crop((0,int(shh*.10),int(sw*.575),int(shh*.89))).save(q)
   sample_tree=ocr_tree(q)
-  assert label(sample_tree,words[i],True) is not None,"Actual landscape target not readable: "+words[i]
+  found=label(sample_tree,words[i],True)
+  if found is None:
+   # Isolate the actually visible gold-highlighted target from the watercolor
+   # and invert dark buttons before line OCR. No assertion on instructional copy.
+   part=mask[:, :int(sw*.575)].astype(np.uint8)
+   _,_,stats,_=cv2.connectedComponentsWithStats(part)
+   candidates=sorted((tuple(map(int,k)) for k in stats[1:] if k[2]>60 and k[3]>40),key=lambda k:k[4],reverse=True)
+   normalized=lambda v:re.sub(r"[^a-z0-9]+"," ",v.casefold()).strip()
+   for k,(x,y,w,h,area) in enumerate(candidates[:4]):
+    focus=image.crop((x,y,x+w,y+h)).convert("L")
+    for inverted in (False,True):
+     from PIL import ImageOps
+     crop=ImageOps.invert(focus) if inverted else focus
+     f=p.with_name(p.stem+f"-coach-{k}-{inverted}.png");crop.save(f)
+     raw=sp.check_output(["tesseract",str(f),"stdout","--psm","6"],stderr=sp.DEVNULL).decode()
+     if normalized(words[i]) in normalized(raw):found=True;break
+    if found is not None:break
+  assert found is not None,"Actual landscape target not readable: "+words[i]
  print("PASS native guided step",i+1,names[i],flush=True)
 def launch():
  sh("am","force-stop",pkg);sh("am","start","-W","-n",pkg+"/.MainActivity");time.sleep(4)
  for _ in range(5):
   p=capture(tag+"-restart");tree=hierarchy(p)
   if label(tree,"Got it") is not None:click_box(rect(label(tree,"Got it")));time.sleep(.8);continue
-  if label(tree,"Navigation menu",True) is not None or label(tree,"Ward Planner",True):return
+  if label(tree,"Navigation menu",True) is not None or label(tree,"Ward Planner",True) is not None:return
   time.sleep(.8)
  raise AssertionError("App not visible after restart")
 def dismiss_notes():
@@ -132,7 +149,7 @@ assert label(hierarchy(capture(tag+"-once")),"Start tour") is None,"Tour offer r
 def scroll_to(text,suffix,partial=False):
  for i in range(16):
   p=capture(tag+f"-{suffix}-{i}");tree=hierarchy(p);el=label(tree,text,partial)
-  if el is not None and rect(el)[1]>=48 and rect(el)[3]<=Image.open(p).height-85:return el
+  if el is not None and rect(el)[1]>=48 and rect(el)[3]>rect(el)[1]+8 and rect(el)[3]<=Image.open(p).height-85:return el
   scroll()
  raise AssertionError("Cannot find "+text)
 click_box(rect(scroll_to("Sacrament Meeting","create-practice-record")))
@@ -166,7 +183,7 @@ tap_visible("Back","leave-qa-program")
 tap_visible("Navigation menu","menu",True);tap_visible("Settings","settings")
 for i in range(10):
  p=capture(tag+f"-replay-scroll-{i}");tree=hierarchy(p);el=label(tree,"Replay guided tour")
- if el is not None and rect(el)[1]>=48 and rect(el)[3]<=Image.open(p).height-85:click_box(rect(el));break
+ if el is not None and rect(el)[1]>=48 and rect(el)[3]>rect(el)[1]+8 and rect(el)[3]<=Image.open(p).height-85:click_box(rect(el));break
  scroll()
 else:raise AssertionError("Replay not found in Settings")
 step(0);guide_tap("Skip","replay-skip")

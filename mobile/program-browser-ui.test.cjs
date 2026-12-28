@@ -24,6 +24,8 @@ viewport.fontScale=1.3;act(()=>tree.update(render()));assert.equal(tree.root.fin
 act(()=>tree.unmount());
 viewport={width:768,height:1024,fontScale:1};act(()=>{tree=create(React.createElement(MonthBrowser,{programs:data,locale:0,types:["Sacrament"],describe,onOpen:()=>{},actions,onAdd:()=>{}}));});
 act(()=>host("View","ward-month-browser").props.onLayout({nativeEvent:{layout:{width:720}}}));
+for(const button of tree.root.findAllByType("Pressable"))assert.equal(typeof button.props.accessibilityLabel,"string","Android calendar action label must be a string");
+assert.match(host("Pressable","ward-month-add-program").props.accessibilityLabel,/^\+ /);
 const now=new Date();const target=(2027-now.getFullYear())*12-now.getMonth();for(let x=0;x<Math.abs(target);x++)press(target>0?"ward-month-next":"ward-month-prev");
 assert.ok(host("Pressable","ward-month-day-2027-01-31"));press("ward-month-day-2027-01-03");assert.ok(str().includes("2 programs"));assert.ok(str().includes("QA Program 01"));assert.ok(str().includes("QA Program 02"));assert.ok(!str().includes("QA Program 04"));
 press("ward-month-next");assert.ok(!host("Pressable","ward-month-day-2027-01-31"));press("ward-month-prev");assert.ok(host("Pressable","ward-month-day-2027-01-31"));act(()=>tree.unmount());

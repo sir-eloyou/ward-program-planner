@@ -107,7 +107,8 @@ module.exports = function createProgramBrowser(React, RN) {
     return /*#__PURE__*/React.createElement(Pressable, {
       testID: testID,
       accessibilityRole: accessibilityRole,
-      accessibilityLabel: label || children,
+      // Android RCTView requires a string; multipart button children are arrays.
+      accessibilityLabel: String(label || React.Children.toArray(children).filter(value => typeof value === "string" || typeof value === "number").join("")).trim(),
       accessibilityState: {
         disabled,
         ...(selected === undefined ? {} : {
