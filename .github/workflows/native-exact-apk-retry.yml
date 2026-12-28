@@ -14,10 +14,6 @@ jobs:
       matrix:
         include:
           - {width: 844, height: 390, scale: 1.0, id: programs-landscape844, script: program-browser-device.py}
-          - {width: 320, height: 740, scale: 1.3, id: appearance-large320, script: appearance-device.py}
-          - {width: 390, height: 844, scale: 1.0, id: appearance-phone390, script: appearance-device.py}
-          - {width: 390, height: 844, scale: 1.0, id: tour-phone390, script: native-guided-tour-welcome.py}
-          - {width: 1024, height: 600, scale: 1.3, id: tour-landscape1024, script: native-guided-tour-welcome.py}
     env:
       QA_WIDTH: ${{ matrix.width }}
       QA_HEIGHT: ${{ matrix.height }}

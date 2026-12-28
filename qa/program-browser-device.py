@@ -106,11 +106,18 @@ today=datetime.date.today();target=datetime.date.fromisoformat(meta['day'])
 if (today.year,today.month)!=(target.year,target.month):
  tapv('Next month','target-month')
 tapv('ward-month-day-'+meta['day'],'select-day',resource=True)
-check('2 programs','agenda-count');check('QA Program 01','agenda-first',partial=True);capture('agenda-first-'+str(width))
+check('2 programs','agenda-count',forward=not (width>=768 and width>height))
+# On the landscape two-column calendar, clicking a late-month date scrolls the
+# selected-date count above the top edge. In the captured failed run both QA
+# cards were visible, the correct day was selected, but the count text had
+# reversed clipping bounds [1533,48][1656,43]. Scroll backward to actually
+# expose the exact count before reading the cards; do not accept clipped text.
+capture('selected-date-count-'+str(width))
+check('QA Program 01','agenda-first',partial=True);capture('agenda-first-'+str(width))
 check('QA Program 02','agenda-second',partial=True);capture('agenda-second-'+str(width))
 top_page();tapv('Next month','forward-month');capture('next-month-'+str(width))
 top_page();tapv('Previous month','back-month');tapv('ward-month-day-'+meta['day'],'return-day',resource=True)
-check('2 programs','agenda-again');capture('selected-date-return-'+str(width))
+check('2 programs','agenda-again',forward=not (width>=768 and width>height));capture('selected-date-return-'+str(width))
 top_page();tapv('Today','today',scrollable=True);capture('calendar-today-'+str(width))
 # Verify data persists after a normal app relaunch.
 sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(3)
