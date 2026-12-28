@@ -30,7 +30,7 @@ with sync_playwright() as pw:
   start(p);btn(p,'Members').click();d=p.locator('.compact-directory');expect(d).to_be_visible()
   expect(d).to_contain_text('No saved names yet');snap(p,f'{w}-empty-directory',d)
   choose_member(p,'Synthetic Ada');expect(d.locator('.directory-row')).to_have_count(1)
-  row=d.locator('.directory-row').first;assert row.evaluate('(el)=>getComputedStyle(el).display')=='flex';a=row.locator('.directory-name').bounding_box();z=row.locator('.directory-name-action').bounding_box();assert abs(a['y']-z['y'])<8,'Name/remove not on same row'
+  row=d.locator('.directory-row').first;assert row.evaluate('(el)=>getComputedStyle(el).display')=='flex';a=row.locator('.directory-name').bounding_box();z=row.locator('.directory-name-action').bounding_box();assert abs(a['y']-z['y'])<8,'Name/remove not on same row';action=row.locator('.directory-name-action');assert action.evaluate('(el)=>parseFloat(getComputedStyle(el).borderTopWidth)')==0;assert z['width']>=44 and z['height']>=44;assert z['y']-row.bounding_box()['y']>=5
   expect(d).to_contain_text('No assignments yet');assert d.bounding_box()['height']<390,'One-member card not content-height'
   snap(p,f'{w}-one-directory',d);choose_member(p,'Synthetic Bea');choose_member(p,'Synthetic Chris')
   expect(d.locator('.directory-row')).to_have_count(3);snap(p,f'{w}-many-directory',d)

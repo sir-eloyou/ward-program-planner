@@ -30,9 +30,9 @@
 @media(max-width:360px){#root .compact-directory{padding:10px}#root .directory-search{flex-wrap:wrap}#root .directory-search input{flex:1 1 150px}}
 
 #root .compact-directory .directoryGrid{margin:0}
-#root .directory-row{border:1px solid #c5d2da;border-radius:8px;padding:3px}
+#root .directory-row{border:1px solid #c5d2da;border-radius:8px;padding:6px 3px}
 #root .directory-row:has(.directory-name[aria-pressed=true]){background:#e9f1f5}
-#root .directory-name-action{background:#fff;border:1px solid #c5d2da;border-radius:7px;color:#195176}
+#root .directory-name-action{background:transparent;border:0;border-radius:8px;color:#195176;padding:10px;min-width:44px;min-height:44px;box-shadow:none}
 #root .directory-name-action[aria-label^="Remove from"],#root .directory-name-action[aria-label^="Alisin"],#root .directory-name-action[aria-label^="Kuhaa"],#root .directory-name-action[aria-label^="Alison"]{color:#9c2f27}
 #root .directory-history{padding:8px;border:1px solid #c5d2da;border-radius:8px}
 #root .directory-history strong{padding:0 6px;background:none;color:inherit}
