@@ -728,59 +728,53 @@ function NativeFooter({items,feedbackLabel="Questions or suggestions?"}){
     </View>
   </View>;
 }
-// The approved Church Focus composition uses the original 2172×724 artwork.
-// Only the leftmost 800 source pixels (blank/faded sky) are omitted. Keeping
-// the complete source height and an exact-ratio, right-anchored image means
-// the steeple and building can never be clipped by the responsive viewport.
-const HERO_SOURCE_WIDTH=2172,HERO_SOURCE_HEIGHT=724,HERO_FOCUS_LEFT=800;
-const HERO_FOCUS_WIDTH=HERO_SOURCE_WIDTH-HERO_FOCUS_LEFT;
+// Approved original-artwork cutout: the pale western 800 source pixels are
+// omitted; the 1372×724 derivative retains the complete painted height and
+// exact mountain/chapel skyline. The card owns the only outer clipping.
+const HERO_FOCUS_WIDTH=1372,HERO_SOURCE_HEIGHT=724;
 function Hero({ items }) {
   const {width,fontScale=1}=useWindowDimensions(),
     stacked=width<680||fontScale>1.2;
   return <View testID="ward-home-hero" style={{
     width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:"#fff6e7",
-    paddingHorizontal:20,paddingVertical:stacked?20:26,
-    flexDirection:stacked?"column":"row",alignItems:stacked?"stretch":"center",
-    gap:stacked?24:18,
+    flexDirection:"column",alignItems:"stretch",
   }}>
     <View testID="ward-hero-copy" style={{
-      width:stacked?"100%":undefined,flex:stacked?undefined:1,minWidth:0,
-      alignItems:"flex-start",
+      width:"100%",paddingHorizontal:20,paddingTop:stacked?20:24,
+      paddingBottom:stacked?16:20,minWidth:0,
+      flexDirection:stacked?"column":"row",alignItems:stacked?"flex-start":"center",
+      gap:stacked?16:18,
     }}>
-      <View style={row}>
-        <Glyph name="calendar-days" size={16} color="#896523"/>
-        <Text style={[base,{fontFamily:"SourceBold",color:"#896523",letterSpacing:.7,fontSize:11}]}>
-          {textOf(items[0]).toUpperCase()}
+      <View testID="ward-hero-text" style={{flex:stacked?undefined:1,width:stacked?"100%":undefined,minWidth:0}}>
+        <View style={row}>
+          <Glyph name="calendar-days" size={16} color="#896523"/>
+          <Text style={[base,{fontFamily:"SourceBold",color:"#896523",letterSpacing:.7,fontSize:11}]}>
+            {textOf(items[0]).toUpperCase()}
+          </Text>
+        </View>
+        <Text accessibilityRole="header" style={[heading,{
+          width:"100%",fontSize:stacked?31:33,letterSpacing:-1.65,
+          lineHeight:stacked?35:38,marginTop:13,marginBottom:8,
+        }]}>
+          {textOf(items[1])}
+        </Text>
+        <Text style={[base,{width:"100%",lineHeight:22,color:"#496073"}]}>
+          {textOf(items[2])}
         </Text>
       </View>
-      <Text accessibilityRole="header" style={[heading,{
-        width:"100%",fontSize:stacked?31:33,letterSpacing:-1.65,
-        lineHeight:stacked?35:38,marginTop:13,marginBottom:8,
-      }]}>
-        {textOf(items[1])}
-      </Text>
-      <Text style={[base,{
-        width:"100%",lineHeight:22,color:"#496073",marginBottom:18,
-      }]}>
-        {textOf(items[2])}
-      </Text>
-      {items[3]}
+      <View testID="ward-hero-action" style={{alignSelf:stacked?"flex-start":"center",maxWidth:stacked?"100%":"38%",flexShrink:0}}>
+        {items[3]}
+      </View>
     </View>
     <View testID="ward-hero-artwork" accessible={false}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{
-        alignSelf:stacked?"stretch":"center",
-        width:stacked?"100%":"55%",
-        aspectRatio:HERO_FOCUS_WIDTH/HERO_SOURCE_HEIGHT,
-        flexShrink:0,borderRadius:12,overflow:"hidden",backgroundColor:"#fff6e7",
+        width:"100%",aspectRatio:HERO_FOCUS_WIDTH/HERO_SOURCE_HEIGHT,
+        flexShrink:0,alignSelf:"stretch",
       }}>
       <Image testID="ward-hero-original-artwork" accessible={false}
-        source={require("./valley.webp")} resizeMode="contain"
-        style={{
-          position:"absolute",right:0,top:0,
-          width:(HERO_SOURCE_WIDTH/HERO_FOCUS_WIDTH*100)+"%",
-          height:"100%",
-        }}
+        source={require("./valley-ridge.webp")} resizeMode="contain"
+        style={{width:"100%",height:"100%"}}
       />
     </View>
   </View>;

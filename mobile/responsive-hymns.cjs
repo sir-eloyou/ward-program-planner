@@ -122,38 +122,42 @@ function assertCentered(label){
  assert.ok(style.minHeight>=48,label+" hit target");
 }
 
-// Church Focus must preserve all 724 original vertical source pixels. The
-// container is the approved right-side crop (not a cover-sized background).
+// All viewports use the full painted crop. The copy never overlays it and
+// the illustration has no inset; only outer card corners clip bottom pixels.
 function assertChurchFocus(width,fontScale){
  const get=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);
- const hero=get("ward-home-hero"),copy=get("ward-hero-copy"),art=get("ward-hero-artwork");
- assert(hero&&copy&&art,"hero content/artwork must be separate siblings");
+ const hero=get("ward-home-hero"),copy=get("ward-hero-copy"),art=get("ward-hero-artwork"),text=get("ward-hero-text"),action=get("ward-hero-action");
+ assert(hero&&copy&&art&&text&&action,"separate hero copy, action and artwork");
  const stacked=width<680||fontScale>1.2;
- assert.equal(hero.props.style.flexDirection,stacked?"column":"row");
- assert.equal(hero.props.style.alignItems,stacked?"stretch":"center");
- assert.equal(copy.props.style.minWidth,0,"long localized captions must wrap");
- assert.equal(art.props.style.width,stacked?"100%":"55%");
+ assert.equal(hero.props.style.flexDirection,"column");
+ assert.equal(hero.props.style.alignItems,"stretch");
+ assert.equal(hero.props.style.overflow,"hidden");
+ assert.ok(hero.props.style.borderRadius>=18);
+ for(const k of ["padding","paddingHorizontal","paddingVertical","paddingBottom","gap"])assert.equal(hero.props.style[k],undefined,"no outer illustration inset "+k);
+ assert.equal(copy.props.style.flexDirection,stacked?"column":"row");
+ assert.equal(copy.props.style.minWidth,0);
+ assert.equal(text.props.style.minWidth,0,"long locale wraps");
+ assert.equal(art.props.style.width,"100%");
  assert.equal(art.props.style.aspectRatio,1372/724);
- assert.equal(art.props.style.overflow,"hidden");
- assert.ok(art.props.style.borderRadius>=10);
+ assert.equal(art.props.style.borderRadius,undefined,"no secondary artwork corners");
  assert.equal(art.props.importantForAccessibility,"no-hide-descendants");
- assert.ok(!hero.findAllByType("View").some(n=>n.props.style?.position==="absolute"),"copy must not overlay original artwork");
+ assert.ok(!hero.findAllByType("View").some(n=>n.props.style?.position==="absolute"),"copy never overlays artwork");
  const image=art.findAllByType("Image").find(n=>n.props.testID==="ward-hero-original-artwork");
- assert(image,"original artwork missing");
+ assert(image,"ridge artwork missing");
  assert.equal(image.props.resizeMode,"contain");
- assert.equal(image.props.style.width,(2172/1372*100)+"%");
+ assert.equal(image.props.style.width,"100%");
  assert.equal(image.props.style.height,"100%");
- assert.equal(image.props.style.top,0);
- assert.equal(image.props.style.right,0);
- assert.ok(copy.findAllByType("Text").some(n=>n.props.accessibilityRole==="header"));
+ assert.ok(text.findAllByType("Text").some(n=>n.props.accessibilityRole==="header"));
+ assert.ok(action.findAllByType("Pressable").length>0,"New program stays available");
 }
 // Explicitly cover the narrowest viewport with large accessibility text.
 viewport={width:320,height:740,fontScale:1.3};saved=undefined;
 act(()=>{tree=test.create(React.createElement(App))});
 if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
 assertChurchFocus(320,1.3);assertCentered("New program");
+tap("Language — English");tap("Bikol (Bicolano)");assertChurchFocus(320,1.3);assert.equal(JSON.parse(saved).ui,3);
 act(()=>tree.unmount());
-console.log("PASS Church Focus at 320dp with accessibility text, original-artwork dimensions and all normal responsive widths");
+console.log("PASS edge-to-edge painted Church Focus at 320dp with large text and Bikol, exact crop dimensions");
 for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  viewport={width,height:844,fontScale};saved=undefined;
  act(()=>{tree=test.create(React.createElement(App))});
