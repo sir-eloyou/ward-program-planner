@@ -42,14 +42,23 @@ def expect_bg(hex_color,tag):
    print("Appearance pixels",width,scale,tag,hex_color,count,flush=True);return path
   time.sleep(.7)
  raise AssertionError("Expected canvas "+hex_color+" in "+tag)
+def assert_cta(tag):
+ if not (width>=1000 or width>=768 and width>height):return
+ t=hierarchy(capture(tag+"-cta"))
+ b=select(t,"New program");h=select(t,"Ward Program Planner");sub=select(t,"Prepare and conduct your meetings and activities.")
+ assert b is not None and h is not None and sub is not None,"Wide CTA and copy must be visible together"
+ bx,by,br,bd=rect(b);hx,hy,hr,hd=rect(h);sx,sy,sr,sd=rect(sub)
+ assert br-bx>=378 and bd-by>=126 and abs(bx-hx)<=6 and abs(bx-sx)<=6 and by>=sd-3,(rect(b),rect(h),rect(sub))
+ print("PASS actual wide Android CTA under subtitle",width,tag,rect(b),rect(h),rect(sub),flush=True)
+
 # Dismiss only actual release notes if present.
 page=hierarchy(capture("startup-notes"))
 close=select(page,"Close")
 if close is not None and (label(page,"What's new") is not None or label(page,"You're using the new version",True) is not None):click_box(rect(close))
-expect_bg("#f7f9fa","light-baseline");capture("appearance-light-dashboard-"+str(width))
+expect_bg("#f7f9fa","light-baseline");capture("appearance-light-dashboard-"+str(width));assert_cta("light")
 route("Settings");tapv("ward-appearance-dark","dark-setting",resource=True);expect_bg("#142336","dark-settings")
 capture("appearance-dark-settings-"+str(width))
-route("Dashboard");expect_bg("#142336","dark-dashboard");capture("appearance-dark-dashboard-"+str(width));scroll();capture("appearance-dark-landscape-"+str(width))
+route("Dashboard");expect_bg("#142336","dark-dashboard");capture("appearance-dark-dashboard-"+str(width));assert_cta("dark");scroll();capture("appearance-dark-landscape-"+str(width))
 route("Programs");expect_bg("#142336","dark-programs");tapv("Program actions: Sacrament Meeting","open-program-menu",partial=True);capture("appearance-dark-program-menu-"+str(width));tapv("ward-program-sheet-close","close-program-menu",resource=True,scrollable=False);time.sleep(.7)
 top();tapv("Calendar","calendar");time.sleep(.7);expect_bg("#142336","dark-calendar");capture("appearance-dark-calendar-"+str(width))
 route("Dashboard");tapv("Sacrament Meeting","new-program");tapv("Preview","preview");expect_bg("#142336","dark-preview-controls");capture("appearance-white-paper-preview-"+str(width));scroll();capture("appearance-white-paper-detail-"+str(width))
