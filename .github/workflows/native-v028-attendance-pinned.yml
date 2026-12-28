@@ -1,0 +1,49 @@
+name: Exact signed Ward Planner v0.2.8 attendance proof (no publish)
+on:
+  push:
+    branches: [qa/rn-v028-attendance-pinned]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  attendance-device:
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [320, 390, 768]
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-native-v028-bikol-preview-candidate
+          path: out
+          run-id: 52202069377
+          github-token: ${{ github.token }}
+      - run: |
+          echo '39e43f797ebf3376d3ab302d26eb0e31919d76373bce021569f2bf2103d329a8  out/Ward-Planner-React-Native.apk' | sha256sum -c -
+          cd out && sha256sum -c SHA256SUMS.txt && cd ..
+          mkdir -p baseline
+          base="https://github.com/sir-eloyou/ward-program-planner/releases/download"
+          curl -fLsS --retry 3 "$base/v0.2.7-rn-preview.1/Ward-Planner-React-Native.apk" -o baseline/v027.apk
+          echo '6b8821aa6c297dc94493646cf4c6af9004014ab922dfd49851ff6243b9c1e840  baseline/v027.apk' | sha256sum -c -
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0' 'opencv-python-headless==4.12.0.88'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: python qa/release-v028-attendance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-native-v028-attendance-pinned-${{ matrix.width }}
+          path: screens/
