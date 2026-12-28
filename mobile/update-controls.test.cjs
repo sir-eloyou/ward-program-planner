@@ -84,11 +84,11 @@ function compile(path) {
 }
 const u=require("./update-check.cjs"),{createHash}=require("node:crypto");
 const sha=v=>createHash("sha256").update(v).digest("hex");
-const release={schemaVersion:1,repository:u.REPO,package:u.PACKAGE,signerSha256:u.SIGNER,versionName:"0.3.0",versionCode:13,tag:"v0.3.0-rn-preview.1",releaseUrl:u.releaseUrl("v0.3.0-rn-preview.1"),notes:{en:["Synthetic future update."]},apk:{fileName:u.APK_NAME,size:66933393,sha256:"a".repeat(64),url:u.urlFor("v0.3.0-rn-preview.1",u.APK_NAME)}};
+const release={schemaVersion:1,repository:u.REPO,package:u.PACKAGE,signerSha256:u.SIGNER,versionName:"0.3.0",versionCode:u.CURRENT.versionCode+1,tag:"v0.3.0-rn-preview.1",releaseUrl:u.releaseUrl("v0.3.0-rn-preview.1"),notes:{en:["Synthetic future update."]},apk:{fileName:u.APK_NAME,size:66933393,sha256:"a".repeat(64),url:u.urlFor("v0.3.0-rn-preview.1",u.APK_NAME)}};
 const raw=JSON.stringify(release),manifestUrl=u.urlFor(release.tag,u.MANIFEST_NAME);
 const metadata=[{tag_name:release.tag,html_url:release.releaseUrl,draft:false,prerelease:true,assets:[{name:u.APK_NAME,state:"uploaded",browser_download_url:release.apk.url,size:release.apk.size,digest:"sha256:"+release.apk.sha256},{name:u.MANIFEST_NAME,state:"uploaded",browser_download_url:manifestUrl,size:raw.length,digest:"sha256:"+sha(raw)}]}];
 global.fetch=async(url,opts)=>{assert.equal(opts.method,"GET");assert([u.API,manifestUrl].includes(url));return {ok:true,status:200,headers:{get:()=>null},text:async()=>url===u.API?JSON.stringify(metadata):raw};};
-mock["expo-application"]={applicationId:u.PACKAGE,nativeApplicationVersion:"0.2.9",nativeBuildVersion:"12"};
+mock["expo-application"]={applicationId:u.PACKAGE,nativeApplicationVersion:u.CURRENT.versionName,nativeBuildVersion:String(u.CURRENT.versionCode)};
 mock["expo-crypto"].CryptoDigestAlgorithm={SHA256:"SHA-256"};
 mock["expo-crypto"].digestStringAsync=async(_,s)=>sha(s);
 let transferMode="pending",resolveDL,rejectDL,progressListener,appStateListener,installCount=0,downloadCount=0,openedUrl="",permissionCount=0;
@@ -137,8 +137,8 @@ const modal=id=>tree.root.findAllByType("Modal").some(x=>x.props.testID===id);
  assert(modal("ward-whats-new-dialog"),"installed What's New dialog missing");
  tap("Close");assert(!modal("ward-whats-new-dialog"));
  tap("Settings");
- assert(texts().some(t=>t==="App version 0.2.9"),"native version missing");
- assert(texts().some(t=>t==="Build 12"),"native build missing");
+ assert(texts().some(t=>t==="App version "+u.CURRENT.versionName),"native version missing");
+ assert(texts().some(t=>t==="Build "+u.CURRENT.versionCode),"native build missing");
  tap("What's new");assert(modal("ward-whats-new-dialog"));tap("Close");
  tap("Check for updates");await settle();assert(button("Update now"),"validated update missing");
  assert(texts().some(t=>t.includes("0.3.0")&&t.includes("66.9 MB")));
