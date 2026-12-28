@@ -55,14 +55,23 @@ adb('push','out/ward-program-fixture.json','/sdcard/Download/ward-program-fixtur
 navigate('Settings');tapv('Restore backup','restore-fixture',partial=True)
 time.sleep(1.5)
 for attempt in range(8):
- tree=hierarchy(capture('file-picker-'+str(attempt)));item=matching(tree,'ward-program-fixture.json',True)
- if item is not None:click_box(rect(item));break
+ tree=hierarchy(capture('file-picker-'+str(attempt)));item=matching(tree,'ward-program-fixture.json')
+ if item is not None:
+  # Exact title, never the clickable adjacent "Preview the file ..." icon.
+  parents={child:parent for parent in tree.iter() for child in parent}
+  target=item
+  while target in parents and not (target.get('resource-id') or '').endswith('/item_root'):
+   target=parents[target]
+  if (target.get('resource-id') or '').endswith('/item_root') and target.get('clickable')=='true':click_box(rect(target))
+  else:click_box(rect(item))
+  break
  downloads=matching(tree,'Downloads')
  if downloads is not None:click_box(rect(downloads));continue
  roots=next((n for n in (matching(tree,'Show roots',True),matching(tree,'Open from',True),matching(tree,'Navigate up',True)) if n is not None),None)
  if roots is not None:click_box(rect(roots));continue
  time.sleep(.6)
 else:raise AssertionError('Synthetic file not visible in Android document picker')
+check('Replace all programs?','replace-warning',partial=True,scrollable=False)
 tapv('OK','replace-confirm',scrollable=False)
 time.sleep(2);dismiss_notes()
 navigate('Programs')
