@@ -1,0 +1,4 @@
+
+# Local Firebase build configuration; private deployment input
+mobile/google-services.json
+mobile/.firebase-config/

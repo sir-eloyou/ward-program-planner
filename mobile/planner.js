@@ -1787,9 +1787,11 @@ module.exports = function planner(runtime) {
         (_(!1), ee(e), oe(``), runtime.navigate(e));
       }
       function it(e, n = `edit`) {
+        runtime.analyticsAction?.("open");
         (ne(e.id), he(Number.isInteger(e.programLanguage)&&r[e.programLanguage]?e.programLanguage:t.ui===3?resolveOutputLanguage(t,e,"read"):t.ui), ce(0), setPreviewFormat(2), ue(0), nt(n));
       }
-      function at(e) {
+      function at(e, action="create") {
+        runtime.analyticsAction?.(action);
         (ie(0), t.list.unshift(e), P(), it(e));
       }
       function ot(e) {
@@ -1799,7 +1801,7 @@ module.exports = function planner(runtime) {
           day: e.k < 2 ? y() : g(),
           archived: !1,
           attendance: null,
-        });
+        },"duplicate");
       }
       function st(e, t, r, i = `text`, a = () => {}) {
         let o = {

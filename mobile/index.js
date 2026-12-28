@@ -42,6 +42,8 @@ import { hourglassSvg } from "./countdown";
 import QR from "react-native-qrcode-svg";
 import { symbols, logo, original } from "./art";
 const UpdateCheck=require("./update-check.cjs");
+const AnalyticsConsent=require("./analytics-consent.cjs");
+const analytics=AnalyticsConsent.createAnalytics({bridge:NativeModules.WardAnalytics});
 const InstalledNotes=require("./update-notes.json");
 const UPDATE_RUNTIME=UpdateCheck.runtimeCurrent(Application);
 const navy = "#153650",
@@ -703,6 +705,19 @@ function FooterGlyph({name,color=blue,size=18}){
   const paths=name==="code"?'<path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/>':name==="mail"?'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/>':'<path d="M13 5h6v6M19 5l-9 9"/><path d="M10 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>';
   return <View accessible={false} importantForAccessibility="no-hide-descendants"><SvgXml width={size} height={size} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>'}/></View>
 }
+function AnalyticsPrivacy(){
+ const [choice,setChoice]=useState(()=>analytics.getState()),[busy,setBusy]=useState(false);
+ useEffect(()=>{let active=true;analytics.restore().then(v=>{if(active)setChoice(v);});return()=>{active=false};},[]);
+ const select=async next=>{setBusy(true);try{await analytics.choose(next);setChoice(analytics.getState());}finally{setBusy(false);}};
+ return <View testID="ward-analytics-privacy" style={{gap:9,paddingTop:10,borderTopWidth:1,borderColor:border}}>
+   <Text style={[base,{fontFamily:"SourceBold"}]}>Optional usage statistics</Text>
+   <Text style={[base,{fontSize:14,lineHeight:20}]}>Off unless you choose to allow. Google Analytics receives generic visits and feature counts plus its own pseudonymous identifiers and technical device data. No names, program details, attendance, content, links, or ads. You may turn this off at any time. Testing mode never sends statistics.</Text>
+   <Text style={[base,{fontFamily:"SourceSemibold",fontSize:14}]} accessibilityLiveRegion="polite">{!analytics.available()?"Not enabled in this review build":choice==="on"?"On":choice==="test"?"Testing — no data sent":"Off"}</Text>
+   <Action label="Allow optional statistics" disabled={busy||!analytics.available()||choice==="on"} outline onPress={()=>select("on")}/>
+   <Action label="Turn off statistics" disabled={busy||!analytics.available()||choice==="off"} outline onPress={()=>select("off")}/>
+   <Action label="Testing mode — exclude my visits" disabled={busy||!analytics.available()||choice==="test"} outline onPress={()=>select("test")}/>
+ </View>;
+}
 function NativeFooter({items,feedbackLabel="Questions or suggestions?"}){
   const {width}=useWindowDimensions(),night=useContext(Night);
   const contact=items.find(x=>x?.props?.className==="planner-footer-contact"),parts=children(contact?.props?.children);
@@ -718,6 +733,7 @@ function NativeFooter({items,feedbackLabel="Questions or suggestions?"}){
       <View testID="ward-footer-credit" style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7,paddingHorizontal:3}}>
         <FooterGlyph name="code" color={night?gold:blue}/><Text style={[base,{fontFamily:"SourceBold",fontSize:15,lineHeight:22,color,textAlign:"center",flexShrink:1,minWidth:0}]}>{credit}</Text>
       </View>
+      <AnalyticsPrivacy/>
       <Text style={[base,{fontSize:14,lineHeight:20,color:muted,textAlign:"center"}]}>{feedbackLabel}</Text>
       {mail&&<Pressable accessibilityRole="link" accessibilityLabel={textOf(mail)} onPress={activate(mail)} style={({pressed})=>({minHeight:48,borderRadius:9,backgroundColor:pill,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7,paddingHorizontal:8,paddingVertical:8,opacity:pressed ? 0.72 : 1})}>
         <FooterGlyph name="mail" color={night?gold:blue}/><Text style={[base,{fontFamily:"SourceSemibold",fontSize:14,lineHeight:20,color:night?"#f4f7fa":blue,flexShrink:1,minWidth:0,textAlign:"center"}]}>{textOf(mail)}</Text>
@@ -1972,6 +1988,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
       await Clipboard.setStringAsync(target);
       notify(t("Secure link copied.|Nakopya ang secure na link.|Nakopya ang luwas nga link."));
     }
+    analytics.action("share");
   }
   async function pdf(share) {
     const opts = await printable(
@@ -2003,6 +2020,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
         file.uri,
         "application/pdf",
       );
+    analytics.action("export");
   }
   return (
     <Dialog close={close}>
@@ -2111,7 +2129,8 @@ const runtime = {
   crypto: Crypto,
   document: doc,
   window: {},
-  navigate: top,
+  navigate: route=>{top();analytics.screen(route);},
+  analyticsAction: action=>analytics.action(action),
   top,
   back: (cb) => (goBack = cb),
   editScript: (id) => expand.get(id)?.(),
