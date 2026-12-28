@@ -28,3 +28,13 @@
 #root .compact-directory button:focus-visible,#root .compact-hymn-picker :is(button,input,select,summary,a):focus-visible{outline:2px solid #195176;outline-offset:2px}
 @media(min-width:850px){#root .compact-directory .directoryGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#root .directory-history{border-top:0;border-left:1px solid #c5d2da;padding:0 0 0 12px}}
 @media(max-width:360px){#root .compact-directory{padding:10px}#root .directory-search{flex-wrap:wrap}#root .directory-search input{flex:1 1 150px}}
+
+#root .compact-directory .directoryGrid{margin:0}
+#root .directory-row{border:1px solid #c5d2da;border-radius:8px;padding:3px}
+#root .directory-row:has(.directory-name[aria-pressed=true]){background:#e9f1f5}
+#root .directory-name-action{background:#fff;border:1px solid #c5d2da;border-radius:7px;color:#195176}
+#root .directory-name-action[aria-label^="Remove from"],#root .directory-name-action[aria-label^="Alisin"],#root .directory-name-action[aria-label^="Kuhaa"],#root .directory-name-action[aria-label^="Alison"]{color:#9c2f27}
+#root .directory-history{padding:8px;border:1px solid #c5d2da;border-radius:8px}
+#root .directory-history strong{padding:0 6px;background:none;color:inherit}
+#root .directory-history-list{padding:0 6px 6px}
+#root .directory-search input[type=search]{min-width:0}

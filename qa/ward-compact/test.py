@@ -46,7 +46,7 @@ with sync_playwright() as pw:
   assert results.evaluate('(el)=>getComputedStyle(el).position')=='absolute'
   snap(p,f'{w}-hymn-floating',search)
   search.press('Escape');expect(results).to_have_count(0)
-  search.fill('Spirit');search.press('ArrowDown');expect(p.locator(':focus')).to_have_class('hymnResult')
+  search.press('ArrowDown');expect(p.locator(':focus')).to_have_class('hymnResult')
   p.keyboard.press('Enter');expect(picker.locator('.hymn-selected')).not_to_contain_text('No hymn selected')
   expect(sel).to_have_value('match')
   for edition in ['0','1','2']:
@@ -60,7 +60,9 @@ with sync_playwright() as pw:
   picker.locator('.hymn-other summary').click();expect(picker.get_by_label('Hymn number',exact=True)).to_be_visible();snap(p,f'{w}-hymn-details',picker)
   picker.locator('.hymn-other summary').click();snap(p,f'{w}-hymn-selected',picker)
   # Program assignment survives member removal and history remains reachable.
-  btn(p,'Back').click();btn(p,'Members').click();d=p.locator('.compact-directory');d.get_by_role('button',name='Synthetic Ada',exact=True).click()
+  btn(p,'Back').click();d=p.locator('.compact-directory')
+  if not d.is_visible():btn(p,'Members').click()
+  d.get_by_role('button',name='Synthetic Ada',exact=True).click()
   expect(d.locator('.directory-history-list')).to_contain_text('Synthetic QA meeting')
   d.get_by_role('button',name='Remove from saved names: Synthetic Ada').click()
   expect(d.locator('.directory-history-list')).to_contain_text('Synthetic QA meeting')

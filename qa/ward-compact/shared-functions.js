@@ -1,5 +1,5 @@
 function ga({i:item,l:editLanguage,programLanguage=editLanguage,save,t,manual}) {
-    const [query,setQuery]=Ca.useState(""),[focused,setFocused]=Ca.useState(false),[all,setAll]=Ca.useState(false),[page,setPage]=Ca.useState(0),[above,setAbove]=Ca.useState(false);
+    const [query,setQuery]=Ca.useState(""),[focused,setFocused]=Ca.useState(false),[all,setAll]=Ca.useState(false),[page,setPage]=Ca.useState(0),[above,setAbove]=Ca.useState(false),[popHeight,setPopHeight]=Ca.useState(240);
     const anchor=Ca.useRef(null),blurTimer=Ca.useRef(null);
     const edition=Number.isInteger(item.hymnEdition)&&item.hymnEdition>=0&&item.hymnEdition<D.length?String(item.hymnEdition):"match";
     const lang=edition==="match"?programLanguage:Number(edition);
@@ -12,11 +12,21 @@ function ga({i:item,l:editLanguage,programLanguage=editLanguage,save,t,manual}) 
     });
     const pages=Math.max(1,Math.ceil(rows.length/15)),current=Math.min(page,pages-1),visible=rows.slice(current*15,(current+1)*15);
     const close=()=>{clearTimeout(blurTimer.current);setFocused(false)};
-    const open=event=>{
-      clearTimeout(blurTimer.current);setFocused(true);
-      const target=event?.currentTarget;
-      if(target?.getBoundingClientRect){const rect=target.getBoundingClientRect(),height=globalThis.visualViewport?.height||globalThis.innerHeight||800;setAbove(height-rect.bottom<250&&rect.top>height-rect.bottom)}
+    const measure=target=>{
+      if(!target?.getBoundingClientRect)return;
+      const rect=target.getBoundingClientRect(),viewport=globalThis.visualViewport,top=viewport?.offsetTop||0,bottom=top+(viewport?.height||globalThis.innerHeight||800);
+      const below=Math.max(0,bottom-rect.bottom-8),up=Math.max(0,rect.top-top-8),preferAbove=below<240&&up>below;
+      setAbove(preferAbove);setPopHeight(Math.min(240,preferAbove?up:below));
     };
+    const open=event=>{clearTimeout(blurTimer.current);setFocused(true);measure(event?.currentTarget||anchor.current)};
+    Ca.useEffect(()=>{
+      if(!focused||!anchor.current?.getBoundingClientRect)return;
+      const move=()=>measure(anchor.current);
+      const target=globalThis.visualViewport;
+      move();target?.addEventListener("resize",move);target?.addEventListener("scroll",move);
+      globalThis.addEventListener?.("resize",move);globalThis.addEventListener?.("scroll",move,true);
+      return()=>{target?.removeEventListener("resize",move);target?.removeEventListener("scroll",move);globalThis.removeEventListener?.("resize",move);globalThis.removeEventListener?.("scroll",move,true)};
+    },[focused]);
     const hide=()=>{clearTimeout(blurTimer.current);blurTimer.current=setTimeout(()=>setFocused(false),200)};
     Ca.useEffect(()=>()=>clearTimeout(blurTimer.current),[]);
     const changeEdition=value=>{
@@ -38,7 +48,7 @@ function ga({i:item,l:editLanguage,programLanguage=editLanguage,save,t,manual}) 
       setQuery("");setPage(0);close();save();
     };
     const searchLabel=lang===3?t("Search Bikol hymns by number or title"):t("Search hymns by number or title|Hanapin ang himno sa numero o pamagat|Pangitaa ang himno pinaagi sa numero o titulo");
-    const results=focused&&(normalized||lang===3)&&W.jsxs("div",{className:"hymn-floating-results"+(above?" hymn-above":""),role:"region","aria-label":t("Hymn suggestions|Mga mungkahing himno|Mga sugyot nga himno"),onFocusCapture:()=>{clearTimeout(blurTimer.current);setFocused(true)},onBlurCapture:hide,children:[
+    const results=focused&&(normalized||lang===3)&&W.jsxs("div",{className:"hymn-floating-results"+(above?" hymn-above":""),style:{maxHeight:Math.max(0,popHeight),visibility:popHeight<64?"hidden":"visible"},role:"region","aria-label":t("Hymn suggestions|Mga mungkahing himno|Mga sugyot nga himno"),onFocusCapture:()=>{clearTimeout(blurTimer.current);setFocused(true)},onBlurCapture:hide,children:[
       W.jsx("small",{children:t("Matches|Mga resulta|Mga resulta")+": "+rows.length+" · "+t("Page|Pahina|Panid")+" "+(current+1)+"/"+pages}),
       !rows.length&&W.jsx("small",{children:t("No match. Enter manually below.|Walang resulta. I-type sa ibaba.|Walay resulta. Isulat sa ubos.")}),
       ...visible.map(row=>W.jsxs("button",{type:"button",className:"hymnResult",onMouseDown:event=>event.preventDefault(),onClick:()=>choose(row),children:[
@@ -63,9 +73,9 @@ function ga({i:item,l:editLanguage,programLanguage=editLanguage,save,t,manual}) 
         resolved.source&&W.jsx("a",{className:"link",href:resolved.source,target:"_blank",rel:"noopener noreferrer",children:t("Official selected hymn source")})
       ]}),
       W.jsxs("div",{className:"hymn-search-anchor",ref:anchor,onBlurCapture:event=>{if(!event.currentTarget?.contains?.(event.relatedTarget))hide()},children:[
-        W.jsx("input",{type:"search",value:query,placeholder:searchLabel,"aria-label":searchLabel,"aria-expanded":!!results,"data-hymn-search":true,onFocus:open,onBlur:hide,onChange:event=>{setQuery(event.target.value);setPage(0);setFocused(true)},onKeyDown:event=>{
+        W.jsx("input",{type:"search",value:query,placeholder:searchLabel,"aria-label":searchLabel,"aria-expanded":!!results,"data-hymn-search":true,onFocus:open,onClick:open,onBlur:hide,onChange:event=>{setQuery(event.target.value);setPage(0);setFocused(true)},onKeyDown:event=>{
           if(event.key==="Escape"){close();event.preventDefault()}
-          if(event.key==="ArrowDown"){const button=event.currentTarget.parentElement?.querySelector(".hymnResult");if(button){event.preventDefault();button.focus();clearTimeout(blurTimer.current)}}
+          if(event.key==="ArrowDown"){event.preventDefault();setFocused(true);const parent=event.currentTarget.parentElement;clearTimeout(blurTimer.current);setTimeout(()=>parent?.querySelector(".hymnResult")?.focus(),0)}
         }}),
         results
       ]}),
