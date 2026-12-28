@@ -276,6 +276,31 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  tap("Close");act(()=>tree.unmount());
  console.log("PASS exact native Tagalog catalogue selection preserves English program's selected hymn in preview, script, agenda, handout and copied share text");
 
+ // Regression: Bikol globe no longer leaves untouched program output in English.
+ const legacyBikol={ui:3,read:0,print:0};
+ const before=JSON.stringify(legacyBikol);
+ assert.equal(p.resolveOutputLanguage(legacyBikol,{},'read'),3);
+ assert.equal(p.resolveOutputLanguage(legacyBikol,{},'print'),3);
+ assert.equal(p.resolveOutputLanguage({...legacyBikol,read:1},null,'read'),1);
+ assert.equal(p.resolveOutputLanguage({...legacyBikol,outputLanguagePreferences:{read:true}},null,'read'),0);
+ assert.equal(p.resolveOutputLanguage({...legacyBikol,outputLanguagePreferences:{read:true}},null,'print'),3);
+ assert.equal(p.resolveOutputLanguage(legacyBikol,{programLanguage:0},'read'),0);
+ assert.equal(p.resolveOutputLanguage({ui:0,read:0,print:0},{programLanguage:3},'print'),3);
+ assert.equal(JSON.stringify(legacyBikol),before);
+ for(let k=0;k<11;k++){
+   const program=p.create(k);program.roles=['QA Presider','QA Conductor','QA Music','QA Piano','QA Guest'];
+   program.title='QA Meeting';program.ward='QA Ward';
+   const items=Array.from({length:17},(_,i)=>p.item(i));
+   for(const item of items){if([2,5,10].includes(item.k))p.selectBikol(item,p.bikolManifest.entries[0]);if([3,7,11].includes(item.k))item.name='QA Person';if([1,4,8,9,13,15].includes(item.k))item.text[0]='QA original user text';}
+   const before=JSON.stringify([program,items]);
+   const rows=p.bikolScript(program,items,p.labels.map(v=>p.bikolText(v.split('|')[0])),true);
+   assert.equal(rows.length,17);assert(rows.find(x=>x.k===0).text.includes('QA Presider'));assert(rows.find(x=>x.k===0).text.includes('QA Music'));
+   assert(rows.find(x=>x.k===1).text.includes('QA original user text'));assert(rows.find(x=>x.k===1).cue.includes('dating wika'));
+   assert.equal(rows.find(x=>x.k===6).label,'Sakramento');assert.equal(rows.find(x=>x.k===6).text,'');
+   assert(!rows.some(x=>/\(English\)/.test(x.label)),JSON.stringify(rows.map(x=>x.label)));
+   assert.equal(JSON.stringify([program,items]),before,'generated translation mutated saved record');
+ }
+ console.log("PASS legacy implicit Bikol defaults, explicit output/program precedence, all 11 program types × 17 labels, custom text/hymn identity preserved");
  assert.equal(p.bikolManifest.entries.length,45);
  assert.equal(new Set(p.bikolManifest.entries.map(x=>x.id)).size,45);
  assert.equal(new Set(p.bikolManifest.entries.map(x=>x.number)).size,45);
@@ -317,7 +342,7 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  tap("Preview");tap("Script");
  assert.ok(allText().join(" ").includes("An Paratubos Nagadan, numero 16"));
  assert.ok(allText().join(" ").includes("Bikol wording draft"));
- tap("Agenda");assert.ok(allText().join(" ").includes("Himno para sa Sacramento"));
+ tap("Agenda");assert.ok(allText().join(" ").includes("Himno para sa Sakramento"));
  tap("Handout");assert.ok(allText().join(" ").includes("#16 · An Paratubos Nagadan"));
  tap("Share");
  const copylink=tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy link");

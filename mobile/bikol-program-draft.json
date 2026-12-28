@@ -12,8 +12,8 @@
   "strings": {
     "programLanguage": "Wika kan programa",
     "hymnEdition": "Edisyon kan mga himno",
-    "sacramentMeeting": "Pagtipon para sa Sacramento",
-    "sacramentMeetingAgenda": "Programa kan pagtipon para sa Sacramento",
+    "sacramentMeeting": "Pagtipon para sa Sakramento",
+    "sacramentMeetingAgenda": "Programa kan pagtipon para sa Sakramento",
     "welcome": "Pag-abiabi",
     "presiding": "Namomoon",
     "conducting": "Nangnginot sa pagtipon",
@@ -27,8 +27,8 @@
     "musicLeader": "Tagapanginot sa pagkanta",
     "pianist": "Paratugtog nin piyano",
     "wardBusiness": "Mga bagay na para sa ward",
-    "sacramentHymn": "Himno para sa Sacramento",
-    "administrationSacrament": "Administration of the sacrament",
+    "sacramentHymn": "Himno para sa Sakramento",
+    "administrationSacrament": "Sakramento",
     "speaker": "Tagapagtaram",
     "speakers": "Mga tagapagtaram",
     "intermediateHymn": "Himno sa tahaw kan pagtipon",
@@ -47,9 +47,7 @@
     "draftReviewNotice": "Draft na pagsalin sa Bikol; kaipuhan repasohon nin parataraam na Bikol.",
     "officialHymnSource": "Opisyal na reperensya kan himno"
   },
-  "englishFallbackKeys": [
-    "administrationSacrament"
-  ],
+  "englishFallbackKeys": [],
   "officerNames": {
     "Bishop": "Bishop",
     "Bishopric": "Bishopric",
@@ -57,24 +55,49 @@
     "Stake President": "Stake President"
   },
   "templates": {
-    "welcome": "Marhay na aga po sa gabos. Inaabiabi mi po kamo sa satuyang pagtipon para sa Sacramento, lalo na an mga bisita.",
-    "welcomeTimeNeutral": "Inaabiabi mi po kamo sa satuyang pagtipon para sa Sacramento, lalo na an mga bisita.",
+    "welcome": "Marhay na aga po sa gabos. Inaabiabi mi po kamo sa satuyang pagtipon para sa Sakramento, lalo na an mga bisita.",
+    "welcomeTimeNeutral": "Inaabiabi mi po kamo sa satuyang pagtipon para sa Sakramento, lalo na an mga bisita.",
     "presiding": "An namomoon po sa pagtipon iyo si {presiding}.",
     "conducting": "Ako po si {conducting}, na nangnginot sa pagtipon na ini.",
     "announcements": "May mga pahibaro po kita: {announcements}",
     "openingHymn": "An satuyang himno sa pagbukas iyo an {openingHymn}, numero {openingNumber}.",
     "openingPrayer": "Pagkatapos, si {openingPrayer} an mamibi.",
     "business": "Sunod po an mga bagay na para sa ward: {wardBusiness}",
-    "sacramentHymn": "Ngunyan, magkantahon kita kan himno para sa Sacramento, {sacramentHymn}, numero {sacramentNumber}.",
-    "administrationSacrament": "Administration of the sacrament",
+    "sacramentHymn": "Ngunyan, magkantahon kita kan himno para sa Sakramento, {sacramentHymn}, numero {sacramentNumber}.",
+    "administrationSacrament": "",
     "speaker": "An satuyang tagapagtaram iyo si {speaker}.",
     "intermediateHymn": "Magkantahon kita kan {intermediateHymn}, numero {intermediateNumber}.",
     "closingHymn": "An satuyang himno sa pagsarado iyo an {closingHymn}, numero {closingNumber}.",
-    "closingPrayer": "Pagkatapos, si {closingPrayer} an mamibi."
+    "closingPrayer": "Pagkatapos, si {closingPrayer} an mamibi.",
+    "closing": "Salamat po sa gabos sa saindong pagtambong.",
+    "musicLeader": "Si {musicLeader} po an manginot sa pagkanta.",
+    "accompanist": "Si {accompanist} po an paratugtog.",
+    "visitingLeaders": "Inaabiabi mi man po si {visitingLeaders}.",
+    "namedWelcome": "Espesyal man pong pag-abiabi ki {name}.",
+    "namedAnnouncement": "Si {name} po an magpapahibaro.",
+    "namedBusiness": "Si {name} po an maglalahad kan mga bagay na para sa ward.",
+    "musicalNumber": "Pakinggan ta po an pyesa nin musika.",
+    "activity": "Magpadagos po kita sa sunod na aktibidad.",
+    "testimonies": "Ngunyan po, may oras kita para sa mga patotoo.",
+    "baptism": "Ngunyan po, magpapadagos kita sa bunyag.",
+    "next": "Magpadagos po kita sa sunod na parte kan programa.",
+    "programName": "An satuyang programa iyo an “{title}”.",
+    "wardWelcome": "Salamat po sa saindong pagtambong sa {ward}.",
+    "confirmAssignment": "Siguruhon muna an nakatalaga bago ipahibaro.",
+    "confirmHymn": "Siguruhon muna an himno bago ipahibaro.",
+    "reflectiveSacrament": "Mantang naghahanda kita para sa Sakramento, isipon ta an Tagapagligtas asin an saiyang sakripisyo.",
+    "reflectiveClosing": "Dumdumon ta an Tagapagligtas sa satuyang pakikitungo asin pagserbi sa iba.",
+    "testimonyWelcome": "Inaabiabi mi po kamo sa pagtipon para sa pag-ayuno asin pagpatotoo.",
+    "testimonyReflection": "Pagkatapos kan Sakramento, may oras kita para sa halipot na mga patotoo manungod ki Jesucristo.",
+    "welcomeActivity": "Inaabiabi mi po an mga pamilya asin katood sa satuyang aktibidad.",
+    "activityReflection": "Tabangan ta an lambang saro na makakabali sa aktibidad.",
+    "baptismWelcome": "Inaabiabi mi po an mga pamilya asin katood sa pagtipon para sa bunyag.",
+    "devotionalWelcome": "Salamat po sa saindong pagtambong sa satuyang debosyonal."
   },
   "notes": [
     "Original app-adapted prose, NOT official Church translation. Native review required, especially officer titles and ritual headings.",
     "Never insert prayer text, sacrament prayers, lyrics, audio, notation, or translated hymn titles.",
-    "Omit each sentence when its required placeholder(s) are absent; never stringify null or present unassigned placeholder as a person. Preserve custom text entered by user. Use time-neutral welcome if start time unknown."
+    "Omit each sentence when its required placeholder(s) are absent; never stringify null or present unassigned placeholder as a person. Preserve custom text entered by user. Use time-neutral welcome if start time unknown.",
+    "Neutral Sakramento heading is a concise draft label only; no ordinance or prayer text is generated."
   ]
 }

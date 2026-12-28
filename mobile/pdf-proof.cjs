@@ -144,9 +144,9 @@ function field(label) {
  }
  await press("Program language · Use app defaults");await press("Bikol (Bicolano)");
  await press("Preview");await press("Print / PDF");
- let bikol=captured.pop();assert.ok(bikol.html.includes("Pagtipon para sa Sacramento")&&bikol.html.includes("Bikol wording draft"));
+ let bikol=captured.pop();assert.ok(bikol.html.includes("Pagtipon para sa Sakramento")&&bikol.html.includes("Bikol wording draft"));
  fs.writeFileSync(output+"/bikol-print.html",bikol.html);
- await press("Share");await press("Share PDF");bikol=captured.pop();assert.ok(bikol.html.includes("Pagtipon para sa Sacramento")&&bikol.html.includes("Bikol wording draft"));
+ await press("Share");await press("Share PDF");bikol=captured.pop();assert.ok(bikol.html.includes("Pagtipon para sa Sakramento")&&bikol.html.includes("Bikol wording draft"));
  fs.writeFileSync(output+"/bikol-share.html",bikol.html);await press("Close");await press("Back");
  fs.writeFileSync(output+"/cases.json",JSON.stringify(rows));
  await act(async()=>tree.unmount());

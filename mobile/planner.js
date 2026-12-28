@@ -111,6 +111,15 @@ module.exports = function planner(runtime) {
     "Activity":"activities","Presiding":"presiding","Conducting":"conducting","Music leader":"musicLeader",
     "Accompanist":"pianist","Date":"date","Time":"time","Location":"place"
   };
+  // Explicit program language wins. For legacy data, a non-English output
+  // preference is respected. Bikol globe is the implicit default only for
+  // untouched English defaults; an explicit English choice stays English.
+  const resolveOutputLanguage=(data,program,mode="read")=>{
+    if(Number.isInteger(program?.programLanguage)&&program.programLanguage>=0&&program.programLanguage<D.length)return program.programLanguage;
+    const chosen=data[mode];
+    if(data.outputLanguagePreferences?.[mode]||Number.isInteger(chosen)&&chosen>0&&chosen<D.length)return Number.isInteger(chosen)&&chosen>=0&&chosen<D.length?chosen:0;
+    return data.ui===3?3:Number.isInteger(chosen)&&chosen>=0&&chosen<D.length?chosen:0;
+  };
   const bikolText=(value)=>{
     const key=bikolLabels[value];
     if(!value)return "";
@@ -154,29 +163,48 @@ module.exports = function planner(runtime) {
       const inheritedText=!item.text?.[3]&&!!text;
       const custom=item.script?.[3]?.trim()||item.script?.find(value=>value?.trim())||"";
       let cue="",out="";
-      if(custom){out=custom;if(!item.script?.[3]?.trim())cue="Original custom script retained (English/previous language)";}
+      const sentence=(key,values={})=>bikolSentence(templates[key],values);
+      const reflective=program.style!=="brief";
+      if(custom){out=custom;if(!item.script?.[3]?.trim())cue=bikolText("Original custom script retained (English/previous language)");}
       else if(item.k===0){
         const roles=program.roles||[];
-        out=join(program.k===0?bikolSentence(templates.welcomeTimeNeutral):"Inaabiabi mi po kamo.",bikolSentence(templates.presiding,{presiding:roles[0]}),bikolSentence(templates.conducting,{conducting:roles[1]}),text);
+        const welcomeKey=({0:"welcomeTimeNeutral",1:"testimonyWelcome",2:"welcomeActivity",3:"devotionalWelcome",5:"baptismWelcome",6:"welcomeActivity"})[program.k];
+        const welcome=welcomeKey?sentence(welcomeKey):"Inaabiabi mi po kamo sa satuyang pagtipon.";
+        const reflection=reflective?sentence(({0:"reflectiveSacrament",1:"testimonyReflection",2:"activityReflection",6:"activityReflection"})[program.k]):"";
+        out=join(welcome,program.title&&sentence("programName",{title:program.title}),program.ward&&sentence("wardWelcome",{ward:program.ward}),reflection,
+          sentence("presiding",{presiding:roles[0]}),sentence("conducting",{conducting:roles[1]}),
+          sentence("musicLeader",{musicLeader:roles[2]}),sentence("accompanist",{accompanist:roles[3]}),
+          sentence("visitingLeaders",{visitingLeaders:roles[4]}),name&&!roles.some(r=>String(r||"").trim().toLowerCase()===name.toLowerCase())&&sentence("namedWelcome",{name}),text);
       }else if([2,5,10].includes(item.k)){
         const h=ee(item,3),key=item.k===2?"opening":item.k===5?"sacrament":"closing";
-        out=bikolSentence(templates[key+"Hymn"],{[key+"Hymn"]:h.title,[key+"Number"]:h.number});
-        if(h.title&&h.number&&h.editionIndex!==3)cue="Using "+h.edition+" hymn edition; original title/number retained.";
-        if(h.editionIndex===3)cue="Bikol edition · Official hymn #"+h.number;
+        out=sentence(key+"Hymn",{[key+"Hymn"]:h.title,[key+"Number"]:h.number});
+        if(h.title&&h.number&&h.editionIndex!==3)cue="Gamit an edisyon na "+h.edition+"; pinangataman an orihinal na titulo asin numero.";
+        if(h.editionIndex===3)cue="Edisyon na Bikol · Opisyal na himno #"+h.number;
         if(!out&&h.title)out=h.title;
+        if(!out)cue=sentence("confirmHymn");
       }else if(item.k===3||item.k===11){
         const key=item.k===3?"openingPrayer":"closingPrayer";
-        out=join(bikolSentence(templates[key],{[key]:name}),text);
+        out=join(sentence(key,{[key]:name}),text);
+        if(!out)cue=sentence("confirmAssignment");
       }else if(item.k===7){
-        out=join(bikolSentence(templates.speaker,{speaker:name}),text);
-      }else if(item.k===1){out=bikolSentence(templates.announcements,{announcements:text});}
-      else if(item.k===4){out=bikolSentence(templates.business,{wardBusiness:text});}
-      else if(item.k===6){cue="Administration of the sacrament (English fallback)";out=text;}
-      else if(item.k===9){out=join(text||"Salamat po sa saindong pagtambong.",name);}
-      else if(item.k===12){out=join("Ngunyan po, may oras kita para sa mga patotoo.",text);}
-      else if(item.k===14){out=join("Ngunyan po, magpapadagos kita sa bunyag.",name,text);}
+        out=join(sentence("speaker",{speaker:name}),text);
+        if(!out)cue=sentence("confirmAssignment");
+      }else if(item.k===1){
+        out=join(name?sentence("namedAnnouncement",{name}):"",sentence("announcements",{announcements:text}));
+      }else if(item.k===4){
+        out=join(name?sentence("namedBusiness",{name}):"",sentence("business",{wardBusiness:text}));
+      }else if(item.k===6){
+        // Neutral heading only. Never draft or translate actual sacred ordinance/prayer text.
+        out=text;
+      }else if(item.k===8){out=join(sentence("musicalNumber"),name,text);}
+      else if(item.k===9){out=join(text||sentence("closing"),name,reflective&&program.k===0&&sentence("reflectiveClosing"));}
+      else if(item.k===12){out=join(sentence("testimonies"),text);}
+      else if(item.k===13){out=join(sentence("activity"),name,text);}
+      else if(item.k===14){out=join(sentence("baptism"),name,text);}
+      else if(item.k===15){out=join(sentence("next"),name,text);}
+      else if(item.k===16){out=join(name,text);}
       else out=join(name,text);
-      if(inheritedText&&!custom)cue=join(cue,"Original user text retained (previous language)");
+      if(inheritedText&&!custom)cue=join(cue,bikolText("Original user text retained (previous language)"));
       return {...item,label,cue,text:out};
     });
     if(standalone)return rows;
@@ -1721,7 +1749,7 @@ module.exports = function planner(runtime) {
         L = E === `live`,
         ye = E === `preview`,
         R = se === 2,
-        be = Number.isInteger(I?.programLanguage)&&r[I.programLanguage]?I.programLanguage:R ? t.print : t.read,
+        be = resolveOutputLanguage(t,I,R?"print":"read"),
         Se = (e) => a(e, be),
         Ce = [
           `Dashboard|Dashboard|Dashboard`,
@@ -1741,7 +1769,7 @@ module.exports = function planner(runtime) {
         (_(!1), ee(e), oe(``), runtime.navigate(e));
       }
       function it(e, n = `edit`) {
-        (ne(e.id), he(Number.isInteger(e.programLanguage)&&r[e.programLanguage]?e.programLanguage:t.ui), ce(0), setPreviewFormat(2), ue(0), nt(n));
+        (ne(e.id), he(Number.isInteger(e.programLanguage)&&r[e.programLanguage]?e.programLanguage:t.ui===3?resolveOutputLanguage(t,e,"read"):t.ui), ce(0), setPreviewFormat(2), ue(0), nt(n));
       }
       function at(e) {
         (ie(0), t.list.unshift(e), P(), it(e));
@@ -1836,11 +1864,11 @@ module.exports = function planner(runtime) {
             n.jsx(`select`, {
               "data-native-picker": "language",
               "data-native-language-label": F(i || `Language|Wika|Pinulongan`),
-              value: I&&["edit","preview","live"].includes(E)&&e!=="ui"&&Number.isInteger(I.programLanguage)?I.programLanguage:t[e],
+              value: e==="ui"?t.ui:resolveOutputLanguage(t,I&&["edit","preview","live"].includes(E)?I:null,e),
               onChange: (n) => {
                 const value=+n.target.value;
-                if(I&&["edit","preview","live"].includes(E)&&e!=="ui"&&(Number.isInteger(I.programLanguage)||value===3))I.programLanguage=value;
-                else t[e]=value;P();
+                if(I&&["edit","preview","live"].includes(E)&&e!=="ui"&&(Number.isInteger(I.programLanguage)||value===3||t.ui===3))I.programLanguage=value;
+                else {t[e]=value;if(e!=="ui"){t.outputLanguagePreferences={...(t.outputLanguagePreferences||{}),[e]:true};}}P();
               },
               children: r.map((e, t) =>
                 n.jsx(`option`, { value: t, children: e }, e),
@@ -1990,7 +2018,7 @@ module.exports = function planner(runtime) {
                 I.time,
                 ` `,
                 I.place,
-                be===3&&n.jsx("small",{children:"Bikol wording draft · native-speaker review needed"}),
+                be===3&&n.jsx("small",{children:"Bikol wording draft · "+bikolDraft.strings.draftReviewNotice}),
                 attendanceOutput(I, be) &&
                   n.jsx(`div`, {
                     className: `attendance-output`,
@@ -2050,7 +2078,7 @@ module.exports = function planner(runtime) {
             n.jsx(dl, {
               t: F,
               langs: r,
-              initial: Number.isInteger(nn.programLanguage)?nn.programLanguage:t.print,
+              initial: resolveOutputLanguage(t,nn,"print"),
               makeDoc: function (e, t) {
                 let n = nn,
                   r = (e) => a(e, t),
@@ -2062,7 +2090,7 @@ module.exports = function planner(runtime) {
                     n.time,
                     n.place,
                     attendanceOutput(n, t),
-                    t===3?"Bikol wording draft · native-speaker review needed":"",
+                    t===3?"Bikol wording draft · "+bikolDraft.strings.draftReviewNotice:"",
                   ]
                     .filter(Boolean)
                     .join(` · `),
@@ -2504,7 +2532,7 @@ module.exports = function planner(runtime) {
                   children: [
                     st(t, `ward`, `Ward / Branch`),
                     ct(`ui`, ut),
-                    t.ui===3&&n.jsx("small",{className:"fieldHelp",children:bikolDraft.strings.draftReviewNotice+" · Unreviewed labels are marked (English)."}),
+                    t.ui===3&&n.jsx("small",{className:"fieldHelp",children:bikolDraft.strings.draftReviewNotice+" "+F("Program language follows Bikol when no output language is explicitly chosen.")+" "+F("Saved custom text and hymn titles stay unchanged.")}),
                     ct(`read`, tt[0]),
                     ct(`print`, tt[2]),
                     n.jsx(`p`, {
@@ -2598,8 +2626,8 @@ module.exports = function planner(runtime) {
                         n.jsxs(`div`, {
                           className: `panel grid`,
                           children: [
-                            n.jsxs("label",{children:[F("Program language|Wika ng programa|Pinulongan sa programa"),n.jsx("select",{"aria-label":F("Program language|Wika ng programa|Pinulongan sa programa"),value:Number.isInteger(I.programLanguage)?I.programLanguage:-1,onChange:(event)=>{const chosen=+event.target.value;if(chosen===-1){delete I.programLanguage;he(t.ui)}else{I.programLanguage=chosen;he(chosen)}P()},children:[n.jsx("option",{value:-1,children:F("Use app defaults|Gamitin ang default ng app|Gamita ang default sa app")}),...r.map((name,index)=>n.jsx("option",{value:index,children:name},name))]})]}),
-                            I.programLanguage===3&&n.jsx("small",{className:"fieldHelp",children:"Bikol program wording — draft, native-speaker review needed. "+bikolDraft.strings.draftReviewNotice}),
+                            n.jsxs("label",{children:[F("Program language|Wika ng programa|Pinulongan sa programa"),n.jsx("select",{"aria-label":F("Program language|Wika ng programa|Pinulongan sa programa"),value:Number.isInteger(I.programLanguage)?I.programLanguage:-1,onChange:(event)=>{const chosen=+event.target.value;if(chosen===-1){delete I.programLanguage;he(t.ui===3?resolveOutputLanguage(t,I,"read"):t.ui)}else{I.programLanguage=chosen;he(chosen)}P()},children:[n.jsx("option",{value:-1,children:F("Use app defaults|Gamitin ang default ng app|Gamita ang default sa app")}),...r.map((name,index)=>n.jsx("option",{value:index,children:name},name))]})]}),
+                            resolveOutputLanguage(t,I,"read")===3&&n.jsx("small",{className:"fieldHelp",children:"Bikol program wording — draft, native-speaker review needed. "+bikolDraft.strings.draftReviewNotice+" "+F("Saved custom text and hymn titles stay unchanged.")}),
                             st(I, `title`, `Title|Pamagat|Titulo`),
                             st(I, `ward`, `Ward / Branch`),
                             st(I, `stake`, `Stake / District`),
@@ -3272,7 +3300,7 @@ module.exports = function planner(runtime) {
       script: vl,
       item: b,
       hymns: ma,
-      bikolManifest,bikolDraft,bikolSearch,selectBikol,bikolEntry,bikolText,bikolScript,
+      bikolManifest,bikolDraft,bikolSearch,selectBikol,bikolEntry,bikolText,bikolScript,resolveOutputLanguage,
       hymnMatches,
       hymnPageSize,
       hymnOutput: ee,
