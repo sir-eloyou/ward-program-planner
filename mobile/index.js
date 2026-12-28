@@ -43,7 +43,7 @@ import QR from "react-native-qrcode-svg";
 import { symbols, logo, original } from "./art";
 const UpdateCheck=require("./update-check.cjs");
 const AnalyticsConsent=require("./analytics-consent.cjs");
-const analytics=AnalyticsConsent.createAnalytics({bridge:NativeModules.WardAnalytics});
+const analytics=AnalyticsConsent.createAnalytics({bridge:NativeModules?.WardAnalytics});
 const InstalledNotes=require("./update-notes.json");
 const UPDATE_RUNTIME=UpdateCheck.runtimeCurrent(Application);
 const navy = "#153650",
