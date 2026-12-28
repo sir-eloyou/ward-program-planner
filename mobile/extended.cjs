@@ -146,6 +146,7 @@ enter('Search or add a name','Synthetic Member')
 tap('Save')
 assert.equal(data().members[0],'Synthetic Member')
 tap('Members')
+tap('List') // Members panel no longer replaces the selected view.
 async function programAction(key){
  const menu=tree.root.findAllByType("Pressable").find(n=>n.props.testID==="ward-program-menu");
  assert.ok(menu,"Missing accessible program menu");

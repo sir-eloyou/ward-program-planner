@@ -1072,10 +1072,11 @@ function AttendanceSummary({stats,t}) {
   </View>;
 }
 function ProgramListToolbar({items,txt}) {
-  const controls=children(items[1]?.props?.children);
-  return <View testID="ward-program-list-toolbar" style={{width:"100%",gap:8,marginTop:6}}>
-    {mix(items.slice(0,1),txt,"program-list-heading")}
-    <View testID="ward-program-list-actions" style={{flexDirection:"row",alignItems:"stretch",gap:8}}>
+  const controls=children(items[1]?.props?.children).filter(Boolean);
+  const {width,fontScale=1}=usePlannerDimensions();
+  return <View testID="ward-program-list-toolbar" style={{width:"100%",flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:6}}>
+    <View style={{flex:1,minWidth:0}}>{mix(items.slice(0,1),txt,"program-list-heading")}</View>
+    <View testID="ward-program-list-actions" style={{flexDirection:"row",alignItems:"stretch",flexShrink:0,maxWidth:"48%",width:width<375||fontScale>1.2?112:132,gap:6}}>
       {controls.map((a,index)=><View key={index} style={{flex:1,minWidth:0}}>{mix([a],txt,"compact-toolbar-action")}</View>)}
     </View>
   </View>
