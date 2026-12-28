@@ -3,11 +3,15 @@
     "name": "Ward Program Planner",
     "slug": "ward-native",
     "version": "0.2.9",
-    "icon": "./launcher.png",
+    "icon": "./launcher-b-legacy.png",
     "android": {
       "package": "com.angelocaringal.wardplanner.nativepreview",
       "versionCode": 12,
-      "allowBackup": false
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./launcher-b-adaptive.png",
+        "backgroundColor": "#153650"
+      }
     },
     "plugins": [
       "expo-font",
