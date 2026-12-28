@@ -32,18 +32,21 @@ jobs:
       - run: python qa/ward-preview-design/patch.py
       - run: python qa/ward-attendance-design/patch.py
       - run: python qa/ward-mobile-nav/patch.py
-      - name: Verify public v0.2.8 release and APK bytes
+      - name: Recover prior verified live v0.2.8 and refresh overlays (no redundant APK download)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          curl --fail --silent --show-error --location --max-time 120 'https://api.github.com/repos/sir-eloyou/ward-program-planner/releases/tags/v0.2.8-rn-preview.1' -o ward-v028-release.json
-          curl --fail --silent --show-error --location --max-time 180 'https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.8-rn-preview.1/Ward-Planner-React-Native.apk' -o Ward-Planner-React-Native-v028.apk
-          echo 'a8505e16cbfc2453789a8220156eec7ac9063b83aa929cec55fb87d9240b21f5  Ward-Planner-React-Native-v028.apk' | sha256sum -c
-      - run: python qa/ward-link-v028/patch.py
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18016262871/zip" -o ward-prior-refresh-artifact.zip
+          echo '368d4803c0f23b60178addff1ba41bd133ed9f17ec9e33e05657fa08b335734f  ward-prior-refresh-artifact.zip' | sha256sum -c -
+          unzip -p ward-prior-refresh-artifact.zip ward-v028-link-only-patch.zip > ward-v028-link-only-patch.zip
+          unzip -o ward-v028-link-only-patch.zip -d ward-central-bikol-review
+          unzip -p ward-prior-refresh-artifact.zip Ward-refresh-review-overlay.zip > ward-prior-refresh-overlay.zip
+          unzip -o ward-prior-refresh-overlay.zip -d ward-central-bikol-review
       - run: |
           for f in ward-central-bikol-review/public/assets/*bikol-nav*; do node --input-type=module --check < "$f"; done
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium webkit
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
-      - run: python qa/ward-refresh/prepare.py
       - name: Apply exact already-live versioned APK and refresh overlay
         env:
           GITHUB_TOKEN: ${{ github.token }}
