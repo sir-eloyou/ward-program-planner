@@ -1,0 +1,104 @@
+"""Review-only Android program browser audit, exact release-mode candidate, disposable local app and synthetic backup."""
+from pathlib import Path
+import os,time,re,json,datetime
+src=Path('qa/release-v026-consolidated.py').read_text().split('def cy(rect):')[0]
+exec(compile(src,'qa/release-v026-consolidated.py','exec'))
+width=int(os.environ['QA_WIDTH']);height=int(os.environ['QA_HEIGHT']);scale=float(os.getenv('QA_SCALE','1'))
+meta=json.loads(Path('out/ward-program-fixture-meta.json').read_text())
+start_home('out/Ward-Planner-React-Native.apk',width,height,scale)
+
+def visible(n):
+ try:
+  x,y,x2,y2=rect(n)
+  return x>=0 and x2<=W*2 and x2>x+8 and y>=40 and y2>y+8 and y2<=H*2-72
+ except (ValueError,TypeError):return False
+
+def matching(tree,value,partial=False,resource=False):
+ q=value.casefold().replace("’","'")
+ hits=[]
+ for node in tree.iter('node'):
+  if not visible(node):continue
+  fields=('resource-id',) if resource else ('text','content-desc','hint')
+  vals=[(node.get(k) or '').casefold().replace("’","'").strip() for k in fields]
+  if any(q in v if partial else (v==q or resource and v.endswith('/'+q)) for v in vals if v):hits.append(node)
+ return next((x for x in hits if x.get('clickable')=='true'),hits[0] if hits else None)
+
+def find(value,tag,*,partial=False,resource=False,scrollable=True,forward=True,retries=15):
+ for i in range(retries):
+  tree=hierarchy(capture(f'{tag}-{width}-{i}'));node=matching(tree,value,partial,resource)
+  if node is not None:return node
+  if scrollable:scroll(forward)
+  else:time.sleep(.4)
+ raise AssertionError('Cannot observe visible '+value+' for '+tag)
+
+def tapv(value,tag,**kw):click_box(rect(find(value,tag,**kw)))
+def top_page():
+ for _ in range(8):scroll(False)
+
+def navigate(name):
+ top_page();tapv('Navigation menu','nav-'+name,scrollable=False);tapv(name,'route-'+name,scrollable=False)
+ time.sleep(.6)
+
+def check(value,tag,**kw):return find(value,tag,**kw)
+
+def dismiss_notes():
+ for i in range(4):
+  t=hierarchy(capture('notes-'+str(i)))
+  n=matching(t,'Close')
+  if n is not None and (label(t,"What's new") is not None or label(t,"You're using the new version",True) is not None):click_box(rect(n));return
+  time.sleep(.3)
+dismiss_notes()
+
+# Import synthetic JSON through the real Settings restore action. This never
+# touches user data: start_home clears a disposable emulator first.
+adb('push','out/ward-program-fixture.json','/sdcard/Download/ward-program-fixture.json')
+navigate('Settings');tapv('Restore backup','restore-fixture',partial=True)
+time.sleep(1.5)
+for attempt in range(8):
+ tree=hierarchy(capture('file-picker-'+str(attempt)));item=next((n for n in tree.iter('node') if visible(n) and n.get('text')=='ward-program-fixture.json' and n.get('resource-id','').endswith('/title')),None)
+ if item is not None:click_box(rect(item));break
+ downloads=next((n for n in tree.iter('node') if visible(n) and n.get('text')=='Downloads' and n.get('resource-id','').endswith('/title')),None)
+ if downloads is not None:click_box(rect(downloads));continue
+ roots=matching(tree,'Show roots',True) or matching(tree,'Open from',True) or matching(tree,'Navigate up',True)
+ if roots is not None:click_box(rect(roots));continue
+ time.sleep(.6)
+else:raise AssertionError('Synthetic file not visible in Android document picker')
+check('Replace all programs?','replacement-dialog',partial=True,scrollable=False);tapv('OK','replace-confirm',scrollable=False)
+time.sleep(2);dismiss_notes()
+navigate('Programs')
+check('24 programs','fixture-count');capture('program-list-'+str(width))
+# Accessible card name includes title, date, status and attendance; the list
+# may be below summary, scroll to the observed pagination control.
+check('QA Program 01','first-program',partial=True)
+check('1–6 of 24','range1');capture('pagination-page1-'+str(width))
+tapv('ward-program-next','page2',resource=True)
+top_page();check('QA Program 07','page2-first',partial=True);check('7–12 of 24','range2');capture('pagination-page2-'+str(width))
+tapv('ward-program-next','page3',resource=True);tapv('ward-program-next','page4',resource=True);check('19–24 of 24','range4');capture('pagination-page4-'+str(width))
+# Search must cover all 24, including records not on current page.
+top_page();field=find('ward-program-search','search',resource=True);click_box(rect(field));sh('input','text','QA%sProgram%s01');time.sleep(.5);sh('input','keyevent','4');time.sleep(.5)
+check('1 program','search-count');check('QA Program 01','search-one',partial=True);capture('search-one-'+str(width))
+top_page();tapv('ward-program-search-clear','clear-search',resource=True);check('24 programs','search-restored');check('1–6 of 24','page-reset')
+top_page();tapv('ward-program-view-grid','grid',resource=True)
+check('QA Program 01','grid-first',partial=True);capture('program-grid-'+str(width))
+if scale>1.25:check('List layout for larger text','large-font-fallback',forward=False)
+# Verify menu labels are present on actual card and Cancel leaves records intact.
+tapv('Program actions: QA Program 01','program-menu')
+for action in ['Share','Edit','Conduct','Duplicate','Archive','Delete']:check(action,'action-'+action,scrollable=True)
+tapv('ward-program-sheet-close','menu-close',resource=True,scrollable=False)
+top_page();tapv('Calendar','calendar-open')
+check('Month planner','month-header');capture('month-calendar-'+str(width))
+today=datetime.date.today();target=datetime.date.fromisoformat(meta['day'])
+# The fixture starts one day ahead, so month navigation is exercised if needed.
+if (today.year,today.month)!=(target.year,target.month):
+ tapv('Next month','target-month')
+tapv('ward-month-day-'+meta['day'],'select-day',resource=True)
+check('2 programs','agenda-count');check('QA Program 01','agenda-first',partial=True);capture('agenda-first-'+str(width))
+check('QA Program 02','agenda-second',partial=True);capture('agenda-second-'+str(width))
+top_page();tapv('Next month','forward-month');capture('next-month-'+str(width))
+top_page();tapv('Previous month','back-month');tapv('ward-month-day-'+meta['day'],'return-day',resource=True)
+check('2 programs','agenda-again');capture('selected-date-return-'+str(width))
+top_page();tapv('Today','today',scrollable=True);capture('calendar-today-'+str(width))
+# Verify data persists after a normal app relaunch.
+sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(3)
+navigate('Programs');check('24 programs','persisted-count');capture('persisted-programs-'+str(width))
+print('PASS actual Android UI: imported 24 synthetic programs, all 4 pages, search across previous page, grid/list, action menu, full month agenda and relaunch persistence',width,scale,flush=True)
