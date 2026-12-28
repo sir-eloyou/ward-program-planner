@@ -5,6 +5,7 @@ import {
   Text,
   Pressable,
   TextInput,
+  Keyboard,
   ScrollView,
   Modal,
   Switch,
@@ -455,9 +456,11 @@ const icon = (name) =>
   Object.assign((props) => <Glyph {...props} name={name} />, { glyph: name });
 function Input(p) {
   const [focused, focus] = useState(false);
+  const submitDirectory=useContext(Submit);
   const inputRef=useRef(null);
   const revealSearch=()=>{
     focus(true);
+    p.onFocus?.();
     if(p.type!=="search")return;
     // Android keyboard resize can otherwise leave the focused hymn search
     // field below the visible viewport. Bring it into the scroll view without
@@ -536,7 +539,8 @@ function Input(p) {
         multiline={area}
         editable={!p.readOnly}
         onFocus={revealSearch}
-        onBlur={() => setTimeout(() => focus(false), 180)}
+        onBlur={() => {setTimeout(() => focus(false), 180);p.onBlur?.()}}
+        onSubmitEditing={p["data-directory-input"]?()=>submitDirectory?.({preventDefault(){}}):undefined}
         onChangeText={(v) => change(num ? v.replace(/[^0-9]/g, "") : v)}
         keyboardType={num ? "numeric" : "default"}
         autoCorrect={p.type === "search" ? false : undefined}
@@ -1128,6 +1132,33 @@ function LiveSurface({night,children}) {
   useEffect(()=>()=>setMode(null),[setMode]);
   return <Night.Provider value={night}>{children}</Night.Provider>;
 }
+// Floating suggestions remain anchored to search and do not increase editor height.
+function NativeHymnSearch({items,txt}){
+  const ref=useRef(null),{height}=useWindowDimensions(),night=useContext(Night);
+  const [placement,setPlacement]=useState({above:false,height:220});
+  const [keyboardTop,setKeyboardTop]=useState(null);
+  const result=items.find(x=>String(x?.props?.className||"").startsWith("hymn-floating-results"));
+  const input=items.find(x=>x?.props?.tag==="input");
+  const position=()=>{
+    ref.current?.measureInWindow((_x,y,_w,h)=>{
+      const bottom=Math.min(height,keyboardTop??height),below=Math.max(0,bottom-y-h-14),above=Math.max(0,y-70),up=below<180&&above>below;
+      setPlacement({above:up,height:Math.max(82,Math.min(240,(up?above:below)))});
+    });
+  };
+  useEffect(()=>{
+    const show=Keyboard.addListener("keyboardDidShow",event=>setKeyboardTop(event.endCoordinates.screenY));
+    const hide=Keyboard.addListener("keyboardDidHide",()=>setKeyboardTop(null));
+    return()=>{show.remove();hide.remove()};
+  },[]);
+  useEffect(()=>{if(result){const id=setTimeout(position,100);return()=>clearTimeout(id)}},[!!result,height,keyboardTop]);
+  return <View ref={ref} collapsable={false} onLayout={position} style={{position:"relative",overflow:"visible",zIndex:result?100:1}}>
+    {mix([input].filter(Boolean),txt,"hymn-search-anchor")}
+    {result&&<View accessibilityLabel="Hymn suggestions" style={{position:"absolute",left:0,right:0,...(placement.above?{bottom:"100%"}:{top:"100%"}),maxHeight:placement.height,zIndex:100,elevation:12,overflow:"hidden",borderColor:border,borderWidth:1,borderRadius:10,backgroundColor:night?"#192c3d":"white"}}>
+      <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled style={{flexGrow:0,maxHeight:placement.height}} contentContainerStyle={{padding:8,gap:5}}>{mix(children(result.props.children),txt,"hymn-floating-results")}</ScrollView>
+    </View>}
+  </View>;
+}
+
 function Host(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
@@ -1185,6 +1216,7 @@ function Host(p) {
       </View>)}
     </View>;
   }
+  if(c==="hymn-search-anchor")return <NativeHymnSearch items={items} txt={txt}/>;
   if (tag === "input" || tag === "textarea") return <Input {...p} />;
   if (tag === "select")
     return (
@@ -1310,7 +1342,7 @@ function Host(p) {
       <Pressable
         accessibilityLabel={label}
         accessibilityRole={tag === "a" ? "link" : "button"}
-        accessibilityState={{disabled:!!p.disabled,selected: active || p["aria-pressed"]===true}}
+        accessibilityState={{disabled:!!p.disabled,selected: active || p["aria-pressed"]===true,...(typeof p["aria-expanded"]==="boolean"?{expanded:p["aria-expanded"]}:{})}}
         disabled={p.disabled}
         onPress={run}
         style={({ pressed }) => [
@@ -1333,6 +1365,10 @@ function Host(p) {
           c === "outline" && { borderWidth: 1, borderColor: border },
           parent === "week" && { flexGrow:1,width:"100%",minWidth:0,minHeight:fontScale>1.25?100:84,alignSelf:"stretch",borderWidth:1,borderColor:p["aria-pressed"]?blue:border,backgroundColor:p["aria-pressed"]?"#e7f1fb":"white",paddingHorizontal:4 },
           parent === "desc" && {justifyContent:"flex-start",paddingHorizontal:0},
+          c==="directory-name"&&{flexGrow:1,minWidth:0,justifyContent:"flex-start",borderWidth:0,paddingHorizontal:8},
+          c==="directory-name-action"&&{flexGrow:0,flexShrink:0,minWidth:48,borderWidth:1,borderColor:border,paddingHorizontal:8},
+          c==="directory-history-toggle"&&{width:"100%",justifyContent:"space-between",borderWidth:0,paddingHorizontal:6},
+          c==="directory-history-entry"&&{width:"100%",justifyContent:"flex-start",borderWidth:1,borderColor:border},
           c === "hymnResult" && { flexDirection:"column",alignItems:"flex-start",borderWidth:1,borderColor:border,padding:12,marginVertical:2, width:"100%"},
           c === "event" && { justifyContent:"flex-start",backgroundColor:"#e7f1fb",width:"100%" },
           nav && {
@@ -1378,7 +1414,7 @@ function Host(p) {
   if (tag === "form")
     return (
       <Submit.Provider value={p.onSubmit}>
-        <View style={row}>{mix(items, txt, "form")}</View>
+        <View style={c==='directory-search'?{...row,flexWrap:fontScale>1.25?'wrap':'nowrap',alignItems:'center',gap:6}:row}>{mix(items, txt, c==='directory-search'?'directory-search':'form')}</View>
       </Submit.Provider>
     );
   if (tag === "label") {
@@ -1453,6 +1489,16 @@ function Host(p) {
     c === "timer" && { justifyContent:"center",gap:6 },
     c === "attendance-overview" && { gap:6 },
     c === "results" && { gap:8 },
+    cls.includes("compact-directory")&&{minHeight:0,flexGrow:0,alignSelf:"stretch",gap:8,padding:12},
+    c==="directoryGrid"&&{flexDirection:"column",alignItems:"stretch",minHeight:0,flexGrow:0,gap:8},
+    c==="directory-names"&&{minHeight:0,gap:4},
+    c==="directory-row"&&{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8,borderBottomColor:border,borderBottomWidth:1,minHeight:48},
+    c==="directory-history"&&{minHeight:0,flexGrow:0,gap:4,paddingTop:4},
+    c==="directory-history-list"&&{minHeight:0,gap:4},
+    cls.includes("compact-hymn-picker")&&{overflow:"visible",zIndex:20,gap:8},
+    c==="hymn-selected"&&{borderRadius:8,borderWidth:1,borderColor:border,padding:8,gap:3},
+    c==="hymn-other-fields"&&{gap:8},
+    cls.includes("programItem")&&{overflow:"visible"},
     c === "reading" && { width:"100%" },
     tag === "footer" && { padding: 15, marginTop: 24, alignItems: "center" },
     c === "planner-footer-contact" && { alignItems: "center" },
