@@ -1,13 +1,13 @@
 const assert=require("node:assert/strict"),{createHash}=require("node:crypto"),u=require("./update-check.cjs");
 const sha=s=>createHash("sha256").update(s).digest("hex");
 const notes=require("./update-notes.json");
-const installed=u.runtimeCurrent({applicationId:u.PACKAGE,nativeApplicationVersion:"0.2.9",nativeBuildVersion:"12"});
+const installed=u.runtimeCurrent({applicationId:u.PACKAGE,nativeApplicationVersion:u.CURRENT.versionName,nativeBuildVersion:String(u.CURRENT.versionCode)});
 assert.deepEqual(installed,u.CURRENT);
 assert.equal(u.runtimeCurrent({applicationId:"bad",nativeApplicationVersion:"0.2.9",nativeBuildVersion:"12"}),null);
 assert.equal(u.runtimeCurrent({applicationId:u.PACKAGE,nativeApplicationVersion:"0.2.9",nativeBuildVersion:"bogus"}),null);
-assert(u.validInstalledNotes(notes,installed));assert.equal(u.validInstalledNotes(notes,{...installed,versionCode:13}),null);
+assert(u.validInstalledNotes(notes,installed));assert.equal(u.validInstalledNotes(notes,{...installed,versionCode:installed.versionCode+1}),null);
 const old={tag_name:"v0.2.8-rn-preview.1",draft:false,prerelease:true,assets:[],html_url:u.releaseUrl("v0.2.8-rn-preview.1")};
-const next={schemaVersion:1,repository:u.REPO,package:u.PACKAGE,signerSha256:u.SIGNER,versionName:"0.3.0",versionCode:13,tag:"v0.3.0-rn-preview.1",releaseUrl:u.releaseUrl("v0.3.0-rn-preview.1"),notes:{en:["New review features."],bik:["Bag-ong pagbabago."]},apk:{fileName:u.APK_NAME,size:66933393,sha256:"a".repeat(64),url:u.urlFor("v0.3.0-rn-preview.1",u.APK_NAME)}};
+const next={schemaVersion:1,repository:u.REPO,package:u.PACKAGE,signerSha256:u.SIGNER,versionName:"0.3.0",versionCode:installed.versionCode+1,tag:"v0.3.0-rn-preview.1",releaseUrl:u.releaseUrl("v0.3.0-rn-preview.1"),notes:{en:["New review features."],bik:["Bag-ong pagbabago."]},apk:{fileName:u.APK_NAME,size:66933393,sha256:"a".repeat(64),url:u.urlFor("v0.3.0-rn-preview.1",u.APK_NAME)}};
 const valid=u.validManifest(next,installed);assert.deepEqual(valid,next);
 function fixture(m=next,opts={}){
  const raw=opts.raw??JSON.stringify(m);
@@ -57,7 +57,7 @@ async function test(m=next,opts={}){
  const now=1000000000;const base=u.emptyPrefs();
  assert(u.startupDue(base,now));
  const first=u.applyCheck(base,yes.result,{automatic:true,now});assert.equal(first.prompt,true);
- assert.equal(first.prefs.lastPromptedCode,13);assert.equal(first.prefs.offer.versionCode,13);
+ assert.equal(first.prefs.lastPromptedCode,next.versionCode);assert.equal(first.prefs.offer.versionCode,next.versionCode);
  assert(!u.startupDue(first.prefs,now+100));
  assert.equal(u.applyCheck(first.prefs,yes.result,{automatic:true,now:now+u.CHECK_INTERVAL_MS}).prompt,false);
  assert.equal(u.applyCheck(first.prefs,{status:"offline"},{automatic:true,now:now+1}).prompt,false);
