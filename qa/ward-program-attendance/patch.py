@@ -28,13 +28,13 @@ oldcss="ward-program-views-87ff6aacbcf2.css"
 css=source(oldcss)+"""
 /* Program-card attendance Design C: a compact full-width data strip. */
 #root .wp-entry .wp-attendance-strip{display:flex;align-items:center;gap:7px;min-width:0;width:100%;padding:5px 8px;background:#e3edf3;border-radius:8px;color:#173651;opacity:1;font-size:.78rem;line-height:1.2;box-sizing:border-box}
-#root .wp-entry .wp-attendance-strip svg{width:18px;height:18px;flex:none;color:#195176}
+#root .wp-entry .wp-attendance-strip svg{display:block!important;visibility:visible!important;width:18px;height:18px;flex:0 0 18px;color:#195176;stroke:currentColor}
 #root .wp-entry .wp-attendance-label{flex:1;min-width:0;overflow-wrap:anywhere}
-#root .wp-entry .wp-attendance-number{font-size:1.4rem;line-height:1.2;flex-shrink:1;min-width:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:#173651;overflow-wrap:anywhere}
+#root .wp-entry .wp-attendance-number{display:block;background:none!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;box-shadow:none!important;font-size:1.4rem;line-height:1.2;flex-shrink:1;min-width:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:#173651;overflow-wrap:anywhere}
 html[data-ward-theme=dark] #root .wp-entry .wp-attendance-strip{background:#30475d;color:#bac9d9}
 html[data-ward-theme=dark] #root .wp-entry .wp-attendance-strip svg{color:#e7c575}
 html[data-ward-theme=dark] #root .wp-entry .wp-attendance-number{color:#eff4fb}
-@media(max-width:360px){#root .wp-entry .wp-attendance-strip{gap:4px;padding:4px 5px}#root .wp-entry .wp-attendance-strip svg{width:15px;height:15px}#root .wp-entry .wp-attendance-number{font-size:1.25rem}}
+@media(max-width:360px){#root .wp-entry .wp-attendance-strip{gap:4px;padding:4px 5px}#root .wp-entry .wp-attendance-strip svg{width:15px;height:15px;flex-basis:15px}#root .wp-entry .wp-attendance-number{font-size:1.25rem}}
 """
 newcss="ward-program-views-"+sha(css.encode())[:12]+".css";(A/newcss).write_text(css);newfiles.append(A/newcss)
 revision="ward-refresh-20261228-5"

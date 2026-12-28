@@ -64,6 +64,8 @@ with sync_playwright() as pw:
   expect(p.locator('.wp-attendance-label').nth(0)).to_contain_text('Not recorded')
   assert p.locator('.wp-attendance-number').first.evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=19
   assert p.locator('.wp-attendance-strip svg').count()==8
+  assert p.locator('.wp-attendance-strip svg').first.is_visible()
+  assert p.locator('.wp-attendance-number').first.evaluate('(e)=>getComputedStyle(e).paddingTop')=='0px'
   assert all(x['scroll']<=x['client']+1 for x in p.locator('.wp-attendance-strip').evaluate_all('(els)=>els.map(e=>({scroll:e.scrollWidth,client:e.clientWidth}))'))
   p.locator('.wp-entry').first.scroll_into_view_if_needed();p.locator('.wp-entry').first.screenshot(path=str(OUT/f'{engine}-{width}-attendance-list.png'))
   # Search page reset and matches across all 24, not just first page.
