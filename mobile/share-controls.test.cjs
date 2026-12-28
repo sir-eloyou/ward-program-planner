@@ -122,7 +122,8 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
   assert.ok(headerButtons.some(x=>x.props.testID==="ward-header-language"));assert.ok(!headerButtons.some(x=>x.props.accessibilityLabel==="Settings"));
   const footer=tree.root.findByProps({testID:"ward-native-footer-card"});assert(footer.findByProps({testID:"ward-footer-credit"}));
   const creditStyle=footer.findByProps({testID:"ward-footer-credit"}).props.style;assert.equal(creditStyle.justifyContent,"center");
-  assert(footer.findByProps({testID:"ward-footer-privacy"}));assert.deepEqual(footer.findAllByType("Pressable").map(x=>x.props.accessibilityLabel),["angelobcaringal@gmail.com","GitHub project repository"]);
+  assert(footer.findByProps({testID:"ward-footer-privacy"}));assert.deepEqual(footer.findAllByType("Pressable").filter(x=>x.props.accessibilityRole==="link").map(x=>x.props.accessibilityLabel),["angelobcaringal@gmail.com","GitHub project repository"]);
+  const consent=footer.findByProps({testID:"ward-analytics-privacy"});const consentButtons=consent.findAllByType("Pressable");assert.deepEqual(consentButtons.map(x=>x.props.accessibilityLabel),["Allow optional statistics","Turn off statistics","Testing mode — exclude my visits"]);assert(consentButtons.every(x=>x.props.disabled===true),"missing provider must disable every consent action");assert(allText().includes("Not enabled in this review build"));
   await openNav();assert.equal(menuOptions()[0].props.accessibilityState.selected,true);
   assert.equal(menuOptions().filter(x=>x.props.accessibilityState.selected).length,1);
   const modal=tree.root.findAllByType("Modal").find(x=>x.props.testID==="ward-native-menu-modal");assert(modal);const panel=modal.findByProps({testID:"ward-native-menu-panel"});assert(panel.props.style.marginTop>=80,"menu must start below header + safe area");await act(async()=>modal.props.onRequestClose());assert.equal(menuOptions().length,0);
