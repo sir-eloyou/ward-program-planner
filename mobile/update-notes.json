@@ -4,24 +4,28 @@
   "versionCode": 12,
   "notes": {
     "en": [
-      "Check for new updates from Settings and open the official APK download.",
+      "Download and verify the new APK in the app; Android asks you to confirm installation.",
       "Your installed app version is shown in Settings.",
-      "See what changed once after each new app version; reopen these notes any time."
+      "See what changed once after each new app version; reopen these notes any time.",
+      "A redesigned dashboard shows the full church illustration."
     ],
     "tl": [
-      "Tingnan ang bagong update sa Settings at buksan ang opisyal na APK download.",
+      "I-download at i-verify ang bagong APK sa app; hihingi ang Android ng kumpirmasyon bago i-install.",
       "Makikita na sa Settings ang bersyon ng naka-install na app.",
-      "Makikita ang mga pagbabago pagkatapos ng bawat update; maaari itong buksan ulit."
+      "Makikita ang mga pagbabago pagkatapos ng bawat update; maaari itong buksan ulit.",
+      "Mas maayos na dashboard na ipinapakita ang buong larawan ng simbahan."
     ],
     "ceb": [
-      "Susihon ang bag-ong update sa Settings ug ablihi ang opisyal nga APK download.",
+      "I-download ug susiha ang bag-ong APK sulod sa app; ang Android mangayo og kumpirmasyon sa pag-install.",
       "Makita na sa Settings ang bersyon sa naka-install nga app.",
-      "Makita ang mga kausaban human sa matag update; mahimo kining ablihan pag-usab."
+      "Makita ang mga kausaban human sa matag update; mahimo kining ablihan pag-usab.",
+      "Bag-ong dashboard nga nagpakita sa tibuok hulagway sa simbahan."
     ],
     "bik": [
-      "Hilingon an bag-ong update sa Mga setting asin buksan an opisyal na APK download.",
+      "I-download asin seguraduhon an bagong APK sa app; mahagad an Android nin kumpirmasyon bago i-install.",
       "Mahihiling sa Mga setting an bersyon kan naka-install na app.",
-      "Mahihiling an mga pagbabago pagkatapos kan kada update; pwede ining buksan giraray."
+      "Mahihiling an mga pagbabago pagkatapos kan kada update; pwede ining buksan giraray.",
+      "Bagong dashboard na ipinapahiling an bilog na ladawan kan simbahan."
     ]
   }
 }

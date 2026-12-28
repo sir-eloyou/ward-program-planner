@@ -122,6 +122,38 @@ function assertCentered(label){
  assert.ok(style.minHeight>=48,label+" hit target");
 }
 
+// Church Focus must preserve all 724 original vertical source pixels. The
+// container is the approved right-side crop (not a cover-sized background).
+function assertChurchFocus(width,fontScale){
+ const get=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);
+ const hero=get("ward-home-hero"),copy=get("ward-hero-copy"),art=get("ward-hero-artwork");
+ assert(hero&&copy&&art,"hero content/artwork must be separate siblings");
+ const stacked=width<680||fontScale>1.2;
+ assert.equal(hero.props.style.flexDirection,stacked?"column":"row");
+ assert.equal(hero.props.style.alignItems,stacked?"stretch":"center");
+ assert.equal(copy.props.style.minWidth,0,"long localized captions must wrap");
+ assert.equal(art.props.style.width,stacked?"100%":"55%");
+ assert.equal(art.props.style.aspectRatio,1372/724);
+ assert.equal(art.props.style.overflow,"hidden");
+ assert.ok(art.props.style.borderRadius>=10);
+ assert.equal(art.props.importantForAccessibility,"no-hide-descendants");
+ assert.ok(!hero.findAllByType("View").some(n=>n.props.style?.position==="absolute"),"copy must not overlay original artwork");
+ const image=art.findAllByType("Image").find(n=>n.props.testID==="ward-hero-original-artwork");
+ assert(image,"original artwork missing");
+ assert.equal(image.props.resizeMode,"contain");
+ assert.equal(image.props.style.width,(2172/1372*100)+"%");
+ assert.equal(image.props.style.height,"100%");
+ assert.equal(image.props.style.top,0);
+ assert.equal(image.props.style.right,0);
+ assert.ok(copy.findAllByType("Text").some(n=>n.props.accessibilityRole==="header"));
+}
+// Explicitly cover the narrowest viewport with large accessibility text.
+viewport={width:320,height:740,fontScale:1.3};saved=undefined;
+act(()=>{tree=test.create(React.createElement(App))});
+if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+assertChurchFocus(320,1.3);assertCentered("New program");
+act(()=>tree.unmount());
+console.log("PASS Church Focus at 320dp with accessibility text, original-artwork dimensions and all normal responsive widths");
 for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  viewport={width,height:844,fontScale};saved=undefined;
  act(()=>{tree=test.create(React.createElement(App))});
@@ -129,6 +161,7 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  assert.ok(!tree.root.findAllByType("Pressable").some(n=>/Download Android app/.test(n.props.accessibilityLabel||"")));
  assert.ok(tree.root.findAllByType("Pressable").some(n=>/GitHub project repository/.test(n.props.accessibilityLabel||"")));
  assertCentered("New program");
+ assertChurchFocus(width,fontScale);
  tap("Programs");
  const summary=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-attendance-summary");assert(summary);
  const tile=summary.findAllByType("View").find(n=>n.props.testID==="ward-attendance-total-tile");assert.equal(tile.props.accessibilityLabel,"Total attendances: 0");

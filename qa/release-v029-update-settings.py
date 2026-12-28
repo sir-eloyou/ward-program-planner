@@ -100,6 +100,7 @@ def manual_check(suffix,online=False):
  raise AssertionError('Manual check status not observed')
 # Actual upgrade from public v0.2.8, retaining a synthetic program.
 start_home('baseline/v028.apk',W,H,1.3 if W==320 else 1)
+top();time.sleep(.5);capture(name+'-dashboard-before-church-focus')
 click('Sacrament Meeting','old-create');enter_field('Title','QA Existing Program')
 top();click('Back','old-save',False)
 sh('am','force-stop',pkg);adb('install','-r','out/Ward-Planner-React-Native.apk')
@@ -123,5 +124,6 @@ settings_view('online-settings');manual_check('online',True)
 # Fresh install, disposable data only: installed version notes appear once.
 start_home('out/Ward-Planner-React-Native.apk',W,H,1.3 if W==320 else 1)
 installed_dialog('fresh-install-whats-new');click('Close','fresh-close',False)
+top();time.sleep(.5);check_text('Ward Program Planner','dashboard-after-church-focus')
 t=app_launch('fresh-repeat');time.sleep(2);assert not nodes(snap('fresh-repeat-no-popup'),"What's new")
 print('PASS actual Android runtime versionCode12, v0.2.8 upgrade retained program, installed and fresh release notes once, Settings reopen, offline/current-release feedback',W,flush=True)

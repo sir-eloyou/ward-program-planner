@@ -24,7 +24,6 @@ import {
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { SvgXml } from "react-native-svg";
-import { LinearGradient } from "expo-linear-gradient";
 
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import Slider from "@react-native-community/slider";
@@ -729,91 +728,62 @@ function NativeFooter({items,feedbackLabel="Questions or suggestions?"}){
     </View>
   </View>;
 }
+// The approved Church Focus composition uses the original 2172×724 artwork.
+// Only the leftmost 800 source pixels (blank/faded sky) are omitted. Keeping
+// the complete source height and an exact-ratio, right-anchored image means
+// the steeple and building can never be clipped by the responsive viewport.
+const HERO_SOURCE_WIDTH=2172,HERO_SOURCE_HEIGHT=724,HERO_FOCUS_LEFT=800;
+const HERO_FOCUS_WIDTH=HERO_SOURCE_WIDTH-HERO_FOCUS_LEFT;
 function Hero({ items }) {
-  const narrow = useWindowDimensions().width <= 550;
-  return (
-    <View
-      style={{
-        borderRadius: 18,
-        overflow: "hidden",
-        backgroundColor: "#fff6e7",
-        paddingVertical: 26,
-        paddingHorizontal: 20,
-        alignItems: "flex-start",
-      }}
-    >
-      <Image
-        source={require("./valley.webp")}
-        resizeMode="cover"
-        style={{
-          position: "absolute",
-          right: 0,
-          bottom: 0,
-          width: "100%",
-          height: narrow ? "66%" : "85%",
-        }}
-      />
-      <LinearGradient
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        colors={["#fff6e7", "#fff6e700"]}
-        locations={narrow ? [0.1, 0.84] : [0.28, 0.77]}
-        style={{ position: "absolute", inset: 0 }}
-      />
-      {narrow && (
-        <LinearGradient
-          colors={["#fff6e7", "#fff6e700"]}
-          locations={[0.34, 0.55]}
-          style={{ position: "absolute", inset: 0 }}
-        />
-      )}
+  const {width,fontScale=1}=useWindowDimensions(),
+    stacked=width<680||fontScale>1.2;
+  return <View testID="ward-home-hero" style={{
+    width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:"#fff6e7",
+    paddingHorizontal:20,paddingVertical:stacked?20:26,
+    flexDirection:stacked?"column":"row",alignItems:stacked?"stretch":"center",
+    gap:stacked?24:18,
+  }}>
+    <View testID="ward-hero-copy" style={{
+      width:stacked?"100%":undefined,flex:stacked?undefined:1,minWidth:0,
+      alignItems:"flex-start",
+    }}>
       <View style={row}>
-        <Glyph name="calendar-days" size={16} color="#896523" />
-        <Text
-          style={[
-            base,
-            {
-              fontWeight: "700",
-              color: "#896523",
-              letterSpacing: 0.7,
-              fontSize: 11,
-            },
-          ]}
-        >
+        <Glyph name="calendar-days" size={16} color="#896523"/>
+        <Text style={[base,{fontFamily:"SourceBold",color:"#896523",letterSpacing:.7,fontSize:11}]}>
           {textOf(items[0]).toUpperCase()}
         </Text>
       </View>
-      <Text
-        style={[
-          heading,
-          {
-            width: narrow ? "93%" : "65%",
-            fontSize: narrow ? 31 : 33,
-            letterSpacing: -1.65,
-            lineHeight: 35,
-            marginTop: 13,
-            marginBottom: 8,
-          },
-        ]}
-      >
+      <Text accessibilityRole="header" style={[heading,{
+        width:"100%",fontSize:stacked?31:33,letterSpacing:-1.65,
+        lineHeight:stacked?35:38,marginTop:13,marginBottom:8,
+      }]}>
         {textOf(items[1])}
       </Text>
-      <Text
-        style={[
-          base,
-          {
-            lineHeight: 22,
-            color: "#496073",
-            width: narrow ? "64%" : "60%",
-            marginBottom: 24,
-          },
-        ]}
-      >
+      <Text style={[base,{
+        width:"100%",lineHeight:22,color:"#496073",marginBottom:18,
+      }]}>
         {textOf(items[2])}
       </Text>
       {items[3]}
     </View>
-  );
+    <View testID="ward-hero-artwork" accessible={false}
+      accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={{
+        alignSelf:stacked?"stretch":"center",
+        width:stacked?"100%":"55%",
+        aspectRatio:HERO_FOCUS_WIDTH/HERO_SOURCE_HEIGHT,
+        flexShrink:0,borderRadius:12,overflow:"hidden",backgroundColor:"#fff6e7",
+      }}>
+      <Image testID="ward-hero-original-artwork" accessible={false}
+        source={require("./valley.webp")} resizeMode="contain"
+        style={{
+          position:"absolute",right:0,top:0,
+          width:(HERO_SOURCE_WIDTH/HERO_FOCUS_WIDTH*100)+"%",
+          height:"100%",
+        }}
+      />
+    </View>
+  </View>;
 }
 function Tiles({ items }) {
   const {width:w,fontScale} = useWindowDimensions(),

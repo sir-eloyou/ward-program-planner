@@ -17,7 +17,7 @@ async function nativeNegative(installer){
  if(tested)return;tested=true;
  if(!installer||!await installer.qaPolicyProbe())throw Error("Native space/redirect policy probe failed");
  const bad=[{...manifest,signerSha256:"0".repeat(64)},{...manifest,package:"other.package"},{...manifest,versionCode:10},{...manifest,apk:{...manifest.apk,url:"https://example.invalid/fake.apk"}},{...manifest,apk:{...manifest.apk,size:1000000000}}];
- for(const value of bad){let passed=false;try{await installer.download(value)}catch(e){passed=e.code==="E_INTEGRITY";}if(!passed)throw Error("Native incorrect manifest accepted");}
+ for(const value of bad){let passed=false;try{await installer.download(value)}catch(e){passed=e.code==="E_INTEGRITY";}if(!passed)throw Error("Native incorrect manifest accepted or unexpected rejection");await new Promise(r=>setTimeout(r,150));}
  console.log("QA_NATIVE_POLICY_PASS: space, redirect, package, signer, downgrade and size");
 }
 async function fetchImpl(url){if(url!==listUrl&&url!==manifestUrl)throw Error("QA metadata only");return {ok:true,status:200,headers:{get:()=>null},text:async()=>url===listUrl?JSON.stringify(releases):raw};}
@@ -27,7 +27,7 @@ fs.writeFileSync("update-qa-fixture.cjs",js);
 let index=fs.readFileSync("index.js","utf8");
 const anchor="  const result=await UpdateCheck.checkForUpdate({current,digestText:";
 if(!index.includes(anchor))throw Error("Fixture check anchor missing");
-index=index.replace(anchor,"  if(automatic)await require('./update-qa-fixture.cjs').nativeNegative(installer);\n  const result=await UpdateCheck.checkForUpdate({current,fetchImpl:require('./update-qa-fixture.cjs').fetchImpl,digestText:");
+index=index.replace(anchor,"  if(automatic)try{await require('./update-qa-fixture.cjs').nativeNegative(installer);}catch(e){console.error('QA_NATIVE_POLICY_FAIL',e?.code,e?.message);}\n  const result=await UpdateCheck.checkForUpdate({current,fetchImpl:require('./update-qa-fixture.cjs').fetchImpl,digestText:");
 const dl="try{await installer.download(valid);if(transferRef.current?.stage";
 if(!index.includes(dl))throw Error("Fixture download anchor missing");
 index=index.replace(dl,"try{await installer.download(valid);if(!await installer.qaVerifyNegative())throw Error('QA actual APK checksum/version probe failed');if(transferRef.current?.stage");
