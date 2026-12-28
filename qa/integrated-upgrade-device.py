@@ -1,0 +1,67 @@
+"""Verify upgrade from exact released v0.2.9 to signed v0.2.10, no uninstall or data clearing between builds."""
+from pathlib import Path
+import os,time,re,hashlib
+src=Path('qa/release-v026-consolidated.py').read_text().split('def cy(rect):')[0]
+exec(compile(src,'qa/release-v026-consolidated.py','exec'))
+W=int(os.environ['QA_WIDTH']);H=int(os.environ['QA_HEIGHT']);scale=float(os.getenv('QA_SCALE','1'))
+baseline='out/baseline-v0.2.9.apk';candidate='out/Ward-Planner-React-Native.apk'
+for path,env in [(baseline,'WARD_LAUNCHER_BASELINE_SHA256'),(candidate,'WARD_LAUNCHER_CANDIDATE_SHA256')]:
+ assert hashlib.sha256(Path(path).read_bytes()).hexdigest()==os.environ[env]
+def visible(n):
+ try:
+  x,y,x2,y2=rect(n);return x>=0 and x2<=W*2 and x2>x+8 and y>=40 and y2>y+8 and y2<=H*2-72
+ except (ValueError,TypeError):return False
+def find(caption,tag,partial=False,edit=False,scrollable=True):
+ for attempt in range(16):
+  path=capture('upgrade-'+tag+'-'+str(attempt));t=hierarchy(path)
+  hits=[]
+  for n in t.iter('node'):
+   if not visible(n) or (edit and n.get('class')!='android.widget.EditText'):continue
+   if any((caption.casefold() in (n.get(k) or '').casefold() if partial else caption.casefold()==(n.get(k) or '').casefold().strip()) for k in ('text','content-desc','hint')):hits.append(n)
+  if hits:return next((n for n in hits if n.get('clickable')=='true'),hits[0])
+  if scrollable:scroll()
+  else:time.sleep(.5)
+ raise AssertionError('Missing actual '+caption+' at '+tag)
+def tapv(caption,tag,**kw):click_box(rect(find(caption,tag,**kw)));time.sleep(.55)
+def top():
+ for i in range(8):scroll(False)
+def dismiss_notes():
+ for i in range(5):
+  p=capture('upgrade-notes-'+str(i));t=hierarchy(p)
+  if label(t,"What's new") is not None or label(t,"You're using the new version",True) is not None:
+   tapv('Close','notes-close',scrollable=False);return
+  time.sleep(.3)
+def route(name):
+ top();tapv('Navigation menu','open-nav',scrollable=False);tapv(name,'route-'+name,scrollable=False)
+start_home(baseline,W,H,scale)
+dismiss_notes()
+assert 'versionName=0.2.9' in sh('dumpsys','package',pkg)
+tapv('Sacrament Meeting','create-baseline')
+# Only a synthetic attendance record is created inside the disposable app.
+field=find('Not recorded','attendance-field',partial=True,edit=True)
+click_box(rect(field));sh('input','text','17');time.sleep(.6)
+ime=sh('dumpsys','input_method')
+if re.search(r'(?:mInputShown|mShowRequested)=true',ime):sh('input','keyevent','4');time.sleep(.6)
+find('17','entered-attendance',edit=True)
+top();tapv('Back','exit-edit')
+route('Programs');find('Attendance: 17','baseline-record',partial=True);capture('upgrade-baseline-retained')
+# Real Android install -r, explicitly preserves installed app data. No clear.
+sh('am','force-stop',pkg);adb('install','-r',candidate)
+assert 'versionName=0.2.10' in sh('dumpsys','package',pkg)
+assert re.search(r'versionCode=13\b',sh('dumpsys','package',pkg))
+sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(4)
+# Existing app may appropriately offer the new guided tour, then What's New.
+# Skip only the tour in this synthetic migration test.
+for i in range(8):
+ p=capture('upgrade-launch-'+str(i));t=hierarchy(p)
+ skip=label(t,'Skip for now')
+ if skip is not None:click_box(rect(skip));time.sleep(.7);continue
+ if label(t,"What's new") is not None or label(t,"You're using the new version",True) is not None:
+  dismiss_notes();continue
+ if label(t,'Navigation menu') is not None:break
+ time.sleep(.6)
+else:raise AssertionError('Updated application did not launch to dashboard')
+route('Programs');find('Attendance: 17','updated-record',partial=True);capture('upgrade-record-retained')
+route('Settings');find('App version 0.2.10','exact-version');find('Build 13','exact-build')
+capture('upgrade-version-settings')
+print('PASS real Android signed install -r 0.2.9→0.2.10 preserved synthetic attendance; exact version/build and app entry verified',W,H,flush=True)
