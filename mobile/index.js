@@ -458,17 +458,34 @@ function Input(p) {
   const [focused, focus] = useState(false);
   const submitDirectory=useContext(Submit);
   const inputRef=useRef(null);
-  const revealSearch=()=>{
-    focus(true);
-    p.onFocus?.();
-    if(p.type!=="search")return;
-    // Android keyboard resize can otherwise leave the focused hymn search
-    // field below the visible viewport. Bring it into the scroll view without
-    // forcing focus or altering the user's query.
-    setTimeout(()=>{
+  const revealTimer=useRef(null),latestSearchProps=useRef(p);
+  latestSearchProps.current=p;
+  const revealFocusedSearch=()=>{
+    clearTimeout(revealTimer.current);
+    revealTimer.current=setTimeout(()=>{
+      if(!inputRef.current?.isFocused?.())return;
       const inner=root?.getInnerViewNode?.();
       if(inner!=null)inputRef.current?.measureLayout?.(inner,(_x,y)=>root?.scrollTo({y:Math.max(0,y-64),animated:true}),()=>{});
     },180);
+  };
+  // Android Back can hide the IME while leaving the search input focused.
+  // When a picker changes the edition and the same input is tapped again,
+  // onFocus need not fire a second time. Reveal on actual keyboard show too.
+  useEffect(()=>{
+    if(p.type!=="search")return;
+    const subscription=Keyboard?.addListener?.("keyboardDidShow",()=>{
+      if(inputRef.current?.isFocused?.()){
+        focus(true);
+        latestSearchProps.current.onFocus?.();
+        revealFocusedSearch();
+      }
+    });
+    return()=>{subscription?.remove();clearTimeout(revealTimer.current)};
+  },[p.type]);
+  const revealSearch=()=>{
+    focus(true);
+    p.onFocus?.();
+    if(p.type==="search")revealFocusedSearch();
   };
   const change = (value, checked) =>
     p.onChange?.({
