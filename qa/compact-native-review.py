@@ -85,7 +85,9 @@ assert label(proof,'No hymn selected') is None,'Hymn remains unselected'
 hide_keyboard()
 # Explicit Bikol edition must not overwrite existing other-edition data.
 for _ in range(4):scroll(False)
-tap('Hymn edition','edition-select',partial=False)
+tap('Hymn edition · Match program language','edition-select',partial=False)
+modal=hierarchy(capture('edition-dialog-'+str(width)))
+assert label(modal,'Match program language') is not None and label(modal,'Cancel') is not None,'Edition picker did not open'
 tap('Bikol (Bicolano)','edition-bikol',scrollable=False)
 field('Search Bikol hymns by number or title','16','bikol-search')
 capture('compact-bikol-keyboard-'+str(width))
