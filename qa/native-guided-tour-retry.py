@@ -20,14 +20,32 @@ def observed(text,suffix,partial=False):
 def tap_visible(text,suffix,partial=False):
  click_box(rect(observed(text,suffix,partial)))
 def guide_tap(text,suffix):
- # Match only the actual bottom navigation button, never the "Use Next"
- # sentence in the heading or a control in the inert example content.
+ # Use fresh native accessibility exact clickable label first. Dynamic timer
+ # may prevent hierarchy-idle; use only screenshot-proven bottom controls.
  for i in range(5):
   p=capture(tag+"-"+suffix+"-guide-"+str(i));image=Image.open(p)
-  tree=ocr_tree(p)
-  matches=[n for n in tree.iter("node") if (n.get("text") or "").casefold()==text.casefold() and rect(n)[1] >= image.height*.66]
+  tree=hierarchy(p)
+  matches=[n for n in tree.iter("node") if n.get("clickable")=="true" and any((n.get(k) or "").casefold()==text.casefold() for k in ("text","content-desc")) and rect(n)[1]>=image.height*.60]
   if matches:click_box(rect(max(matches,key=lambda n:rect(n)[1])));return
-  time.sleep(.4)
+  rgb=np.array(image.convert("RGB"));height,width=rgb.shape[:2]
+  if text in ("Next","Finish"):
+   # Actual primary action uses navy blue. Connected component gives its
+   # exact bounds at this viewport, then crop-specific OCR confirms label.
+   mask=(np.max(np.abs(rgb.astype(int)-np.array([25,81,118])),axis=2)<12).astype(np.uint8)
+   _,_,stats,_=cv2.connectedComponentsWithStats(mask)
+   for x,y,w,h,area in stats[1:]:
+    if y<height*.60 or w<width*.10 or h<38 or area<w*h*.65:continue
+    crop=Image.fromarray(rgb[y:y+h,x:x+w]).convert("L").point(lambda v:0 if v>180 else 255)
+    q=p.with_name(p.stem+"-primary-crop.png");crop.save(q)
+    raw=sp.check_output(["tesseract",str(q),"stdout","--psm","7"],stderr=sp.DEVNULL).decode()
+    if re.search(r"\b"+re.escape(text)+r"\b",raw,re.I):click_box((int(x),int(y),int(x+w),int(y+h)));return
+  # Outline controls are dark on white; OCR only bottom region to exclude
+  # instructional sentence and example controls.
+  y0=int(height*.60);q=p.with_name(p.stem+"-bottom.png");image.crop((0,y0,width,height)).save(q)
+  for n in ocr_tree(q).iter("node"):
+   if (n.get("text") or "").casefold()==text.casefold():
+    x,y,x2,y2=rect(n);click_box((x,y+y0,x2,y2+y0));return
+  time.sleep(.3)
  raise AssertionError("Actual bottom guide button not found "+text)
 def step(i):
  time.sleep(.8);p=capture(tag+f"-step-{i+1}")
