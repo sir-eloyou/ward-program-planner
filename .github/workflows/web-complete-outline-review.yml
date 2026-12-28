@@ -1,0 +1,40 @@
+name: Ward Planner complete canopy and centered footer web review (no deploy)
+on:
+  push:
+    branches: [review/web-complete-outline]
+    paths: ['qa/web-complete-outline/**','.github/workflows/web-complete-outline-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshot-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Recover exact pinned public source and prepare scoped review
+        run: python qa/web-complete-outline/patch.py
+      - name: Browser setup
+        run: |
+          python -m pip install --disable-pip-version-check playwright pillow
+          python -m playwright install --with-deps chromium webkit
+      - name: Actual responsive browser and offline proof
+        run: python qa/web-complete-outline/test.py
+      - name: Actual centered footer and preserved current APK proof
+        env:
+          WARD_WEB_BEFORE: ward-complete-web-review/before
+          WARD_WEB_AFTER: ward-complete-web-review/after
+          WARD_FOOTER_EVIDENCE: ward-complete-web-review/footer-evidence
+        run: python qa/web-complete-outline/footer-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-web-complete-outline-review
+          path: |
+            ward-complete-web-review/patch/
+            ward-complete-web-review/manifest.json
+            ward-complete-web-review/evidence/
+            ward-complete-web-review/footer-evidence/
