@@ -13,7 +13,7 @@ function render(filter=selectedFilter){return React.createElement(ProgramBrowser
 act(()=>{tree=create(render());});
 act(()=>host("View","ward-compact-programs").props.onLayout({nativeEvent:{layout:{width:358}}}));
 assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-compact-program-list").length,6);
-assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-program-view-segment").length,1);assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-program-filter-segment").length,1);
+assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-program-view-segment").length,1);for(const [v,label] of [["list","List"],["grid","Grid"],["calendar","Calendar"]]){const seg=host("Pressable","ward-program-view-"+v);assert.equal(seg.props.accessibilityLabel,label);assert.equal(seg.findAllByType("Text").length,0,"icon-only segment must retain a spoken label");}assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-program-filter-segment").length,1);
 assert.deepEqual(tree.root.findAllByType("Text").filter(x=>x.props.testID==="ward-program-attendance-count").slice(0,3).map(x=>x.props.children),["7","0","—"]);
 press("ward-program-filter-1");assert.ok(str().includes("0 programs"));press("ward-program-filter-2");assert.ok(str().includes("0 programs"));press("ward-program-filter-0");assert.ok(str().includes("24 programs"));
 press("ward-program-view-calendar");assert.ok(host("View","ward-month-browser"));assert.ok(host("TextInput","ward-program-search"));press("ward-program-view-list");assert.ok(!host("View","ward-month-browser"));

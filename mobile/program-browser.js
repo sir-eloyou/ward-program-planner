@@ -373,11 +373,12 @@ module.exports = function createProgramBrowser(React, RN) {
       h(Text,{style:[strong,{fontSize:15,flex:1,color:danger?"#b34d4d":ink}]},label)
     )));
   }
-  function Segment({label,icon,selected,testID,onPress,expand}){
+  function Segment({label,icon,selected,testID,onPress,expand,iconOnly=false}){
     return h(Pressable,{testID,accessibilityRole:"button",accessibilityLabel:label,accessibilityState:{selected},onPress,
-      style:({pressed})=>({flex:expand?1:undefined,flexShrink:1,minWidth:0,minHeight:44,borderRadius:7,paddingHorizontal:7,paddingVertical:7,
+      style:({pressed})=>({flex:expand?1:undefined,flexShrink:iconOnly?0:1,minWidth:iconOnly?44:0,minHeight:44,borderRadius:7,paddingHorizontal:7,paddingVertical:7,
+        borderWidth:1,borderColor:selected?edge:soft,
         backgroundColor:selected?white:soft,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:4,opacity:pressed ? .72 : 1})},
-      icon&&glyph(icon,16,selected?blue:ink),h(Text,{style:[strong,{fontSize:13,color:selected?blue:ink,textAlign:"center",flexShrink:1}]},label));
+      icon&&glyph(icon,iconOnly?21:16,selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:13,color:selected?blue:ink,textAlign:"center",flexShrink:1}]},label));
   }
   function ProgramBrowser({
     programs,
@@ -428,8 +429,8 @@ module.exports = function createProgramBrowser(React, RN) {
           h(TextInput,{testID:"ward-program-search",accessibilityLabel:L.query,value:query,onChangeText:v=>{setQuery(v);setPage(1);},placeholder:L.query,placeholderTextColor:muted,autoCorrect:false,returnKeyType:"search",style:[text,{flex:1,minWidth:0,minHeight:46,paddingVertical:8}]}),
           !!query&&h(Action,{testID:"ward-program-search-clear",label:L.clear,onPress:()=>{setQuery("");setPage(1);},style:{borderWidth:0}},"×")
         ),
-        h(View,{testID:"ward-program-view-segment",style:{flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,borderRadius:10,padding:3,gap:2}},
-          ["list","grid","calendar"].map(v=>h(Segment,{key:v,label:L[v],icon:{list:"list",grid:"grid",calendar:"calendar-days"}[v],selected:view===v,testID:"ward-program-view-"+v,expand:width<650||fontScale>1.2,onPress:()=>{setView(v);setPage(1);}}))
+        h(View,{testID:"ward-program-view-segment",style:{alignSelf:width>=650&&fontScale<=1.2?"center":"flex-start",flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,borderRadius:10,padding:3,gap:2}},
+          ["list","grid","calendar"].map(v=>h(Segment,{key:v,label:L[v],icon:{list:"list",grid:"grid",calendar:"calendar-days"}[v],selected:view===v,testID:"ward-program-view-"+v,iconOnly:true,expand:false,onPress:()=>{setView(v);setPage(1);}}))
         )
       ),
       h(View,{style:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:5}},
