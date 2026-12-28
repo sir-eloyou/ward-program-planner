@@ -1,0 +1,78 @@
+name: Publish approved Ward Planner v0.2.9 exact signed artifact
+on:
+  push:
+    branches: [release/v0.2.9-rn-preview.1-publish]
+    paths: ['.github/workflows/publish-native-v029-approved.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: sir-eloyou/ward-program-planner
+      TAG: v0.2.9-rn-preview.1
+      TARGET: 94b9a520b3d19270a007642ecc80717471535b81
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-native-v029-update-review-candidate
+          repository: sir-eloyou/ward-program-planner
+          run-id: 52218165293
+          github-token: ${{ github.token }}
+          path: out
+      - name: Verify the exact user-approved artifact before creating the prerelease
+        run: |
+          set -euo pipefail
+          cd out
+          sha256sum -c SHA256SUMS.txt
+          echo 'fdc21d5c5de0cfe61294218253692d8b24d0607b7ebb2ce99426d25404316466  Ward-Planner-React-Native.apk' | sha256sum -c -
+          echo '99521a470bbc22cf85c4cb4d26bbee95c6ef8f40bd36d37bd74ca02910a947e0  app-release.aab' | sha256sum -c -
+          echo 'ca419eb913ef0e5ec26696ca2036c7ab328e640fa2e0f47fedc8722c74703158  ward-planner-update.json' | sha256sum -c -
+          test "$(stat -c %s Ward-Planner-React-Native.apk)" = 66980726
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs Ward-Planner-React-Native.apk | grep -F 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c'
+          "$tools/aapt" dump badging Ward-Planner-React-Native.apk > verified-manifest.txt
+          grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='12' versionName='0.2.9'" verified-manifest.txt
+          grep 'native-code:' verified-manifest.txt
+          jarsigner -verify app-release.aab | grep -F 'jar verified'
+          jq -e '.schemaVersion==1 and .repository=="sir-eloyou/ward-program-planner" and .package=="com.angelocaringal.wardplanner.nativepreview" and .signerSha256=="fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" and .versionName=="0.2.9" and .versionCode==12 and .tag=="v0.2.9-rn-preview.1" and .apk.sha256=="fdc21d5c5de0cfe61294218253692d8b24d0607b7ebb2ce99426d25404316466" and .apk.size==66980726 and .apk.url=="https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.9-rn-preview.1/Ward-Planner-React-Native.apk" and .releaseUrl=="https://github.com/sir-eloyou/ward-program-planner/releases/tag/v0.2.9-rn-preview.1" and (.notes.en|length)==4' ward-planner-update.json
+      - name: Create only the approved prerelease as draft, validate uploaded assets and publish
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then echo "Release already exists; not overwriting"; exit 1; fi
+          if gh api "repos/$REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then echo "Tag already exists; not overwriting"; exit 1; fi
+          cat > /tmp/notes.md <<'EOF'
+          Android React Native preview 0.2.9 (build 12). This prerelease retains the existing native preview package and signing identity so installed programs remain available during upgrade.
+          
+          - Check for updates from Settings, see the exact installed version, and read What's New.
+          - User-initiated verified in-app APK download with progress, cancellation and Android's own installation confirmation. No silent installation.
+          - Redesigned Church Focus dashboard uses the original church artwork without cropping the steeple.
+          - Existing programs, templates, Bikol output, attendance, sharing, preview and Conduct retained.
+          
+          Tested signed universal APK on Android emulator at 320, 390 and 768 dp, including actual upgrade from 0.2.8 and a separate disposable older fixture reaching the real Android package installer using the exact public APK. Physical-device verification remains user's choice. Android may ask permission to install from this source. Back up any saved programs before updating. This is an unofficial preview, not a Play Store release.
+          
+          Source: 94b9a520b3d19270a007642ecc80717471535b81.
+          EOF
+          gh release create "$TAG" --repo "$REPO" --target "$TARGET" --title 'Ward Program Planner Android v0.2.9 (React Native preview)' --notes-file /tmp/notes.md --draft --prerelease out/Ward-Planner-React-Native.apk out/app-release.aab out/SHA256SUMS.txt out/ward-planner-update.json
+          gh api "repos/$REPO/releases/tags/$TAG" > /tmp/draft.json || gh release view "$TAG" --repo "$REPO" --json databaseId,tagName,isDraft,isPrerelease,assets > /tmp/draft-view.json
+          RELEASE_ID=$(gh release view "$TAG" --repo "$REPO" --json databaseId --jq .databaseId)
+          gh api "repos/$REPO/releases/$RELEASE_ID" > /tmp/draft.json
+          jq -e --arg tag "$TAG" --arg sha "$TARGET" '.draft==true and .prerelease==true and .tag_name==$tag and .target_commitish==$sha and (.assets|length)==4 and ([.assets[]|select(.name=="Ward-Planner-React-Native.apk" and .size==66980726 and .digest=="sha256:fdc21d5c5de0cfe61294218253692d8b24d0607b7ebb2ce99426d25404316466")]|length)==1 and ([.assets[]|select(.name=="app-release.aab" and .digest=="sha256:99521a470bbc22cf85c4cb4d26bbee95c6ef8f40bd36d37bd74ca02910a947e0")]|length)==1 and ([.assets[]|select(.name=="ward-planner-update.json" and .digest=="sha256:ca419eb913ef0e5ec26696ca2036c7ab328e640fa2e0f47fedc8722c74703158")]|length)==1' /tmp/draft.json
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease
+          gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha | grep -Fx "$TARGET"
+          gh api "repos/$REPO/releases/tags/$TAG" | jq -e '{id,tag_name,target_commitish,prerelease,draft,html_url,assets:[.assets[]|{id,name,size,digest,browser_download_url}]}'
+      - name: Verify the anonymous public release bytes and metadata
+        run: |
+          set -euo pipefail
+          mkdir anonymous
+          public="https://github.com/$REPO/releases/download/$TAG"
+          for item in Ward-Planner-React-Native.apk app-release.aab SHA256SUMS.txt ward-planner-update.json; do curl -fLsS --retry 3 "$public/$item" -o "anonymous/$item"; done
+          cd anonymous
+          sha256sum -c SHA256SUMS.txt
+          echo 'fdc21d5c5de0cfe61294218253692d8b24d0607b7ebb2ce99426d25404316466  Ward-Planner-React-Native.apk' | sha256sum -c -
+          echo 'ca419eb913ef0e5ec26696ca2036c7ab328e640fa2e0f47fedc8722c74703158  ward-planner-update.json' | sha256sum -c -
+          curl -fLsS "https://api.github.com/repos/$REPO/releases/tags/$TAG" | jq -e '.draft==false and .prerelease==true and (.assets|length)==4 and ([.assets[]|select(.name=="ward-planner-update.json" and .digest=="sha256:ca419eb913ef0e5ec26696ca2036c7ab328e640fa2e0f47fedc8722c74703158")]|length)==1'
+          echo 'PASS anonymous exact public release bytes + metadata, no prior release changed'
