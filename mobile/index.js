@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useContext, useRef } from "react";
 import { registerRootComponent } from "expo";
 import {
-  View,
-  Text,
-  Pressable,
-  TextInput,
-  ScrollView,
+  View as NativeView,
+  Text as NativeText,
+  Pressable as NativePressable,
+  TextInput as NativeTextInput,
+  Keyboard,
+  ScrollView as NativeScrollView,
   Modal,
-  Switch,
+  Switch as NativeSwitch,
   Image,
   Linking,
   Alert,
@@ -15,13 +16,15 @@ import {
   StatusBar,
   Share,
   useWindowDimensions,
-  ActivityIndicator,
+  useColorScheme,
+  ActivityIndicator as NativeActivityIndicator,
   AccessibilityInfo,
+  Animated,
   AppState,
   NativeModules,
   NativeEventEmitter,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView as NativeSafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { SvgXml } from "react-native-svg";
 
@@ -41,7 +44,19 @@ import { serializeDocument, offlineLink, secureProgramLink } from "./share-link"
 import { hourglassSvg } from "./countdown";
 import QR from "react-native-qrcode-svg";
 import { symbols, logo, original } from "./art";
+const {createAppearance,normalizeAppearance,resolveAppearance,color:appearanceColor,PALETTE:appearancePalette}=require("./appearance.cjs");
+const {ThemeContext,PaintScope,AppearancePanel,View,Text,Pressable,TextInput,ScrollView,SafeAreaView,Switch,ActivityIndicator}=createAppearance(React,{
+  View:NativeView,Text:NativeText,Pressable:NativePressable,TextInput:NativeTextInput,ScrollView:NativeScrollView,
+  SafeAreaView:NativeSafeAreaView,Switch:NativeSwitch,ActivityIndicator:NativeActivityIndicator,
+});
+const {ProgramBrowser,MonthBrowser}=require("./program-browser")(React,{View,Text,TextInput,Pressable,Modal,ScrollView,useWindowDimensions});
 const UpdateCheck=require("./update-check.cjs");
+const GuidedTour=require("./guided-tour.cjs");
+const TourContext=React.createContext(null);
+function usePlannerDimensions(){
+  const dimensions=useWindowDimensions(),tour=useContext(TourContext);
+  return tour?.viewportWidth?{...dimensions,width:tour.viewportWidth}:dimensions;
+}
 const InstalledNotes=require("./update-notes.json");
 const UPDATE_RUNTIME=UpdateCheck.runtimeCurrent(Application);
 const navy = "#153650",
@@ -443,13 +458,13 @@ function Lang({ value, label, onSelect }) {
   );
 }
 function Glyph({ name, size = 18, color }) {
-  const night = useContext(Night);
+  const night = useContext(Night),theme=useContext(ThemeContext);
   return (
     <SvgXml
       width={size}
       height={size}
       xml={symbols[name]}
-      color={color || (night ? "white" : blue)}
+      color={theme.paint?appearanceColor(color||blue):color || (night ? "white" : blue)}
     />
   );
 }
@@ -457,17 +472,36 @@ const icon = (name) =>
   Object.assign((props) => <Glyph {...props} name={name} />, { glyph: name });
 function Input(p) {
   const [focused, focus] = useState(false);
+  const submitDirectory=useContext(Submit);
   const inputRef=useRef(null);
-  const revealSearch=()=>{
-    focus(true);
-    if(p.type!=="search")return;
-    // Android keyboard resize can otherwise leave the focused hymn search
-    // field below the visible viewport. Bring it into the scroll view without
-    // forcing focus or altering the user's query.
-    setTimeout(()=>{
+  const revealTimer=useRef(null),latestSearchProps=useRef(p);
+  latestSearchProps.current=p;
+  const revealFocusedSearch=()=>{
+    clearTimeout(revealTimer.current);
+    revealTimer.current=setTimeout(()=>{
+      if(!inputRef.current?.isFocused?.())return;
       const inner=root?.getInnerViewNode?.();
       if(inner!=null)inputRef.current?.measureLayout?.(inner,(_x,y)=>root?.scrollTo({y:Math.max(0,y-64),animated:true}),()=>{});
     },180);
+  };
+  // Android Back can hide the IME while leaving the search input focused.
+  // When a picker changes the edition and the same input is tapped again,
+  // onFocus need not fire a second time. Reveal on actual keyboard show too.
+  useEffect(()=>{
+    if(p.type!=="search")return;
+    const subscription=Keyboard?.addListener?.("keyboardDidShow",()=>{
+      if(inputRef.current?.isFocused?.()){
+        focus(true);
+        latestSearchProps.current.onFocus?.();
+        revealFocusedSearch();
+      }
+    });
+    return()=>{subscription?.remove();clearTimeout(revealTimer.current)};
+  },[p.type]);
+  const revealSearch=()=>{
+    focus(true);
+    p.onFocus?.();
+    if(p.type==="search")revealFocusedSearch();
   };
   const change = (value, checked) =>
     p.onChange?.({
@@ -538,7 +572,8 @@ function Input(p) {
         multiline={area}
         editable={!p.readOnly}
         onFocus={revealSearch}
-        onBlur={() => setTimeout(() => focus(false), 180)}
+        onBlur={() => {setTimeout(() => focus(false), 180);p.onBlur?.()}}
+        onSubmitEditing={p["data-directory-input"]?()=>submitDirectory?.({preventDefault(){}}):undefined}
         onChangeText={(v) => change(num ? v.replace(/[^0-9]/g, "") : v)}
         keyboardType={num ? "numeric" : "default"}
         autoCorrect={p.type === "search" ? false : undefined}
@@ -655,7 +690,7 @@ function mix(items, style, parent, extra = {}) {
 // callbacks and language state; the compact menu merely exposes them.
 function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",closeLabel="Close menu"}) {
   const [brand,nav,tools]=items;
-  const {width,height,fontScale=1}=useWindowDimensions();
+  const {width,height,fontScale=1}=usePlannerDimensions();
   const insets=useSafeAreaInsets?.()||{top:0,bottom:0};
   const [headerHeight,setHeaderHeight]=useState(56);
   const menuTop=Math.min(Math.max(0,height-145),Math.ceil((insets.top||0)+Math.max(headerHeight,56)+4));
@@ -708,7 +743,7 @@ function FooterGlyph({name,color=blue,size=21}){
   return <View accessible={false} importantForAccessibility="no-hide-descendants"><SvgXml width={size} height={size} xml={xml}/></View>
 }
 function NativeFooter({items,feedbackLabel="Questions or suggestions?"}){
-  const {width}=useWindowDimensions(),night=useContext(Night);
+  const {width}=usePlannerDimensions(),night=useContext(Night);
   const contact=items.find(x=>x?.props?.className==="planner-footer-contact"),parts=children(contact?.props?.children);
   const originalPrivacy=textOf(parts[0]);
   const privacy=originalPrivacy==="Stored on this device · Unofficial planning tool"?"Stored locally · Unofficial app":originalPrivacy;
@@ -737,8 +772,21 @@ function NativeFooter({items,feedbackLabel="Questions or suggestions?"}){
 // exact mountain/chapel skyline. The card owns the only outer clipping.
 const HERO_FOCUS_WIDTH=1372,HERO_SOURCE_HEIGHT=778;
 function Hero({ items }) {
-  const {width,fontScale=1}=useWindowDimensions(),
+  const {width,fontScale=1}=usePlannerDimensions(),
     stacked=width<680||fontScale>1.2;
+  const theme=useContext(ThemeContext);
+  if(theme.paint)return <View testID="ward-home-hero" style={{width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:appearancePalette.hero}}>
+    <View testID="ward-hero-copy" style={{width:"100%",paddingHorizontal:20,paddingTop:20,paddingBottom:16,alignItems:"flex-start",gap:8}}>
+      <View style={row}><Glyph name="calendar-days" size={16} color={appearancePalette.gold}/><Text style={[base,{fontFamily:"SourceBold",color:appearancePalette.gold,letterSpacing:.7,fontSize:11}]}>{textOf(items[0]).toUpperCase()}</Text></View>
+      <Text accessibilityRole="header" style={[heading,{width:"100%",fontSize:stacked?31:33,letterSpacing:-1.65,lineHeight:stacked?44:46,marginTop:4}]}>{textOf(items[1])}</Text>
+      <Text style={[base,{width:"100%",lineHeight:22,color:appearancePalette.muted,marginBottom:5}]}>{textOf(items[2])}</Text>
+      <TourTarget target="new">{items[3]}</TourTarget>
+    </View>
+    <View testID="ward-hero-dark-artwork" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={{width:"100%",alignSelf:"stretch",aspectRatio:1372/778,flexShrink:0,overflow:"hidden"}}>
+      <SvgXml xml={require("./theme-landscape-dark.cjs").replace(/<title>[\s\S]*?<\/title>/,"")} width="100%" height="100%"/>
+    </View>
+  </View>;
   return <View testID="ward-home-hero" style={{
     width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:"#fff6e7",
     flexDirection:"column",alignItems:"stretch",
@@ -767,7 +815,7 @@ function Hero({ items }) {
         </Text>
       </View>
       <View testID="ward-hero-action" style={{alignSelf:stacked?"flex-start":"center",maxWidth:stacked?"100%":"38%",flexShrink:0}}>
-        {items[3]}
+        <TourTarget target="new">{items[3]}</TourTarget>
       </View>
     </View>
     <View testID="ward-hero-artwork" accessible={false}
@@ -784,7 +832,7 @@ function Hero({ items }) {
   </View>;
 }
 function Tiles({ items }) {
-  const {width:w,fontScale} = useWindowDimensions(),
+  const {width:w,fontScale} = usePlannerDimensions(),
     cols = fontScale > 1.45 && w < 450 ? 1 : w > 1000 ? 5 : w >= 720 ? 3 : 2;
   const [width, set] = useState(w - (w <= 360 ? 20 : 28));
   return (
@@ -897,7 +945,7 @@ Picker.Item = () => null;
 // Conduct button or percentage-basis Yoga wrapping. A measured first row
 // gives the full-width second action the same natural height.
 function WorkspaceToolbar({items,txt}) {
-  const {fontScale=1}=useWindowDimensions();
+  const {fontScale=1}=usePlannerDimensions();
   const nav=children(items[0]?.props?.children),tabs=children(items[1]?.props?.children);
   return <View testID="ward-workspace-toolbar" style={{width:"100%",gap:12}}>
     <View testID="ward-workspace-top" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
@@ -921,7 +969,7 @@ function PreviewControls({items,txt}) {
 // All six controls are relevant to every printable output (Script, Agenda,
 // Handout). Keep them outside the actual paper article/print markup.
 function PreviewTools({program,save,t,langs,language,setLanguage,paperSize,setPaperSize,half,setHalf,share,print}) {
-  const {width,fontScale=1}=useWindowDimensions();
+  const {width,fontScale=1}=usePlannerDimensions();
   const [designOpen,setDesignOpen]=useState(false);
   const columns=width>=680&&fontScale<=1.15?6:width<350||fontScale>1.2?2:3;
   const height=fontScale>1.2?60:50;
@@ -965,7 +1013,7 @@ function PreviewActions({items,txt}) {
   </View>;
 }
 function CalendarWeekGrid({items,txt}) {
-  const {width,fontScale=1}=useWindowDimensions();
+  const {width,fontScale=1}=usePlannerDimensions();
   const columns=width>=720&&fontScale<=1.25?7:3;
   const rows=[];
   for(let i=0;i<items.length;i+=columns)rows.push(items.slice(i,i+columns));
@@ -990,7 +1038,7 @@ function WeekNavigation({items,txt}) {
 // Keep the filtered attendance aggregate read-only. 0 is a recorded count;
 // a blank/missing value is not. Empty filters have a zero-width progress bar.
 function AttendanceSummary({stats,t}) {
-  const {width,fontScale=1}=useWindowDimensions();
+  const {width,fontScale=1}=usePlannerDimensions();
   const wide=width>=680&&fontScale<=1.2;
   const {headcount,recorded,total,unrecorded,ratio}=stats;
   const percent=Math.round(Math.max(0,Math.min(1,ratio))*100);
@@ -1032,7 +1080,7 @@ function ProgramListToolbar({items,txt}) {
 }
 
 function ProgramEntryCard({items,txt}) {
-  const {width,fontScale=1}=useWindowDimensions(),night=useContext(Night);
+  const {width,fontScale=1}=usePlannerDimensions(),night=useContext(Night);
   const compact=width<=375||fontScale>1.2,controls=children(items[2]?.props?.children),date=children(items[0]?.props?.children),description=children(items[1]?.props?.children),meta=children(description[1]?.props?.children);
   const clock=meta.findIndex(x=>x?.type?.glyph==="clock"),weekday=clock>=0?textOf(meta.slice(0,clock)).trim():"",time=clock>=0?textOf(meta[clock+1]).trim():"",ward=clock>=0?textOf(meta.slice(clock+2)).trim().replace(/^·\s*/,""):"";
   const [hours,minutes]=time.split(":");const humanTime=/^\d{1,2}$/.test(hours||"")&&/^\d{2}$/.test(minutes||"")?String((Number(hours)%12)||12).padStart(2,"0")+":"+minutes+(Number(hours)<12?" AM":" PM"):time;
@@ -1065,7 +1113,7 @@ function ProgramEntryCard({items,txt}) {
 // Native Conduct chrome: keep fullscreen reachable at the very top; never
 // squeeze a timed live screen into Yoga's wrapping generic web bar.
 function LiveConductToolbar({items,txt}) {
-  const {width,fontScale=1}=useWindowDimensions();
+  const {width,fontScale=1}=usePlannerDimensions();
   const compact=width<360||fontScale>1.2;
   const actions=children(items[2]?.props?.children);
   const slot=Math.min(56,Math.max(48,Math.ceil(48*fontScale)));
@@ -1082,7 +1130,7 @@ function LiveConductToolbar({items,txt}) {
 // Countdown presentation only. The original planner owns timer state,
 // wall-clock arithmetic, elapsed time, end time and the Reset callback.
 function LiveCountdown({clock,elapsed,remaining,remainingMs,durationMs,elapsedMs,label,endLabel,endTime,resetLabel,reset}) {
-  const night=useContext(Night),{width,fontScale=1}=useWindowDimensions();
+  const night=useContext(Night),{width,fontScale=1}=usePlannerDimensions();
   const compact=width<360||fontScale>1.2;
   const [reduced,setReduced]=useState(true),[active,setActive]=useState(AppState?.currentState!=="background"&&AppState?.currentState!=="inactive");
   useEffect(()=>{
@@ -1126,12 +1174,87 @@ function LiveSurface({night,children}) {
   useEffect(()=>()=>setMode(null),[setMode]);
   return <Night.Provider value={night}>{children}</Night.Provider>;
 }
+// Keep the popover in the root native viewport, not as an absolute child of
+// the short search anchor. Android otherwise clips accessibility/touch bounds
+// to the anchor even while overflow is drawn on screen.
+const HymnOverlay=React.createContext(null);
+const hymnPlacement=require("./hymn-overlay.cjs");
+function HymnOverlayProvider({children:content}){
+  const surface=useRef(null),active=useRef(null),keyboardTop=useRef(null),frame=useRef(null);
+  const [shown,setShown]=useState(null);
+  const refresh=()=>{
+    if(frame.current!=null)return;
+    frame.current=setTimeout(()=>{
+      frame.current=null;
+      const entry=active.current;
+      if(!entry){setShown(null);return}
+      const rootView=surface.current,anchor=entry.anchor.current;
+      if(!rootView?.measureInWindow||!anchor?.measureInWindow)return;
+      rootView.measureInWindow((rx,ry,rw,rh)=>{
+        if(active.current!==entry)return;
+        anchor.measureInWindow((x,y,w,h)=>{
+          if(active.current!==entry)return;
+          const position=hymnPlacement({x:rx,y:ry,width:rw,height:rh},{x,y,width:w,height:h},keyboardTop.current);
+          if(!position){setShown(null);return}
+          setShown({...entry,position});
+        });
+      });
+    },32)
+  };
+  const api=useRef(null);
+  if(!api.current)api.current={
+    show(entry){active.current=entry;refresh()},
+    clear(id){if(active.current?.id===id){active.current=null;setShown(null)}},
+    refresh
+  };
+  useEffect(()=>{
+    const show=Keyboard?.addListener?.("keyboardDidShow",event=>{keyboardTop.current=event.endCoordinates.screenY;refresh()});
+    const hide=Keyboard?.addListener?.("keyboardDidHide",()=>{keyboardTop.current=null;refresh()});
+    return()=>{show?.remove();hide?.remove();clearTimeout(frame.current);active.current=null};
+  },[]);
+  return <HymnOverlay.Provider value={api.current}>
+    <View ref={surface} collapsable={false} style={{flex:1,position:"relative"}} onLayout={refresh}>
+      {content}
+      {shown&&<View pointerEvents="box-none" style={{position:"absolute",top:0,right:0,bottom:0,left:0,zIndex:1000,elevation:18}}>
+        <View accessibilityLabel="Hymn suggestions" style={{position:"absolute",left:shown.position.left,top:shown.position.top,width:shown.position.width,maxHeight:shown.position.height,overflow:"hidden",borderColor:border,borderWidth:1,borderRadius:10,backgroundColor:shown.night?"#192c3d":"white",elevation:10}}>
+          <Night.Provider value={shown.night}>
+            <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled style={{flexGrow:0,maxHeight:shown.position.height}} contentContainerStyle={{padding:8,gap:5}}>
+              {mix(children(shown.result.props.children),shown.txt,"hymn-floating-results")}
+            </ScrollView>
+          </Night.Provider>
+        </View>
+      </View>}
+    </View>
+  </HymnOverlay.Provider>;
+}
+function PlannerScrollView({children:content,...props}){
+  const popup=useContext(HymnOverlay);
+  return <ScrollView {...props} ref={r=>{root=r}} scrollEventThrottle={32} onScroll={()=>popup?.refresh()}>{content}</ScrollView>;
+}
+function NativeHymnSearch({items,txt}){
+  const popup=useContext(HymnOverlay),ref=useRef(null),id=useRef(Symbol("hymn-popup")),night=useContext(Night);
+  const result=items.find(x=>String(x?.props?.className||"").startsWith("hymn-floating-results"));
+  const input=items.find(x=>x?.props?.tag==="input");
+  useEffect(()=>{
+    if(!popup)return;
+    if(result)popup.show({id:id.current,anchor:ref,result,txt,night});
+    else popup.clear(id.current);
+    return()=>popup.clear(id.current);
+  },[popup,result,night]);
+  return <View ref={ref} collapsable={false} onLayout={()=>popup?.refresh()} style={{position:"relative"}}>
+    {mix([input].filter(Boolean),txt,"hymn-search-anchor")}
+  </View>;
+}
 function Host(p) {
+  if(p["data-tour-target"])return <TourTarget target={p["data-tour-target"]}><HostContent {...p}/></TourTarget>;
+  return <HostContent {...p}/>;
+}
+function HostContent(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
     {mode:liveMode}=useContext(LiveLayout),
     submit = useContext(Submit),
-    { width, fontScale = 1 } = useWindowDimensions();
+    { width, fontScale = 1 } = usePlannerDimensions();
   const items = children(raw),
     cls = c.split(" "),
     color = night ? "#f4f7fa" : ink,
@@ -1142,7 +1265,7 @@ function Host(p) {
     return <Header items={children(items[0].props.children)} activeIndex={items[0].props["data-native-current-route"]} menuLabel={items[0].props["data-native-menu-label"]} navLabel={items[0].props["data-native-nav-label"]} closeLabel={items[0].props["data-native-close-label"]}/>;
   if(tag==="footer")return <NativeFooter items={items} feedbackLabel={p["data-native-feedback"]}/>;
   if (c === "hero") return <Hero items={items} />;
-  if (c === "cards") return <Tiles items={items} />;
+  if (c === "cards") return <TourTarget target="template"><Tiles items={items} /></TourTarget>;
   if(c==="live-toolbar")return <LiveConductToolbar items={items} txt={txt}/>;
 
   if(c==="workspace-toolbar")return <WorkspaceToolbar items={items} txt={txt}/>;
@@ -1183,6 +1306,7 @@ function Host(p) {
       </View>)}
     </View>;
   }
+  if(c==="hymn-search-anchor")return <NativeHymnSearch items={items} txt={txt}/>;
   if (tag === "input" || tag === "textarea") return <Input {...p} />;
   if (tag === "select")
     return (
@@ -1308,7 +1432,7 @@ function Host(p) {
       <Pressable
         accessibilityLabel={label}
         accessibilityRole={tag === "a" ? "link" : "button"}
-        accessibilityState={{disabled:!!p.disabled,selected: active || p["aria-pressed"]===true}}
+        accessibilityState={{disabled:!!p.disabled,selected: active || p["aria-pressed"]===true,...(typeof p["aria-expanded"]==="boolean"?{expanded:p["aria-expanded"]}:{})}}
         disabled={p.disabled}
         onPress={run}
         style={({ pressed }) => [
@@ -1331,6 +1455,10 @@ function Host(p) {
           c === "outline" && { borderWidth: 1, borderColor: border },
           parent === "week" && { flexGrow:1,width:"100%",minWidth:0,minHeight:fontScale>1.25?100:84,alignSelf:"stretch",borderWidth:1,borderColor:p["aria-pressed"]?blue:border,backgroundColor:p["aria-pressed"]?"#e7f1fb":"white",paddingHorizontal:4 },
           parent === "desc" && {justifyContent:"flex-start",paddingHorizontal:0},
+          c==="directory-name"&&{flexGrow:1,minWidth:0,justifyContent:"flex-start",borderWidth:0,paddingHorizontal:8},
+          c==="directory-name-action"&&{flexGrow:0,flexShrink:0,minWidth:48,minHeight:48,borderWidth:0,backgroundColor:"transparent",paddingHorizontal:10,paddingVertical:10},
+          c==="directory-history-toggle"&&{width:"100%",justifyContent:"space-between",borderWidth:0,paddingHorizontal:6},
+          c==="directory-history-entry"&&{width:"100%",justifyContent:"flex-start",borderWidth:1,borderColor:border},
           c === "hymnResult" && { flexDirection:"column",alignItems:"flex-start",borderWidth:1,borderColor:border,padding:12,marginVertical:2, width:"100%"},
           c === "event" && { justifyContent:"flex-start",backgroundColor:"#e7f1fb",width:"100%" },
           nav && {
@@ -1376,7 +1504,7 @@ function Host(p) {
   if (tag === "form")
     return (
       <Submit.Provider value={p.onSubmit}>
-        <View style={row}>{mix(items, txt, "form")}</View>
+        <View style={c==='directory-search'?{...row,flexWrap:fontScale>1.25?'wrap':'nowrap',alignItems:'center',gap:6}:row}>{mix(items, txt, c==='directory-search'?'directory-search':'form')}</View>
       </Submit.Provider>
     );
   if (tag === "label") {
@@ -1451,6 +1579,16 @@ function Host(p) {
     c === "timer" && { justifyContent:"center",gap:6 },
     c === "attendance-overview" && { gap:6 },
     c === "results" && { gap:8 },
+    cls.includes("compact-directory")&&{minHeight:0,flexGrow:0,alignSelf:"stretch",gap:8,padding:12},
+    c==="directoryGrid"&&{flexDirection:"column",alignItems:"stretch",minHeight:0,flexGrow:0,gap:8},
+    c==="directory-names"&&{minHeight:0,gap:4},
+    c==="directory-row"&&{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8,borderBottomColor:border,borderBottomWidth:1,minHeight:56,paddingVertical:4},
+    c==="directory-history"&&{minHeight:0,flexGrow:0,gap:4,paddingTop:4},
+    c==="directory-history-list"&&{minHeight:0,gap:4},
+    cls.includes("compact-hymn-picker")&&{overflow:"visible",zIndex:20,gap:8},
+    c==="hymn-selected"&&{borderRadius:8,borderWidth:1,borderColor:border,padding:8,gap:3},
+    c==="hymn-other-fields"&&{gap:8},
+    cls.includes("programItem")&&{overflow:"visible"},
     c === "reading" && { width:"100%" },
     tag === "footer" && { padding: 15, marginTop: 24, alignItems: "center" },
     c === "planner-footer-contact" && { alignItems: "center" },
@@ -1557,7 +1695,7 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
     ys = useRef([]),
     initial = useRef(pos),
     active = useRef(pos);
-  const {height:viewportHeight,width:viewportWidth,fontScale=1}=useWindowDimensions();
+  const {height:viewportHeight,width:viewportWidth,fontScale=1}=usePlannerDimensions();
   const compactToolbar=viewportWidth<380||fontScale>1.15;
   const scrollW=Math.min(124,Math.max(82,Math.round(viewportWidth*.20))), sectionsW=Math.min(132,Math.max(96,Math.round(viewportWidth*.24)));
   const height = Math.max(180, viewportHeight * (viewportWidth < 400 ? 0.48 : 0.55));
@@ -1683,7 +1821,7 @@ function Paper({ children, program }) {
     night = useContext(Night),
     corner = frame ? corners[frame] : original;
   return (
-    <View
+    <PaintScope paint={false}><View
       style={[
         box,
         {
@@ -1727,7 +1865,7 @@ function Paper({ children, program }) {
           </View>
         ))}
       {children}
-    </View>
+    </View></PaintScope>
   );
 }
 function Design({ program, save, t, expanded, hideTrigger=false }) {
@@ -1933,7 +2071,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
   const active = useRef(false), code = useRef(),
     doc = makeDoc(script, lang),
     key = JSON.stringify(doc);
-  const {width,fontScale}=useWindowDimensions();
+  const {width,fontScale}=usePlannerDimensions();
   const single=width<355||fontScale>1.2;
   const actionLayout={flexGrow:1,flexBasis:single?"100%":"46%",minWidth:0};
   let raw,full="";
@@ -2098,11 +2236,15 @@ const doc = {
   },
 };
 const runtime = {
-  LiveCountdown,
+  TourReplay,
+  LiveCountdown:props=><TourTarget target="timer"><LiveCountdown {...props}/></TourTarget>,
   UpdatePanel,
   Design,
-  PreviewTools,
+  PreviewTools:props=><TourTarget target="share"><PreviewTools {...props}/></TourTarget>,
   AttendanceSummary,
+  AppearancePanel,
+  ProgramBrowser,
+  MonthBrowser,
   styleOf,
   React,
   jsx: { jsx, jsxs: jsx, Fragment: React.Fragment },
@@ -2155,6 +2297,138 @@ const runtime = {
     ),
 };
 const { Planner, Advisory, initial } = require("./planner")(runtime);
+const TourReplayContext=React.createContext(null);
+function TourReplay({locale}){
+  const start=useContext(TourReplayContext);
+  if(!start)return null;
+  return <View style={box}>
+    <Text style={[base,{fontFamily:"SourceBold"}]}>{GuidedTour.copy(["Guided tour","Gabay sa paggamit","Giya sa paggamit","Giya sa paggamit"],locale)}</Text>
+    <Action label={GuidedTour.copy(["Replay guided tour","Ulitin ang guided tour","Balika ang guided tour","Uliton an guided tour"],locale)} outline glyph="play" onPress={start}/>
+  </View>;
+}
+const noop=()=>{};
+const {Planner:PracticePlanner}=require("./planner")({
+  ...runtime,TourReplay:()=>null,UpdatePanel:()=>null,
+  S:{table:()=>({put:async()=>{}})},back:noop,navigate:noop,top:noop,
+  editScript:noop,location:{reload:noop},document:{documentElement:{requestFullscreen:noop},exitFullscreen:noop},
+  navigator:{clipboard:{writeText:async()=>{}},share:async()=>{},wakeLock:{request:async()=>({release:noop})}},
+  alert:noop,confirm:async()=>false,prompt:async()=>null,dl:()=>null,Sa:()=>null,print:async()=>{},
+});
+function TourTarget({target,children}){
+  const tour=useContext(TourContext),ref=useRef(null);
+  useEffect(()=>{
+    if(tour?.target!==target)return;
+    let active=true;
+    const timer=setTimeout(()=>{
+      if(active)tour.reveal(ref.current);
+    },350);
+    return()=>{active=false;clearTimeout(timer)};
+  },[tour?.target,target]);
+  if(tour?.target!==target)return children;
+  return <View ref={ref} collapsable={false} testID={"ward-tour-highlight-"+target}
+    onLayout={()=>tour.reveal(ref.current)}
+    style={{borderWidth:3,borderColor:"#ae7b25",borderRadius:12,padding:5,backgroundColor:"#fff8df"}}>
+    <Text style={[base,{fontSize:12,color:"#72501b",fontFamily:"SourceBold"}]}>{tour.targetLabel}</Text>
+    {children}
+  </View>;
+}
+// Use the original brand chapel linework, without the square or a halo.
+const welcomeChapel=logo.replace(/<rect[^>]*\/>/g,"");
+function TourOffer({locale,begin,skip}){
+  const t=values=>GuidedTour.copy(values,locale);
+  const {width,height,fontScale=1}=useWindowDimensions();
+  const compact=height<520,iconSize=compact?Math.max(60,Math.min(88,Math.round(height*.19))):106;
+  const canAnimate=typeof Animated?.Value==="function"&&typeof Animated?.sequence==="function";
+  const mark=useRef(canAnimate?new Animated.Value(0):null).current;
+  const content=useRef(canAnimate?new Animated.Value(0):null).current;
+  useEffect(()=>{
+    if(!canAnimate)return;
+    return GuidedTour.animateWelcome(Animated,AccessibilityInfo,mark,content);
+  },[]);
+  const MotionView=canAnimate&&Animated.View?Animated.View:View;
+  const markStyle=canAnimate?{opacity:mark,transform:[{scale:mark.interpolate({inputRange:[0,1],outputRange:[.92,1]})}]}:{};
+  
+  const title=t(["Welcome to Ward Planner","Maligayang pagdating sa Ward Planner","Maayong pag-abot sa Ward Planner","Welcome sa Ward Planner"]);
+  const start=t(["Start tour","Simulan ang tour","Sugdi ang tour","Simulan an tour"]);
+  const skipTitle=t(["Skip for now","Laktawan muna","Laktawi una","Laktawan muna"]);
+  return <ScrollView testID="ward-tour-offer" style={{flex:1,backgroundColor:navy}} keyboardShouldPersistTaps="handled"
+    contentContainerStyle={{flexGrow:1,justifyContent:"center",alignItems:"center",paddingHorizontal:22,paddingVertical:compact?10:24}}>
+    <View testID="ward-welcome-content" style={{width:"100%",maxWidth:compact?620:460,minWidth:0,alignItems:"center",gap:compact?6:12}}>
+      <MotionView testID="ward-welcome-logo" accessible={false} importantForAccessibility="no-hide-descendants" style={markStyle}>
+        <SvgXml xml={welcomeChapel} width={iconSize} height={iconSize}/>
+      </MotionView>
+      <View testID="ward-welcome-actions" style={{width:"100%",alignItems:"center",flexShrink:0,gap:compact?5:10}}>
+        <Text style={[base,{color:"#f5d492",fontFamily:"SourceBold",fontSize:13,letterSpacing:.7,textAlign:"center",flexShrink:0}]}>WARD PLANNER</Text>
+        <Text accessibilityRole="header" style={[heading,{color:"#f7f9fa",fontSize:compact?23:27,textAlign:"center",flexShrink:0,lineHeight:compact?31:36}]}>{title}</Text>
+        <Text style={[base,{color:"#dce9f1",fontSize:compact?15:18,textAlign:"center",flexShrink:0}]}>{t(["Learn the essentials in six quick steps.","Alamin ang mga pangunahing gamit sa anim na hakbang.","Kat-oni ang unom ka importanteng lakang.","Aramon an unom na mahalagang lakang."])}</Text>
+        <Text style={[base,{color:"#dce9f1",fontSize:14,textAlign:"center",flexShrink:0}]}>{t(["Use a practice program. Your real records stay unchanged.","Halimbawang programa lamang. Hindi magbabago ang iyong tunay na tala.","Pananglitan nga programa lamang. Dili mausab ang imong tinuod nga rekord.","Halimbawang programa sana. Dai mababago an saimong tunay na rekord."])}</Text>
+        <Pressable testID="ward-welcome-start" accessibilityRole="button" accessibilityLabel={start} onPress={begin}
+          style={({pressed})=>[primary,{width:"100%",maxWidth:340,minHeight:50,marginTop:compact?3:10,backgroundColor:"#f5d492",opacity:pressed?.8:1}]}>
+          <Text style={[base,{fontFamily:"SourceBold",fontSize:18,color:navy,textAlign:"center",flexShrink:0}]}>{start}</Text>
+        </Pressable>
+        <Pressable testID="ward-welcome-skip" accessibilityRole="button" accessibilityLabel={skipTitle} onPress={skip}
+          style={({pressed})=>({minHeight:48,paddingHorizontal:16,paddingVertical:8,justifyContent:"center",opacity:pressed?.7:1})}>
+          <Text style={[base,{fontFamily:"SourceSemibold",color:"#f7f9fa",fontSize:16,textAlign:"center",flexShrink:0}]}>{skipTitle}</Text>
+        </Pressable>
+        <Text testID="ward-welcome-advisory" style={[base,{color:"#dce9f1",fontSize:12,textAlign:"center",flexShrink:0,maxWidth:460}]}>
+          {t(["Independent, unofficial app. Not affiliated with, endorsed by, or an official app of The Church of Jesus Christ of Latter-day Saints.","Malaya at di-opisyal na app. Hindi kaanib, inendorso, o opisyal na app ng Ang Simbahan ni Jesucristo ng mga Banal sa mga Huling Araw.","Independente ug dili opisyal nga app. Dili kauban, giendorso, o opisyal nga app sa Ang Simbahan ni Jesukristo sa mga Santos sa Ulahing mga Adlaw.","Independente asin dai opisyal na app. Dai kaanib, inendorso, o opisyal na app kan The Church of Jesus Christ of Latter-day Saints."])}
+        </Text>
+      </View>
+    </View>
+  </ScrollView>;
+}
+function TourScreen({locale,step,onNext,onBack,onFinish}){
+  const t=values=>GuidedTour.copy(values,locale),info=GuidedTour.steps[step];
+  const practice=useRef(null),scroller=useRef(null),viewport=useRef(null),offset=useRef(0),previousStep=useRef(step);
+  if(previousStep.current!==step){previousStep.current=step;offset.current=0;}
+  if(!practice.current)practice.current=GuidedTour.example(initial,locale);
+  const {width,height}=useWindowDimensions();
+  const sideBySide=width>=650&&width>height;
+  const instructionsWidth=sideBySide?Math.min(380,Math.round(width*.42)):0;
+  const sampleWidth=width-instructionsWidth;
+  function reveal(target){
+    if(!target?.measureInWindow||!viewport.current?.measureInWindow)return;
+    target.measureInWindow((x,y,w,h)=>viewport.current?.measureInWindow((vx,vy,vw,vh)=>{
+      if(h>0&&(y<vy+10||y+h>vy+vh-6)){
+        scroller.current?.scrollTo({y:Math.max(0,offset.current+y-vy-12),animated:false});
+      }
+    }));
+  }
+  return <View testID="ward-guided-tour" style={{flex:1,backgroundColor:paper}}>
+    <View style={{backgroundColor:navy,padding:10,gap:sideBySide?8:4,flexDirection:sideBySide?"row":"column",alignItems:sideBySide?"center":"stretch",flexWrap:sideBySide?"wrap":"nowrap"}}>
+      <Text accessibilityRole="header" style={[heading,{color:"white",fontSize:20}]}>{t(["Guided tour","Gabay sa paggamit","Giya sa paggamit","Giya sa paggamit"])}</Text>
+      <Text style={[base,{color:"white",fontSize:14,flexShrink:1}]}>{(step+1)+" / "+GuidedTour.steps.length+" · "+t(["Practice only · no saved changes","Halimbawa lamang · walang mase-save","Praktis lamang · walay i-save","Praktis sana · mayo nin ma-save"])}</Text>
+      {!sideBySide&&<Text style={[base,{color:"#e4edf2",fontSize:13}]}>{t(["Use Next to explore the highlighted controls.","Gamitin ang Susunod upang makita ang mga naka-highlight na control.","Gamita ang Sunod aron makita ang mga control.","Gamita an Sunod para mahiling an mga control."])}</Text>}
+    </View>
+    <View testID="ward-tour-layout" style={{flex:1,minHeight:0,flexDirection:sideBySide?"row":"column"}}>
+    <View ref={viewport} testID="ward-tour-sample" collapsable={false} style={{flex:1,minHeight:0,minWidth:0}}>
+      <ScrollView ref={scroller} key={step} onScroll={e=>{offset.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={16}
+        keyboardShouldPersistTaps="never" removeClippedSubviews={false} contentContainerStyle={{paddingBottom:24}}>
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <TourContext.Provider value={{target:info.target,reveal,viewportWidth:sampleWidth,targetLabel:t(["Look here","Tingnan dito","Tan-awa dinhi","Hilingon digdi"])}}>
+            <LiveLayout.Provider value={{mode:null,setMode:noop}}>
+              <PracticePlanner key={step} data={practice.current} tourRoute={info.route}/>
+            </LiveLayout.Provider>
+          </TourContext.Provider>
+        </View>
+      </ScrollView>
+    </View>
+    <View testID="ward-tour-instructions" style={{backgroundColor:"white",borderTopWidth:sideBySide?0:2,borderLeftWidth:sideBySide?2:0,borderColor:"#ae7b25",padding:10,gap:8,...(sideBySide?{width:instructionsWidth,minWidth:0,flexShrink:0}: {})}}>
+      <ScrollView style={sideBySide?{flex:1,minHeight:0}:{maxHeight:Math.max(55,height*.25)}} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[heading,{fontSize:21}]}>{t(info.title)}</Text>
+        <Text style={[base,{marginTop:6}]}>{t(info.body)}</Text>
+        {sideBySide&&<Text style={[base,{marginTop:8,fontSize:13,color:"#526d7d"}]}>{t(["Use Next to explore the highlighted controls.","Gamitin ang Susunod upang makita ang mga naka-highlight na control.","Gamita ang Sunod aron makita ang mga control.","Gamita an Sunod para mahiling an mga control."])}</Text>}
+      </ScrollView>
+      <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+        <Action label={t(["Skip","Laktawan","Laktawi","Laktawan"])} outline onPress={onFinish} layout={{flexGrow:1}}/>
+        <Action disabled={step===0} label={t(["Back","Bumalik","Balik","Bumalik"])} outline onPress={onBack} layout={{flexGrow:1}}/>
+        <Action label={step===GuidedTour.steps.length-1?t(["Finish","Tapusin","Humanon","Tapuson"]):t(["Next","Susunod","Sunod","Sunod"])} onPress={onNext} layout={{flexGrow:2}}/>
+      </View>
+    </View>
+    </View>
+  </View>;
+}
+
 function App() {
   const [ready, fontError] = useFonts({
     Lora: require("./lora.ttf"),
@@ -2168,7 +2442,21 @@ function App() {
     [input, change] = useState(""),
     [version, bump] = useState(0),
     [liveMode,setLiveMode]=useState(null),
+    [appearance,setAppearance]=useState("system"),
+    [tourOffer,setTourOffer]=useState(false),
+    [tourStep,setTourStep]=useState(null),
     [advisoryAccepted,setAdvisoryAccepted]=useState(session["ward-planner-advisory-v1"]==="accepted");
+  const deviceScheme=typeof useColorScheme==="function"?useColorScheme():"light";
+  const resolvedAppearance=resolveAppearance(appearance,deviceScheme);
+  const tourStepRef=useRef(null);tourStepRef.current=tourStep;
+  const tourOfferRef=useRef(false);tourOfferRef.current=tourOffer;
+  const markTourSeen=()=>{
+    try{store.runSync("INSERT OR REPLACE INTO onboarding (id,seen) VALUES (1,?)",1);}catch{}
+    session["ward-planner-advisory-v1"]="accepted";setAdvisoryAccepted(true);
+    setTourOffer(false);
+  };
+  const finishTour=()=>{markTourSeen();setTourStep(null);};
+  const startTour=()=>{if(liveMode||prompt)return;markTourSeen();setTourStep(0);};
   notifyAdvisoryAccepted=()=>setAdvisoryAccepted(true);
   ask = setPrompt;
   reload = () => {
@@ -2178,10 +2466,13 @@ function App() {
         "CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY,data TEXT NOT NULL)",
       );
       const row = store.getFirstSync("SELECT data FROM state WHERE id=1");
+      // Independent metadata table. Never touch the program state row.
+      try{store.execSync("CREATE TABLE IF NOT EXISTS onboarding (id INTEGER PRIMARY KEY,seen INTEGER NOT NULL)");const pref=store.getFirstSync("SELECT seen FROM onboarding WHERE id=1");setTourOffer(!row&&pref?.seen!==1);if(pref?.seen===1){session["ward-planner-advisory-v1"]="accepted";setAdvisoryAccepted(true);}}catch{}
       const saved = row ? JSON.parse(row.data) : initial();
       if (!Array.isArray(saved.list) || !Array.isArray(saved.templates))
         throw Error("Invalid saved records");
       people = saved.members || [];
+      setAppearance(normalizeAppearance(saved.appearance));
       load(saved);
       bump((v) => v + 1);
     } catch (e) {
@@ -2194,7 +2485,7 @@ function App() {
     reload();
     const listener = BackHandler.addEventListener(
       "hardwareBackPress",
-      () => !!goBack?.(),
+      () => {if(tourOfferRef.current)return false;if(tourStepRef.current!==null){if(tourStepRef.current>0)setTourStep(v=>GuidedTour.back(v));else setTourStep(null);return true;}return !!goBack?.();},
     );
     return () => listener.remove();
   }, []);
@@ -2206,22 +2497,28 @@ function App() {
   return (
     <SafeAreaProvider>
       <LiveLayout.Provider value={{mode:liveMode,setMode:setLiveMode}}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: liveMode==="night"?"#102d44":paper }}>
-        <StatusBar barStyle={liveMode==="night"?"light-content":"dark-content"} />
+      <ThemeContext.Provider value={{preference:appearance,resolved:resolvedAppearance,paint:!tourOffer&&tourStep===null&&!liveMode&&resolvedAppearance==="dark",setPreference:setAppearance}}>
+      <SafeAreaView style={{flex:1,backgroundColor:tourOffer||(!ready&&!error&&!fontError)?navy:liveMode==="night"?"#102d44":paper}}>
+        <HymnOverlayProvider>
+        <StatusBar barStyle={tourOffer||!ready||liveMode==="night"||(tourStep===null&&!liveMode&&resolvedAppearance==="dark")?"light-content":"dark-content"} />
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
-          <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt}>
-          <ScrollView
-            ref={(r) => (root = r)}
+          <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt||tourOffer||tourStep!==null}>
+          {tourOffer?<TourOffer locale={data.ui} begin={startTour} skip={markTourSeen}/>:<>
+          <TourReplayContext.Provider value={startTour}>
+          <PlannerScrollView
             keyboardShouldPersistTaps="handled"
-            style={{flex:1,backgroundColor:liveMode==="night"?"#102d44":paper}}
+            style={{flex:1,display:tourStep===null?"flex":"none",backgroundColor:liveMode==="night"?"#102d44":paper}}
             contentContainerStyle={{ paddingBottom: liveMode?0:32,flexGrow:liveMode?1:0 }}
           >
             <Advisory>
               <Planner key={version} data={data} />
             </Advisory>
-          </ScrollView>
+          </PlannerScrollView>
+          </TourReplayContext.Provider>
+          {tourStep!==null&&<TourScreen locale={data.ui} step={tourStep} onBack={()=>setTourStep(v=>GuidedTour.back(v))} onNext={()=>{if(tourStep===GuidedTour.steps.length-1)finishTour();else setTourStep(v=>GuidedTour.next(v));}} onFinish={finishTour}/>}
+          </>}
           </UpdateProvider>
         ) : (
           <ActivityIndicator />
@@ -2234,7 +2531,9 @@ function App() {
             <Action outline label="Cancel" onPress={() => resolve(null)} />
           </Dialog>
         )}
+      </HymnOverlayProvider>
       </SafeAreaView>
+      </ThemeContext.Provider>
       </LiveLayout.Provider>
     </SafeAreaProvider>
   );
