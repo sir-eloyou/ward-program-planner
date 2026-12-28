@@ -27,7 +27,7 @@ fs.writeFileSync("update-qa-fixture.cjs",js);
 let index=fs.readFileSync("index.js","utf8");
 const anchor="  const result=await UpdateCheck.checkForUpdate({current,digestText:";
 if(!index.includes(anchor))throw Error("Fixture check anchor missing");
-index=index.replace(anchor,"  if(automatic)try{await require('./update-qa-fixture.cjs').nativeNegative(installer);}catch(e){console.error("QA_NATIVE_POLICY_FAIL",e?.code,e?.message);}\n  const result=await UpdateCheck.checkForUpdate({current,fetchImpl:require('./update-qa-fixture.cjs').fetchImpl,digestText:");
+index=index.replace(anchor,"  if(automatic)try{await require('./update-qa-fixture.cjs').nativeNegative(installer);}catch(e){console.error('QA_NATIVE_POLICY_FAIL',e?.code,e?.message);}\n  const result=await UpdateCheck.checkForUpdate({current,fetchImpl:require('./update-qa-fixture.cjs').fetchImpl,digestText:");
 const dl="try{await installer.download(valid);if(transferRef.current?.stage";
 if(!index.includes(dl))throw Error("Fixture download anchor missing");
 index=index.replace(dl,"try{await installer.download(valid);if(!await installer.qaVerifyNegative())throw Error('QA actual APK checksum/version probe failed');if(transferRef.current?.stage");
