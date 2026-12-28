@@ -126,4 +126,11 @@ assert nodes(snap('bikol-output-selected'),'Language · Bikol (Bicolano)')
 capture(name+'-bikol-handout')
 click('Script','bikol-script',False);check_text('Inaabiabi','bikol-script-output')
 top();capture(name+'-bikol-toolbar')
+# Switch UI itself to Bikol, not only the document. The visual Half label
+# must have both words and enough height in a fresh actual native view.
+click('Language — English','globe-english',False);click('Bikol (Bicolano)','globe-bikol',False)
+top();localized=snap('bikol-ui-toolbar')
+half_labels=[n for n in localized.iter('node') if n.get('resource-id','').endswith('ward-preview-half-label') and visible(n)]
+assert half_labels and '½ pahina'==' '.join(half_labels[0].get('text','').split()),[n.attrib for n in half_labels]
+capture(name+'-bikol-localized-half-label')
 print('PASS actual before/after preview toolbar, all formats, A4/Letter, half switch, original design selection/restore, Share+Copy, Android Print, Bikol outputs',W,flush=True)

@@ -83,7 +83,7 @@ jobs:
           node-version: 22
       - name: Validate exact approved reader pin during web deployment rollover
         run: |
-          echo 'Browser test below verifies the actual module URL and SHA256 against the two reviewed public reader assets.'
+          echo 'Browser test below verifies the actual module URL and SHA256 against the exact reviewed public reader assets.'
       - working-directory: mobile
         run: |
           npm ci --legacy-peer-deps --include=dev --no-audit

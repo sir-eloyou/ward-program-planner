@@ -389,5 +389,12 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  tap("Wika — Bikol (Bicolano)");tap("English");assert.equal(JSON.parse(saved).ui,0);
  assert.equal(JSON.parse(saved).list[0].items.find(v=>v.k===5).hymnIdentity.entryId,"bik-hcs-16");
  act(()=>tree.unmount());
+ // New locale visual: longer Half-page word uses intentional two lines, no hidden text.
+ saved=undefined;act(()=>{tree=test.create(React.createElement(App))});
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ tap("Language — English");tap("Bikol (Bicolano)");tap("Pagtipon para sa Sakramento");tap("Hilingon");
+ assert.equal(tree.root.findAllByType("Text").find(n=>n.props.testID==="ward-preview-half-label").children.join(""),"½\npahina");
+ assert(tree.root.findAllByType("Switch").some(n=>n.props.accessibilityLabel==="Kabangang pahina"));
+ act(()=>tree.unmount());
  console.log("PASS 540 exact official Bikol sidecar cases, 4 output language indices, legacy/custom preservation, actual native selector and #16, script/agenda/handout/copy, compatible Bikol link control");
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -737,11 +737,13 @@ function PreviewTools({program,save,t,langs,language,setLanguage,paperSize,setPa
     </Pressable>
   );
   const shareLabel=t("Share|Ibahagi|Ipaambit"),printLabel=t("Print / PDF|I-print / PDF|I-print / PDF"),designLabel=t("Program design|Disenyo ng programa|Disenyo sa programa");
+  const pageWord=t("page|pahina|panid");
+  const halfVisual="½"+(pageWord.length>4?"\n":" ")+pageWord;
   const controls=[
     <View style={pickerStyle}><Picker accessibilityLabel={title} testID="ward-preview-language" compact hideTitle cancelLabel={cancel} selectedValue={language} onValueChange={setLanguage}>{langs.map((lang,i)=><Picker.Item key={i} label={lang} value={i} displayLabel={i===3?"Bikol":lang}/>)}</Picker></View>,
     <View style={pickerStyle}><Picker accessibilityLabel={t("Paper size|Laki ng papel|Gidak-on sa papel")} testID="ward-preview-paper-size" compact cancelLabel={cancel} selectedValue={paperSize} onValueChange={setPaperSize}><Picker.Item label="A4" value="A4"/><Picker.Item label="Letter" value="Letter"/></Picker></View>,
     <View style={[pickerStyle,{flexDirection:"row",gap:2,paddingHorizontal:4,alignItems:"center"}]}>
-      <Text accessible={false} style={[base,{fontSize:14,textAlign:"center",lineHeight:18,fontFamily:"SourceSemibold"}]}>½ {t("page|pahina|panid")}</Text>
+      <Text testID="ward-preview-half-label" accessible={false} style={[base,{fontSize:14,flex:1,minWidth:0,textAlign:"center",lineHeight:18,fontFamily:"SourceSemibold"}]}>{halfVisual}</Text>
       <Switch testID="ward-preview-half" accessibilityLabel={t("Half page|Kalahating pahina|Katunga nga panid")} value={half} onValueChange={setHalf} trackColor={{false:"#c5d2da",true:"#83aabf"}} thumbColor={half?blue:"#f4f7fa"}/>
     </View>,
     action(shareLabel,shareLabel,"upload",share),

@@ -27,7 +27,7 @@ def top():
 def enter_field(caption,value):
  for i in range(14):
   t=snap('find-field-'+str(i))
-  f=next((n for n in nodes(t,caption) if n.get('class')=='android.widget.EditText'),None)
+  f=next((n for n in nodes(t,caption,True) if n.get('class')=='android.widget.EditText'),None)
   if f is not None:namespace['click'](f);time.sleep(.5);break
   scroll()
  else:raise AssertionError('Missing visible field: '+caption)
@@ -73,7 +73,7 @@ def summary(total,recorded,programs_count,suffix,bik=False):
  b=f'{recorded}/{programs_count} '+('programang nairekord' if bik else 'programs recorded')
  for i in range(10):
   t=snap(suffix+'-'+str(i));ls=namespace['labels'](t)
-  if any(a in x for x in ls) and any(b in x for x in ls):
+  if nodes(t,a,True) and nodes(t,b,True):
    capture(name+'-'+suffix)
    print('OBSERVED ACTUAL ATTENDANCE',W,total,recorded,programs_count,'Bikol' if bik else 'English',flush=True);return
   scroll()
