@@ -45,6 +45,10 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       - run: python qa/ward-link-v028/test.py
       - run: python qa/ward-refresh/prepare.py
+      - name: Validate release invariants and reject reused revision
+        run: |
+          python qa/ward-refresh/validate_release.py ward-central-bikol-review
+          if python qa/ward-refresh/validate_release.py ward-central-bikol-review --previous ward-refresh-20261228-1; then exit 1; fi
       - run: python qa/ward-refresh/test.py
       - uses: actions/upload-artifact@v4
         if: always()
