@@ -59,7 +59,7 @@ for attempt in range(8):
  if item is not None:click_box(rect(item));break
  downloads=matching(tree,'Downloads')
  if downloads is not None:click_box(rect(downloads));continue
- roots=matching(tree,'Show roots',True) or matching(tree,'Open from',True) or matching(tree,'Navigate up',True)
+ roots=next((n for n in (matching(tree,'Show roots',True),matching(tree,'Open from',True),matching(tree,'Navigate up',True)) if n is not None),None)
  if roots is not None:click_box(rect(roots));continue
  time.sleep(.6)
 else:raise AssertionError('Synthetic file not visible in Android document picker')
