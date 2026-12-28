@@ -36,7 +36,7 @@ def got(p):
 def ready(p):
  expect(p.locator('#android-download')).to_be_visible(timeout=25000);got(p)
 def controlled(p,cache):
- p.wait_for_function("(async()=>{const r=await navigator.serviceWorker.getRegistration();return r?.active?.state==='activated'&&navigator.serviceWorker.controller===r.active&&(await caches.keys()).includes("+json.dumps(cache)+")})()",timeout=30000)
+ p.wait_for_function("(async()=>{const r=await navigator.serviceWorker.getRegistration();return r?.active?.state==='activated'&&!r.installing&&!r.waiting&&navigator.serviceWorker.controller===r.active&&(await caches.keys()).includes("+json.dumps(cache)+")})()",timeout=30000)
 def latest(p):
  expect(p.locator('meta[name=ward-release]')).to_have_attribute('content','ward-refresh-20261228-1')
  expect(p.locator('#android-download a.apk-download')).to_have_attribute('href',re.compile('v0.2.8-rn-preview.1'))
@@ -99,6 +99,8 @@ with sync_playwright() as pw:
  state['mode']='legacy';p=c.new_page();p.goto(O);ready(p);controlled(p,'ward-bikol-nav-2f6b5ad5eab7')
  state['mode']='new';p.reload(wait_until='domcontentloaded');ready(p)
  first=p.locator('meta[name=ward-release]').count()>0
+ # An old cache-first shell can remain on screen. Explicitly await its replacement worker, never reload the user automatically.
+ p.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update()).catch(()=>{})')
  controlled(p,'ward-refresh-20261228-1')
  if not first:p.reload(wait_until='domcontentloaded');ready(p)
  latest(p);results.append({'legacyCacheFirstSimulation':'first refresh latest' if first else 'second refresh required, old worker served first cached page'})
