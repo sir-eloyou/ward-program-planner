@@ -57,7 +57,15 @@ with sync_playwright() as pw:
   p.route('**/*',lambda route:route.continue_() if route.request.url.startswith((O,'data:','blob:')) else (external.append(route.request.url),route.abort()))
   p.goto(O);ready(p);fixture=seed(p);p.reload(wait_until='domcontentloaded');ready(p);check_footer(p);programs_route(p,width)
   expect(p.locator('.wp-count')).to_have_text('24 programs');expect(p.locator('.wp-entry')).to_have_count(8);page_count(p,'1–8 of 24')
-  expect(p.locator('.attendance-recorded-line')).to_contain_text('18 of 24')
+  expect(p.locator('.attendance-highlight')).to_have_count(0)
+  expect(p.locator('.wp-attendance-number').nth(0)).to_have_text('—')
+  expect(p.locator('.wp-attendance-number').nth(1)).to_have_text('0')
+  expect(p.locator('.wp-attendance-number').nth(2)).to_have_text('12')
+  expect(p.locator('.wp-attendance-label').nth(0)).to_contain_text('Not recorded')
+  assert p.locator('.wp-attendance-number').first.evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=19
+  assert p.locator('.wp-attendance-strip svg').count()==8
+  assert all(x['scroll']<=x['client']+1 for x in p.locator('.wp-attendance-strip').evaluate_all('(els)=>els.map(e=>({scroll:e.scrollWidth,client:e.clientWidth}))'))
+  p.locator('.wp-entry').first.scroll_into_view_if_needed();p.locator('.wp-entry').first.screenshot(path=str(OUT/f'{engine}-{width}-attendance-list.png'))
   # Search page reset and matches across all 24, not just first page.
   btn(p,'Next page').click();page_count(p,'9–16 of 24');p.get_by_role('searchbox',name='Search programs…').fill('QA Program 24')
   expect(p.locator('.wp-entry')).to_have_count(1);expect(p.locator('.wp-entry')).to_contain_text('QA Program 24');assert not p.locator('.wp-pagination').count()
@@ -68,6 +76,7 @@ with sync_playwright() as pw:
   assert p.locator('.wp-entry').first.evaluate('(el)=>el.getBoundingClientRect().height')<=140,(engine,width,'list no longer compact')
   p.locator('.wp-controls').scroll_into_view_if_needed();p.screenshot(path=str(OUT/f'{engine}-{width}-List.png'),full_page=True)
   view(p,'Grid');expect(p.locator('.wp-entry')).to_have_count(8)
+  expect(p.locator('.wp-attendance-number').nth(1)).to_have_text('0');p.locator('.wp-entry').first.screenshot(path=str(OUT/f'{engine}-{width}-attendance-grid.png'))
   cols=p.locator('.wp-grid').evaluate('(el)=>getComputedStyle(el).gridTemplateColumns.split(" ").length')
   expected=2 if width<680 else 3 if width<1060 else 4
   assert cols==expected,(width,cols,expected)
