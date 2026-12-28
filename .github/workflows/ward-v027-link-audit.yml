@@ -1,0 +1,43 @@
+name: Ward v0.2.7 link-only isolated audit
+on:
+  push:
+    branches: ['review/ward-v027-download-link-only-qa']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch exact previously tested source and released APK
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/17982355058/zip" \
+            -o ward-web-conduct-share-final.zip
+          echo "afbdbb310c5d0ec7636a731543c8102aa3616ce629d00ebd5a7a0ebaa9122746  ward-web-conduct-share-final.zip" | sha256sum -c
+          curl --fail --silent --show-error --location --max-time 120 "https://api.github.com/repos/sir-eloyou/ward-program-planner/releases/tags/v0.2.7-rn-preview.1" -o ward-v027-release.json
+          curl --fail --silent --show-error --location --max-time 180 "https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.7-rn-preview.1/Ward-Planner-React-Native.apk" -o Ward-Planner-React-Native.apk
+          echo "6b8821aa6c297dc94493646cf4c6af9004014ab922dfd49851ff6243b9c1e840  Ward-Planner-React-Native.apk" | sha256sum -c
+      - run: python qa/ward-link-v026/patch.py
+      - run: python qa/ward-link-v027/patch.py
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - run: python qa/ward-link-v027/test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-v027-link-only-verified
+          path: |
+            ward-v027-link-only-patch.zip
+            ward-v026-download-link-only/evidence/
+            ward-v026-download-link-only/manifest.json
+          if-no-files-found: warn
