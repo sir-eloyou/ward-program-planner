@@ -52,6 +52,7 @@ jobs:
           curl -fLsS --retry 3 'https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.9-rn-preview.1/Ward-Planner-v0.2.9.apk' -o Ward-Planner-v0.2.9.apk
       - run: python qa/ward-link-v029/patch.py
       - run: node qa/ward-link-v029/counter.test.mjs
+      - run: node qa/ward-link-v029/counter-cache.test.mjs
       - run: python qa/ward-refresh/validate_release.py ward-central-bikol-review --previous ward-refresh-20261228-1
       - run: python qa/ward-link-v029/test.py
       - run: python qa/ward-link-v029/refresh.py

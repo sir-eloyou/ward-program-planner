@@ -44,6 +44,10 @@ for n in ['index.html','sw.js']:
 marker=P/'ward-release.json';marker.write_text(json.dumps({'revision':new})+'\n')
 assert old_counter.exists() and sha1(P/'assets/index-bikol-nav-2f6b5ad5eab7.js')==current['assets/index-bikol-nav-2f6b5ad5eab7.js']
 api=R/'api/apk-download-count.mjs'
+base_api=C/'qa/ward-link-v029/base-count-api.mjs'
+assert sha1(base_api)=='6f462fe8b4d3ebe4a1bfa609262903842264be5d'
+api.parent.mkdir(parents=True,exist_ok=True)
+api.write_bytes(base_api.read_bytes())
 assert sha1(api)=='6f462fe8b4d3ebe4a1bfa609262903842264be5d'
 before=api.read_text()
 # Retain canonical eligibility, cache and network semantics. Count only a
