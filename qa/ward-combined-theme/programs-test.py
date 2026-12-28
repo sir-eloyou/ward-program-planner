@@ -12,7 +12,7 @@ class H(SimpleHTTPRequestHandler):
   self.send_response(status);self.send_header('Content-Type',m);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
  def do_GET(self):
   u=urllib.parse.urlparse(self.path)
-  if u.path=='/api/apk-download-count':return self.data(200,b'{"status":"ok","counts":[{"tag":"v0.2.9-rn-preview.1","downloads":12}]}','application/json')
+  if u.path=='/api/apk-download-count':return self.data(200,b'{"status":"ok","counts":[{"tag":"v0.2.10-rn-preview.1","downloads":12}]}','application/json')
   if u.path in ['/api/program','/.netlify/functions/program']:
    key=urllib.parse.parse_qs(u.query).get('id',[''])[0];b=state['programs'].get(key)
    return self.data(200 if b else 404,b or b'','application/octet-stream')
@@ -46,7 +46,7 @@ def programs_route(p,width):
 def menu(p,idx=0):p.locator('.wp-entry .wp-more').nth(idx).click();expect(p.locator('.wp-entry .wp-menu')).to_be_visible()
 def page_count(p,label):expect(p.locator('.wp-pagination')).to_contain_text(label)
 def menu_action(p,label):p.locator('.wp-menu').get_by_role('button',name=label,exact=True).click()
-def check_footer(p):expect(p.locator('#android-download a.apk-download')).to_have_attribute('href','https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.9-rn-preview.1/Ward-Planner-v0.2.9.apk')
+def check_footer(p):expect(p.locator('#android-download a.apk-download')).to_have_attribute('href','https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.10-rn-preview.1/Ward-Planner-v0.2.10.apk')
 results=[]
 with sync_playwright() as pw:
  for engine,width,height in [('chromium',320,740),('chromium',390,844),('chromium',768,1024),('chromium',844,390),('chromium',1366,900),('webkit',390,844),('webkit',768,1024),('webkit',1366,900)]:

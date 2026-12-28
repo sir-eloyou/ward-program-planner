@@ -1,7 +1,7 @@
-name: Ward Planner wide CTA combined review (no publish)
+name: Ward Planner v0.2.10 exact combined release preflight (no publish)
 on:
   push:
-    branches: ['review/ward-web-cta-bottom-right']
+    branches: ['review/ward-combined-v0210-release-preflight']
 permissions:
   contents: read
   actions: read
@@ -59,6 +59,19 @@ jobs:
       - run: python qa/ward-program-views/patch.py
       - run: python qa/ward-combined-theme/patch.py
       - run: python qa/ward-refresh/validate_release.py ward-central-bikol-review --previous ward-refresh-20261228-2
+      - name: Bind exact signed native candidate and already-passed web overlay
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ward-web-cta-review native-candidate
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18050561435/zip" -o ward-web-cta-review/Ward-under-subtitle-CTA-evidence.zip
+          echo 'cc3af2374f06eeb9796e6338daf6d5b9e6947228a177f1e60ba1199e9a6cd4e4  ward-web-cta-review/Ward-under-subtitle-CTA-evidence.zip' | sha256sum -c
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18055863091/zip" -o native-candidate.zip
+          echo '5cc8a5c069de5853c9d0a096d64da65f86daad839075408d64e8bedde33cf2b7  native-candidate.zip' | sha256sum -c
+          unzip -o native-candidate.zip -d native-candidate
+          cd native-candidate && sha256sum -c SHA256SUMS.txt && cd ..
+          python qa/ward-release-v0210/prepare.py native-candidate
+          for f in ward-central-bikol-review/public/assets/apk-download-counter-*.js; do node --check "$f"; done
       - run: |
           for f in ward-central-bikol-review/public/assets/*combined-*.js; do node --input-type=module --check < "$f"; done
           for f in ward-central-bikol-review/public/assets/ward-appearance-*.js; do node --check "$f"; done
@@ -68,12 +81,16 @@ jobs:
       - run: WARD_TEST_THEME=dark python qa/ward-combined-theme/programs-test.py
       - run: python qa/ward-combined-theme/member-hymn-test.py
       - run: python qa/ward-combined-theme/test.py
+      - run: python qa/ward-release-v0210/test-link.py
       - run: python qa/ward-program-views/refresh.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Ward-wide-CTA-actual-review-evidence
+          name: Ward-v0210-combined-release-review-evidence
           path: |
+            ward-release-preflight/Ward-combined-v0210-web-review-overlay.zip
+            ward-release-preflight/web-release-proof.json
+            ward-release-preflight/web-link-test-results.json
             ward-combined-theme-review.zip
             ward-central-bikol-review/combined-theme-manifest.json
             ward-central-bikol-review/program-views-evidence-light/

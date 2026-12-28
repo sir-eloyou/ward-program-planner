@@ -2,7 +2,7 @@ import json,pathlib,threading,urllib.parse,time,re,subprocess
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from playwright.sync_api import sync_playwright,expect
 R=pathlib.Path.cwd()/'ward-central-bikol-review';P=R/'public'; OUT=R/'evidence'; OUT.mkdir(exist_ok=True)
-state={'mode':'before','version':'ward-refresh-20261228-3','posts':{},'nav':0}
+state={'mode':'before','version':'ward-refresh-20261228-4','posts':{},'nav':0}
 class H(SimpleHTTPRequestHandler):
  def __init__(self,*a,**kw):super().__init__(*a,directory=str(P),**kw)
  def log_message(self,*a):pass
@@ -11,7 +11,7 @@ class H(SimpleHTTPRequestHandler):
   self.send_response(code);self.send_header('Content-Type',m);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
  def do_GET(self):
   u=urllib.parse.urlparse(self.path)
-  if u.path=='/api/apk-download-count':return self.data(200,json.dumps({'status':'ok','counts':[{'tag':'v0.2.9-rn-preview.1','downloads':3},{'tag':'v0.2.8-rn-preview.1','downloads':7}]}).encode(),'application/json')
+  if u.path=='/api/apk-download-count':return self.data(200,json.dumps({'status':'ok','counts':[{'tag':'v0.2.10-rn-preview.1','downloads':3},{'tag':'v0.2.8-rn-preview.1','downloads':7}]}).encode(),'application/json')
   if u.path in ['/api/program','/.netlify/functions/program']:
    key=urllib.parse.parse_qs(u.query).get('id',[''])[0];b=state['posts'].get(key);return self.data(200 if b else 404,b or b'','application/octet-stream')
   if u.path=='/ward-release.json':return self.data(200,json.dumps({'revision':state['version']}).encode(),'application/json')
@@ -38,8 +38,8 @@ def ready(p):
 def controlled(p,cache):
  p.wait_for_function("(async()=>{const r=await navigator.serviceWorker.getRegistration();return r?.active?.state==='activated'&&!r.installing&&!r.waiting&&navigator.serviceWorker.controller===r.active&&(await caches.keys()).includes("+json.dumps(cache)+")})()",timeout=30000)
 def latest(p):
- expect(p.locator('meta[name=ward-release]')).to_have_attribute('content','ward-refresh-20261228-3')
- expect(p.locator('#android-download a.apk-download')).to_have_attribute('href',re.compile('v0.2.9-rn-preview.1'))
+ expect(p.locator('meta[name=ward-release]')).to_have_attribute('content','ward-refresh-20261228-4')
+ expect(p.locator('#android-download a.apk-download')).to_have_attribute('href',re.compile('v0.2.10-rn-preview.1'))
 def btn(p,n):return p.get_by_role('button',name=n,exact=True).first
 results=[]
 with sync_playwright() as pw:
@@ -48,14 +48,14 @@ with sync_playwright() as pw:
   except Exception as ex:
    raise RuntimeError(f'Browser unavailable: {engine}') from ex
   ctx=browser.new_context(viewport={'width':width,'height':height},service_workers='allow',accept_downloads=True)
-  state['mode']='before';state['version']='ward-refresh-20261228-2'
-  p=ctx.new_page();p.goto(O);ready(p);controlled(p,'ward-refresh-20261228-2')
+  state['mode']='before';state['version']='ward-refresh-20261228-3'
+  p=ctx.new_page();p.goto(O);ready(p);controlled(p,'ward-refresh-20261228-3')
   p.locator('#android-download').scroll_into_view_if_needed();p.screenshot(path=str(OUT/f'{engine}-{width}-before.png'))
   btn(p,'Sacrament Meeting').click();p.get_by_label('Title',exact=True).fill('QA preserved meeting')
   btn(p,'Back').click();expect(p.get_by_role('button',name='QA preserved meeting Draft',exact=True).first).to_be_visible()
   # Open second old tab with an actively edited title; ordinary refresh only in first tab.
   old=ctx.new_page();old.goto(O);ready(old);btn(old,'Sacrament Meeting').click();old.get_by_label('Title',exact=True).fill('QA open editor still here')
-  state['mode']='new';state['version']='ward-refresh-20261228-3';p.reload(wait_until='domcontentloaded');ready(p);latest(p);controlled(p,'ward-refresh-20261228-3')
+  state['mode']='new';state['version']='ward-refresh-20261228-4';p.reload(wait_until='domcontentloaded');ready(p);latest(p);controlled(p,'ward-refresh-20261228-4')
   expect(p.get_by_role('button',name='QA preserved meeting Draft',exact=True).first).to_be_visible()
   expect(old.get_by_label('Title',exact=True)).to_have_value('QA open editor still here')
   assert not p.locator('#ward-update-notice').count()
@@ -71,7 +71,7 @@ with sync_playwright() as pw:
   p.once('dialog',lambda d:d.dismiss());p.locator('#ward-update-notice button').click()
   expect(p.get_by_label('Title',exact=True)).to_have_value('QA unsaved open editor')
   assert state['nav']==navs
-  state['version']='ward-refresh-20261228-3'
+  state['version']='ward-refresh-20261228-4'
   p.evaluate("window.dispatchEvent(new Event('online'))");expect(p.locator('#ward-update-notice')).to_have_count(0)
   btn(p,'Back').click();old.close()
   ctx.set_offline(True);p.reload(wait_until='domcontentloaded');ready(p);latest(p)
@@ -96,15 +96,15 @@ with sync_playwright() as pw:
  # Legacy cache-first simulation: updated worker installs automatically on normal reload, but old HTML may have been served first.
  browser=pw.chromium.launch(args=['--no-sandbox'])
  c=browser.new_context(viewport={'width':390,'height':844},service_workers='allow')
- state['mode']='legacy';p=c.new_page();p.goto(O);ready(p);controlled(p,'ward-refresh-20261228-2')
+ state['mode']='legacy';p=c.new_page();p.goto(O);ready(p);controlled(p,'ward-refresh-20261228-3')
  btn(p,'Sacrament Meeting').click();p.get_by_label('Title',exact=True).fill('QA legacy preserved draft');btn(p,'Back').click();expect(p.get_by_role('button',name='QA legacy preserved draft Draft',exact=True)).to_be_visible()
  state['mode']='new';p.reload(wait_until='domcontentloaded');ready(p)
- first=p.locator('meta[name=ward-release]').get_attribute('content')=='ward-refresh-20261228-3'
+ first=p.locator('meta[name=ward-release]').get_attribute('content')=='ward-refresh-20261228-4'
  # An old cache-first shell can remain on screen. Explicitly await its replacement worker, never reload the user automatically.
  p.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update()).catch(()=>{})')
- controlled(p,'ward-refresh-20261228-3')
+ controlled(p,'ward-refresh-20261228-4')
  if not first:p.reload(wait_until='domcontentloaded');ready(p)
- second=p.locator('meta[name=ward-release]').get_attribute('content')=='ward-refresh-20261228-3'
+ second=p.locator('meta[name=ward-release]').get_attribute('content')=='ward-refresh-20261228-4'
  # Observed cache-first browser may continue returning old HTML on second reload. No promise for legacy; close and reopen while preserving saved records.
  if not second:
   p.close();p=c.new_page();p.goto(O,wait_until='domcontentloaded');ready(p)

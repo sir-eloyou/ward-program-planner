@@ -9,7 +9,7 @@ class H(SimpleHTTPRequestHandler):
  def end_headers(self):self.send_header('Cache-Control','no-cache');super().end_headers()
  def do_GET(self):
   if self.path.startswith('/api/apk-download-count'):
-   data=b'{"status":"ok","counts":[{"tag":"v0.2.9-rn-preview.1","downloads":12}]}';self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(data);return
+   data=b'{"status":"ok","counts":[{"tag":"v0.2.10-rn-preview.1","downloads":12}]}';self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(data);return
   return super().do_GET()
 server=ThreadingHTTPServer(('127.0.0.1',8812),H);threading.Thread(target=server.serve_forever,daemon=True).start();O='http://127.0.0.1:8812'
 def btn(p,name):return p.get_by_role('button',name=name,exact=True).first
@@ -59,7 +59,7 @@ with sync_playwright() as pw:
   p=c.new_page();p.set_default_timeout(16000);errs=[];p.on('pageerror',lambda e:errs.append(str(e)));p.goto(O);ready(p);mode(p,'light');hero(p,'light');snap(p,f'{engine}-{w}-light-dashboard');p.locator('.hero').screenshot(path=str(OUT/f'{engine}-{w}-light-hero.png'));p.locator('.hero > button').click();expect(p.locator('.hero')).to_have_count(0);expect(p.get_by_role('heading',name='Templates',exact=True)).to_be_visible();route(p,'Dashboard',w)
   route(p,'Settings',w);expect(p.locator('.ward-appearance-card')).to_be_visible();choose(p,'Dark');mode(p,'dark');assert p.evaluate("localStorage.getItem('ward-appearance-v1')")=='dark';snap(p,f'{engine}-{w}-dark-settings')
   route(p,'Dashboard',w);hero(p,'dark');assert rgb(p,p.locator('body'),'backgroundColor')=='rgb(20, 35, 54)';snap(p,f'{engine}-{w}-dark-dashboard');p.locator('.hero').screenshot(path=str(OUT/f'{engine}-{w}-dark-hero.png'));p.locator('.hero > button').click();expect(p.locator('.hero')).to_have_count(0);expect(p.get_by_role('heading',name='Templates',exact=True)).to_be_visible();route(p,'Dashboard',w);overflow(p)
-  footer=p.locator('#root footer > .planner-footer-contact');expect(footer.get_by_role('link',name='angelobcaringal@gmail.com',exact=True)).to_have_attribute('href','mailto:angelobcaringal@gmail.com');expect(footer.get_by_role('link',name='GitHub project repository',exact=True)).to_have_attribute('href','https://github.com/sir-eloyou/ward-program-planner');expect(footer.locator('.apk-download')).to_have_attribute('href',re.compile('Ward-Planner-v0.2.9.apk'))
+  footer=p.locator('#root footer > .planner-footer-contact');expect(footer.get_by_role('link',name='angelobcaringal@gmail.com',exact=True)).to_have_attribute('href','mailto:angelobcaringal@gmail.com');expect(footer.get_by_role('link',name='GitHub project repository',exact=True)).to_have_attribute('href','https://github.com/sir-eloyou/ward-program-planner');expect(footer.locator('.apk-download')).to_have_attribute('href',re.compile('Ward-Planner-v0.2.10.apk'))
   for link in [footer.get_by_role('link',name='angelobcaringal@gmail.com',exact=True),footer.get_by_role('link',name='GitHub project repository',exact=True)]:
    dim=link.bounding_box();assert dim['width']>=44 and dim['height']>=44
   if w in [320,390,768]:
