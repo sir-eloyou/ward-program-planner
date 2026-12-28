@@ -1,0 +1,38 @@
+name: Ward Planner centered compact footer web review (no deploy)
+on:
+  push:
+    branches: [review/web-centered-footer]
+    paths: ['qa/web-compact-footer/**','.github/workflows/web-centered-footer-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-web-painted-hero-review
+          path: hero-proof
+          run-id: 52227518686
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python qa/web-compact-footer/prepare.py
+      - run: |
+          python -m pip install --disable-pip-version-check playwright
+          python -m playwright install --with-deps chromium webkit
+      - name: Actual icon, alignment and untouched APK link proof
+        env:
+          WARD_WEB_BEFORE: ward-footer-review/before
+          WARD_WEB_AFTER: ward-footer-review/after
+        run: python qa/web-compact-footer/verify.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-centered-footer-web-review
+          path: ward-compact-footer-evidence/
