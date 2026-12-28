@@ -97,12 +97,18 @@ with sync_playwright() as pw:
  browser=pw.chromium.launch(args=['--no-sandbox'])
  c=browser.new_context(viewport={'width':390,'height':844},service_workers='allow')
  state['mode']='legacy';p=c.new_page();p.goto(O);ready(p);controlled(p,'ward-bikol-nav-2f6b5ad5eab7')
+ btn(p,'Sacrament Meeting').click();p.get_by_label('Title',exact=True).fill('QA legacy preserved draft');btn(p,'Back').click();expect(p.get_by_role('button',name='QA legacy preserved draft Draft',exact=True)).to_be_visible()
  state['mode']='new';p.reload(wait_until='domcontentloaded');ready(p)
  first=p.locator('meta[name=ward-release]').count()>0
  # An old cache-first shell can remain on screen. Explicitly await its replacement worker, never reload the user automatically.
  p.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update()).catch(()=>{})')
  controlled(p,'ward-refresh-20261228-1')
  if not first:p.reload(wait_until='domcontentloaded');ready(p)
- latest(p);results.append({'legacyCacheFirstSimulation':'first refresh latest' if first else 'second refresh required, old worker served first cached page'})
+ second=p.locator('meta[name=ward-release]').count()>0
+ # Observed cache-first browser may continue returning old HTML on second reload. No promise for legacy; close and reopen while preserving saved records.
+ if not second:
+  p.close();p=c.new_page();p.goto(O,wait_until='domcontentloaded');ready(p)
+ latest(p);expect(p.get_by_role('button',name='QA legacy preserved draft Draft',exact=True)).to_be_visible()
+ results.append({'legacyCacheFirstSimulation':'first refresh latest' if first else ('second refresh required' if second else 'close old tab and reopen required; preserved saved draft')})
  print('LEGACY',results[-1],flush=True);c.close();browser.close()
 (R/'evidence/result.json').write_text(json.dumps(results,indent=2));print(json.dumps(results,indent=2));s.shutdown()
