@@ -132,9 +132,12 @@ def start_home(apk,width,height,scale=1):
    if close is not None:namespace["click"](close);time.sleep(1)
    continue
   if any("keeps stopping" in x or "isn't responding" in x for x in ls):raise AssertionError("Unexpected crash "+str(ls))
-  got=namespace["find"](tree,"Got it")
-  if got is not None:namespace["click"](got);ready=True;break
+  got=namespace["find"](tree,"Skip for now")
+  if got is None:got=namespace["find"](tree,"Got it")
+  if got is not None:namespace["click"](got);time.sleep(1);continue
   if namespace["find"](tree,"Sacrament Meeting") is not None:ready=True;break
+  close=namespace["find"](tree,"Close")
+  if close is not None and any("What's new" in x or "You're using the new version" in x for x in ls):namespace["click"](close);time.sleep(1);continue
   print("App not visible yet; bounded relaunch",ls,flush=True)
   sh("am","force-stop",pkg)
  assert ready,"Android test app not visible after bounded startup retries"
