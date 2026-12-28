@@ -636,6 +636,8 @@ function Picker({
   accessibilityLabel,
   testID,
   hideTitle = false,
+  compact = false,
+  cancelLabel = "Cancel",
 }) {
   const [open, set] = useState(false);
   const list = React.Children.toArray(options).map((item) => item.props);
@@ -659,10 +661,11 @@ function Picker({
             minHeight: 48,
             padding: 10,
           },
+          compact&&{width:"100%",flexGrow:1,minWidth:0,minHeight:50,paddingHorizontal:6,paddingVertical:7,gap:3},
         ]}
       >
-        <Text style={base}>{current?.label}</Text>
-        <Glyph name="chevron-down" color={blue} />
+        <Text style={[base,compact&&{fontFamily:"SourceSemibold",textAlign:"center",flex:1,lineHeight:20}]}>{compact&&current?.displayLabel?current.displayLabel:current?.label}</Text>
+        <Glyph name="chevron-down" size={compact?15:18} color={blue} />
       </Pressable>
       {open && (
         <Dialog close={() => set(false)} accessibilityLabel={hideTitle?accessibilityLabel:undefined} testID={hideTitle?"ward-live-language-dialog":undefined}>
@@ -682,7 +685,7 @@ function Picker({
               }}
             />
           ))}
-          <Action label="Cancel" outline onPress={() => set(false)} />
+          <Action label={cancelLabel} outline onPress={() => set(false)} />
         </Dialog>
       )}
     </>
@@ -711,7 +714,46 @@ function PreviewControls({items,txt}) {
     <View testID="ward-preview-format-tabs" style={{flexDirection:"row",alignItems:"stretch",gap:5,width:"100%"}}>
       {tabs.map((item,i)=><View key={i} testID="ward-preview-format-slot" style={{flex:1,minWidth:0}}>{mix([item],txt,"preview-format")}</View>)}
     </View>
-    <View style={{alignSelf:"flex-start",maxWidth:"100%"}}>{mix(items.slice(1),txt,"preview-language")}</View>
+    {items.length>1&&<View style={{alignSelf:"flex-start",maxWidth:"100%"}}>{mix(items.slice(1),txt,"preview-language")}</View>}
+  </View>;
+}
+// All six controls are relevant to every printable output (Script, Agenda,
+// Handout). Keep them outside the actual paper article/print markup.
+function PreviewTools({program,save,t,langs,language,setLanguage,paperSize,setPaperSize,half,setHalf,share,print}) {
+  const {width,fontScale=1}=useWindowDimensions();
+  const [designOpen,setDesignOpen]=useState(false);
+  const columns=width>=680&&fontScale<=1.15?6:width<350||fontScale>1.2?2:3;
+  const height=fontScale>1.2?60:50;
+  const control={flex:1,minWidth:0,minHeight:height,alignSelf:"stretch"};
+  const pickerStyle={flex:1,minHeight:height,width:"100%",backgroundColor:"white",borderWidth:1,borderColor:border,borderRadius:8,justifyContent:"center"};
+  const title=t("Language|Wika|Pinulongan");
+  const cancel=t("Cancel|Kanselahin|Kanselahon");
+  const action=(caption,label,glyph,onPress,solid=false,expanded)=>(
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded===undefined?undefined:{expanded}}
+      onPress={onPress} style={({pressed})=>[primary,{flex:1,minWidth:0,width:"100%",minHeight:height,paddingHorizontal:5,paddingVertical:7,flexDirection:"row",gap:4,
+      backgroundColor:solid?blue:"white",borderWidth:1,borderColor:solid?blue:border},pressed&&{opacity:.78}]}>
+      <View accessible={false} importantForAccessibility="no-hide-descendants"><Glyph name={glyph} color={solid?"white":blue} size={16}/></View>
+      <Text style={[base,{fontFamily:"SourceSemibold",textAlign:"center",textAlignVertical:"center",color:solid?"white":ink,lineHeight:20}]}>{caption}</Text>
+    </Pressable>
+  );
+  const shareLabel=t("Share|Ibahagi|Ipaambit"),printLabel=t("Print / PDF|I-print / PDF|I-print / PDF"),designLabel=t("Program design|Disenyo ng programa|Disenyo sa programa");
+  const controls=[
+    <View style={pickerStyle}><Picker accessibilityLabel={title} testID="ward-preview-language" compact hideTitle cancelLabel={cancel} selectedValue={language} onValueChange={setLanguage}>{langs.map((lang,i)=><Picker.Item key={i} label={lang} value={i} displayLabel={i===3?"Bikol":lang}/>)}</Picker></View>,
+    <View style={pickerStyle}><Picker accessibilityLabel={t("Paper size|Laki ng papel|Gidak-on sa papel")} testID="ward-preview-paper-size" compact cancelLabel={cancel} selectedValue={paperSize} onValueChange={setPaperSize}><Picker.Item label="A4" value="A4"/><Picker.Item label="Letter" value="Letter"/></Picker></View>,
+    <View style={[pickerStyle,{flexDirection:"row",gap:2,paddingHorizontal:4,alignItems:"center"}]}>
+      <Text accessible={false} style={[base,{fontSize:14,textAlign:"center",lineHeight:18,fontFamily:"SourceSemibold"}]}>½ {t("page|pahina|panid")}</Text>
+      <Switch testID="ward-preview-half" accessibilityLabel={t("Half page|Kalahating pahina|Katunga nga panid")} value={half} onValueChange={setHalf} trackColor={{false:"#c5d2da",true:"#83aabf"}} thumbColor={half?blue:"#f4f7fa"}/>
+    </View>,
+    action(shareLabel,shareLabel,"upload",share),
+    action(printLabel,printLabel,"printer",print,true),
+    action(t("Design|Disenyo|Disenyo"),designLabel,"settings",()=>setDesignOpen(v=>!v),false,designOpen)
+  ];
+  const rows=[];for(let i=0;i<controls.length;i+=columns)rows.push(controls.slice(i,i+columns));
+  return <View testID="ward-preview-tools" style={{width:"100%",gap:8}}>
+    {rows.map((items,rowIndex)=><View key={rowIndex} testID="ward-preview-tool-row" style={{width:"100%",flexDirection:"row",alignItems:"stretch",gap:7}}>
+      {items.map((item,i)=><View key={i} testID="ward-preview-tool-slot" style={control}>{item}</View>)}
+    </View>)}
+    {designOpen&&<Design program={program} save={save} t={t} expanded hideTrigger/>}
   </View>;
 }
 function PreviewActions({items,txt}) {
@@ -741,6 +783,40 @@ function WeekNavigation({items,txt}) {
     <View testID="ward-week-date" style={{flex:1,minWidth:0}}>{mix(items.slice(1,2),txt,"week-date")}</View>
     <View testID="ward-week-next" style={{width:48,flexShrink:0}}>{mix(items.slice(2,3),txt,"week-arrow")}</View>
   </View>
+}
+// Keep the filtered attendance aggregate read-only. 0 is a recorded count;
+// a blank/missing value is not. Empty filters have a zero-width progress bar.
+function AttendanceSummary({stats,t}) {
+  const {width,fontScale=1}=useWindowDimensions();
+  const wide=width>=680&&fontScale<=1.2;
+  const {headcount,recorded,total,unrecorded,ratio}=stats;
+  const percent=Math.round(Math.max(0,Math.min(1,ratio))*100);
+  const totalLabel=t("Total attendances|Kabuuang pagdalo|Kinatibuk-ang pagtambong");
+  const completion=recorded+"/"+total+" "+t("programs recorded|programang naitala|programang natala");
+  const remaining=total===0?t("No programs to record.|Walang programang itatala.|Walay programa nga irekord."):
+    unrecorded===0?t("All programs recorded.|Naitala na ang lahat ng programa.|Natala na ang tanang programa."):
+      unrecorded+" "+t(unrecorded===1?"program not recorded|programang hindi pa naitala|programa nga wala pa matala":"programs not recorded|programang hindi pa naitala|mga programa nga wala pa matala");
+  return <View testID="ward-attendance-summary" style={[box,{width:"100%",gap:10,padding:12}]}>
+    <Text style={[heading,{fontSize:20,lineHeight:25}]}>{t("Attendance summary|Buod ng dumalo|Sumada sa mitambong")}</Text>
+    <View testID="ward-attendance-layout" style={{flexDirection:wide?"row":"column",gap:12,alignItems:"stretch"}}>
+      <View testID="ward-attendance-total-tile" accessibilityLabel={totalLabel+": "+headcount} accessible
+        style={{backgroundColor:navy,borderRadius:10,minHeight:100,padding:14,flexDirection:"row",alignItems:"center",gap:12,flex:wide?1:undefined,minWidth:0}}>
+        <View accessible={false} importantForAccessibility="no-hide-descendants" style={{width:48,height:48,borderRadius:24,backgroundColor:"#31516a",alignItems:"center",justifyContent:"center"}}><Glyph name="users" size={25} color={gold}/></View>
+        <View style={{flex:1,minWidth:0,gap:1}}>
+          <Text testID="ward-attendance-total" style={[base,{fontFamily:"SourceBold",fontSize:34,lineHeight:39,color:"white",fontVariant:["tabular-nums"]}]}>{headcount}</Text>
+          <Text style={[base,{fontSize:14,lineHeight:19,color:"#e7edf2"}]}>{totalLabel}</Text>
+        </View>
+      </View>
+      <View style={{flex:wide?1.12:undefined,minWidth:0,gap:8,justifyContent:"center",paddingHorizontal:2,paddingVertical:wide?4:0}}>
+        <Text testID="ward-attendance-completion" style={[base,{fontFamily:"SourceBold",fontSize:16,lineHeight:22}]}>{completion}</Text>
+        <View testID="ward-attendance-progress" accessible accessibilityRole="progressbar" accessibilityLabel={completion} accessibilityValue={{min:0,max:100,now:percent}}
+          style={{width:"100%",height:8,borderRadius:4,backgroundColor:"#dbe4ea",overflow:"hidden"}}>
+          <View style={{height:8,width:percent+"%",backgroundColor:blue,borderRadius:4}}/>
+        </View>
+        <Text testID="ward-attendance-unrecorded" style={[base,{fontSize:14,lineHeight:19,color:"#526d7d"}]}>{remaining}</Text>
+      </View>
+    </View>
+  </View>;
 }
 function ProgramListToolbar({items,txt}) {
   const controls=children(items[1]?.props?.children);
@@ -1450,16 +1526,16 @@ function Paper({ children, program }) {
     </View>
   );
 }
-function Design({ program, save, t }) {
+function Design({ program, save, t, expanded, hideTrigger=false }) {
   const [open, set] = useState(false);
   return (
     <View style={box}>
-      <Action
+      {!hideTrigger&&<Action
         outline
         label={t("Program design|Disenyo ng programa|Disenyo sa programa")}
         onPress={() => set(!open)}
-      />
-      {open &&
+      />}
+      {(expanded??open) &&
         ["frame", "mark"].map((key, k) => (
           <View key={key}>
             <Text style={heading}>
@@ -1820,6 +1896,8 @@ const doc = {
 const runtime = {
   LiveCountdown,
   Design,
+  PreviewTools,
+  AttendanceSummary,
   styleOf,
   React,
   jsx: { jsx, jsxs: jsx, Fragment: React.Fragment },

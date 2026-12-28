@@ -130,7 +130,12 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  assert.ok(tree.root.findAllByType("Pressable").some(n=>/GitHub project repository/.test(n.props.accessibilityLabel||"")));
  assertCentered("New program");
  tap("Programs");
- assert.ok(allText().some(t=>t==="Total attendances: 0"),"missing distinct attendance total");
+ const summary=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-attendance-summary");assert(summary);
+ const tile=summary.findAllByType("View").find(n=>n.props.testID==="ward-attendance-total-tile");assert.equal(tile.props.accessibilityLabel,"Total attendances: 0");
+ assert.equal(summary.findAllByType("Text").find(n=>n.props.testID==="ward-attendance-total").children.join(""),"0");
+ assert.equal(summary.findAllByType("View").find(n=>n.props.testID==="ward-attendance-layout").props.style.flexDirection,width>=680&&fontScale<=1.2?"row":"column");
+ assert.equal(summary.findAllByType("View").find(n=>n.props.testID==="ward-attendance-progress").props.accessibilityValue.now,0);
+ assert.ok(allText().includes("1 program not recorded"));
  assert.ok(allText().some(t=>t==="0/1 programs recorded"),"missing separate completion count");
  assert.ok(!allText().some(t=>t.includes("Total attendances: 00/1")||t.includes("Sacrament MeetingDraft")||t==="Dec27"),"merged semantic badges");
  const card=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-program-entry");assert.ok(card,"program card missing");
@@ -171,6 +176,19 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  assert.equal(ws.findAllByType("Pressable").some(n=>["Share","Print / PDF"].includes(n.props.accessibilityLabel)),false);
  type("Title","Synthetic draft preserved");assert.equal(JSON.parse(saved).list[0].title,"Synthetic draft preserved");
  tap("Preview");assert.ok(pickNode("ward-preview-format-tabs"));assertCentered("Share");assertCentered("Print / PDF");assertCentered("Conduct");
+ const tools=pickNode("ward-preview-tools");assert(tools,"compact preview toolbar");
+ const rows=tools.findAllByType("View").filter(n=>n.props.testID==="ward-preview-tool-row");
+ const expectedCols=width>=680&&fontScale<=1.15?6:width<350||fontScale>1.2?2:3;
+ assert.equal(rows.length,6/expectedCols);
+ for(const row of rows)assert.equal(row.findAllByType("View").filter(n=>n.props.testID==="ward-preview-tool-slot").length,expectedCols);
+ assert.equal(tools.findAllByType("Pressable").filter(n=>["Share","Print / PDF","Program design"].includes(n.props.accessibilityLabel)).length,3);
+ assertCentered("Program design");
+ tap("Paper size · A4");tap("Letter");assert(tools.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Paper size · Letter"));
+ tap("Paper size · Letter");tap("A4");
+ const half=()=>tree.root.findAllByType("Switch").find(n=>n.props.testID==="ward-preview-half");
+ assert.equal(half().props.value,false);act(()=>half().props.onValueChange(true));assert.equal(half().props.value,true);act(()=>half().props.onValueChange(false));
+ tap("Program design");assert.ok(allText().includes("Border"));assert.ok(allText().includes("Decorative symbol"));tap("Program design");
+
  assert.equal(pickNode("ward-workspace-tabs").findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Preview").props.accessibilityState.selected,true);
  tap("Script");assert.equal(pickNode("ward-preview-format-tabs").findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Script").props.accessibilityState.selected,true);
  tap("Edit");assert.equal(input("Title").props.value,"Synthetic draft preserved");assert.equal(JSON.parse(saved).list[0].title,"Synthetic draft preserved");
@@ -204,6 +222,16 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
 // Compare all original ranking logic to indexed search for broad, numeric,
 // translated and unmatched queries. Empty query intentionally returns no results.
 const p=require("./planner")({React,jsx:{},icon:()=>()=>null,crypto:require("node:crypto")});
+const sampleAttendance=[{attendance:null},{attendance:0},{attendance:7},{attendance:undefined},{attendance:-1},{attendance:1000000}];
+const attendanceOriginal=JSON.stringify(sampleAttendance);
+assert.deepEqual(p.attendanceStats(sampleAttendance),{headcount:7,recorded:2,total:6,unrecorded:4,ratio:2/6});
+assert.deepEqual(p.attendanceStats([]),{headcount:0,recorded:0,total:0,unrecorded:0,ratio:0});
+assert.deepEqual(p.attendanceStats([{attendance:0}]),{headcount:0,recorded:1,total:1,unrecorded:0,ratio:1});
+assert.equal(JSON.stringify(sampleAttendance),attendanceOriginal);
+assert.equal(p.bikolText("Total attendances"),"Kabuuang bilang kan nagtambong");
+assert.equal(p.bikolText("programs not recorded"),"programang mayo pang rekord");
+console.log("PASS attendance blank/invalid vs actual zero/nonzero, empty filter, ratio, source immutability and Bikol labels");
+
 const norm=v=>v.toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f’']/g,"");
 function legacy(q,t,localOnly){
  const rank=e=>e[t]?.[0]===q?0:e[0]?.[0]===q?1:e[t]?2:3;

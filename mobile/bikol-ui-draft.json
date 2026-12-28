@@ -194,5 +194,13 @@
   "Saved custom text and hymn titles stay unchanged.": "Dai mababago an sinurat na teksto asin mga titulo kan himno.",
   "Original custom script retained (English/previous language)": "Pinangataman an orihinal na sadiring iskrip (dating wika).",
   "Original user text retained (previous language)": "Pinangataman an orihinal na teksto (dating wika).",
-  "Use text or PDF for this language.": "Gamiton an teksto o PDF para sa wikang ini."
+  "Use text or PDF for this language.": "Gamiton an teksto o PDF para sa wikang ini.",
+  "Paper size": "Sukat kan papel",
+  "Half page": "Kabangang pahina",
+  "page": "pahina",
+  "Design": "Disenyo",
+  "No programs to record.": "Mayong programang irerekord.",
+  "All programs recorded.": "Nairekord na an gabos na programa.",
+  "program not recorded": "programang mayo pang rekord",
+  "programs not recorded": "programang mayo pang rekord"
 }

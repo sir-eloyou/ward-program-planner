@@ -1634,6 +1634,11 @@ module.exports = function planner(runtime) {
         .filter(Boolean)
         .join(` · `);
     }
+    const validAttendance=p=>Number.isSafeInteger(p?.attendance)&&p.attendance>=0&&p.attendance<=999999?p.attendance:null;
+    const attendanceStats=(programs)=>{
+      const total=programs.length, recorded=programs.filter(p=>validAttendance(p)!==null).length;
+      return {headcount:programs.reduce((sum,p)=>sum+(validAttendance(p)??0),0),recorded,total,unrecorded:total-recorded,ratio:total===0?0:recorded/total};
+    };
     function PlannerAdvisory({ children }) {
       let d = e.useRef(null),
         [show, setShow] = e.useState(() => {
@@ -1804,13 +1809,7 @@ module.exports = function planner(runtime) {
           ],
         });
       }
-      function attendanceValue(p) {
-        return Number.isSafeInteger(p.attendance) &&
-          p.attendance >= 0 &&
-          p.attendance <= 999999
-          ? p.attendance
-          : null;
-      }
+      function attendanceValue(p) { return validAttendance(p); }
       function attendanceOutput(p, lang) {
         const value = attendanceValue(p);
         return value === null
@@ -1856,6 +1855,10 @@ module.exports = function planner(runtime) {
           ],
         });
       }
+      function setOutputLanguage(e,value) {
+        if(I&&["edit","preview","live"].includes(E)&&e!=="ui"&&(Number.isInteger(I.programLanguage)||value===3||t.ui===3))I.programLanguage=value;
+        else {t[e]=value;if(e!=="ui"){t.outputLanguagePreferences={...(t.outputLanguagePreferences||{}),[e]:true};}}P();
+      }
       function ct(e, i) {
         return n.jsxs(`label`, {
           className: `select`,
@@ -1866,9 +1869,7 @@ module.exports = function planner(runtime) {
               "data-native-language-label": F(i || `Language|Wika|Pinulongan`),
               value: e==="ui"?t.ui:resolveOutputLanguage(t,I&&["edit","preview","live"].includes(E)?I:null,e),
               onChange: (n) => {
-                const value=+n.target.value;
-                if(I&&["edit","preview","live"].includes(E)&&e!=="ui"&&(Number.isInteger(I.programLanguage)||value===3||t.ui===3))I.programLanguage=value;
-                else {t[e]=value;if(e!=="ui"){t.outputLanguagePreferences={...(t.outputLanguagePreferences||{}),[e]:true};}}P();
+                setOutputLanguage(e,+n.target.value);
               },
               children: r.map((e, t) =>
                 n.jsx(`option`, { value: t, children: e }, e),
@@ -1997,7 +1998,7 @@ module.exports = function planner(runtime) {
                   ),
                 ),
             }),
-            ct(R ? `print` : `read`, ``),
+            L&&ct(R ? `print` : `read`, ``),
           ],
         }),
         [nn, V] = e.useState(),
@@ -2351,43 +2352,7 @@ module.exports = function planner(runtime) {
                         ),
                       }),
                     }),
-                    ht.length > 0 &&
-                      n.jsxs(`div`, {
-                        className: `panel attendance-overview`,
-                        children: [
-                          n.jsx(`strong`, {
-                            children: F(
-                              `Attendance summary|Buod ng dumalo|Sumada sa mitambong`,
-                            ),
-                          }),
-                          n.jsxs(`div`, {
-                            children: [
-                              n.jsx(`span`, {
-                                children:
-                                  F(
-                                    `Total attendances|Kabuuang pagdalo|Kinatibuk-ang pagtambong`,
-                                  ) +
-                                  `: ` +
-                                  ht.reduce(
-                                    (sum, p) => sum + (attendanceValue(p) ?? 0),
-                                    0,
-                                  ),
-                              }),
-                              n.jsx(`span`, {
-                                children:
-                                  ht.filter((p) => attendanceValue(p) !== null)
-                                    .length +
-                                  `/` +
-                                  ht.length +
-                                  ` ` +
-                                  F(
-                                    `programs recorded|programang naitala|programang natala`,
-                                  ),
-                              }),
-                            ],
-                          }),
-                        ],
-                      }),
+                    n.jsx(runtime.AttendanceSummary,{stats:attendanceStats(ht),t:F}),
                     ht.length === 0 &&
                       n.jsx(`div`, {
                         className: `panel`,
@@ -3067,36 +3032,13 @@ module.exports = function planner(runtime) {
                     n.jsx(`h2`,{children:D(I,t.ui)}),
                     n.jsx(`small`,{children:F(`Program preview|Preview ng programa|Tan-aw sa programa`)}),
                     en,
-                    n.jsxs(`div`,{className:`program-preview-actions`,children:[
-                      n.jsxs(`button`,{className:`outline`,onClick:()=>V(I),children:[n.jsx(entryShare,{}),an]}),
-                      n.jsxs(`button`,{className:`outline`,onClick:()=>runtime.print(on(),j,ge),children:[n.jsx(ai,{}),F(`Print / PDF|I-print / PDF|I-print / PDF`)]})
-                    ]}),
-                    n.jsxs(`div`, {
-                      className: `controls bar`,
-                      children: [
-                        n.jsxs(`select`, {
-                          value: j,
-                          onChange: (e) => M(e.target.value),
-                          children: [
-                            n.jsx(`option`, { children: `A4` }),
-                            n.jsx(`option`, { children: `Letter` }),
-                          ],
-                        }),
-                        n.jsxs(`label`, {
-                          children: [
-                            n.jsx(`input`, {
-                              type: `checkbox`,
-                              checked: ge,
-                              onChange: () => N(!ge),
-                            }),
-                            `½ `,
-                            F(`page|pahina|panid`),
-                          ],
-                        }),
-                        vt.some(wt) && n.jsx(`strong`, { children: F(Et) }),
-                      ],
+                    n.jsx(runtime.PreviewTools,{
+                      program:I,save:P,t:F,langs:r,language:be,
+                      setLanguage:value=>setOutputLanguage(R?"print":"read",value),
+                      paperSize:j,setPaperSize:M,half:ge,setHalf:N,
+                      share:()=>V(I),print:()=>runtime.print(on(),j,ge)
                     }),
-                    n.jsx(runtime.Design, { program: I, save: P, t: F }),
+                    vt.some(wt) && n.jsx("strong",{children:F(Et)}),
                     n.jsx(`style`, {
                       children:
                         `@page{size:` +
@@ -3303,6 +3245,7 @@ module.exports = function planner(runtime) {
       bikolManifest,bikolDraft,bikolSearch,selectBikol,bikolEntry,bikolText,bikolScript,resolveOutputLanguage,
       hymnMatches,
       hymnPageSize,
+      attendanceStats,
       hymnOutput: ee,
       itemOutput: O,
       initial: () => ({
