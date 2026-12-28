@@ -46,6 +46,7 @@ jobs:
           NODE_ENV=test node native-smoke.cjs
           NODE_ENV=test node extended.cjs
           node ../qa/program-browser.test.cjs
+          NODE_ENV=test node program-browser-ui.test.cjs
           NODE_ENV=test node share-controls.test.cjs
           node share-link.test.cjs
           PDF_CAPTURE_DIR=/tmp/ward-native-print NODE_ENV=test node pdf-proof.cjs

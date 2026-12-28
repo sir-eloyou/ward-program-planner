@@ -8,6 +8,7 @@ assert.equal(paginate(fixture.slice(0,18),4).page,3);
 assert.equal(searchPrograms(fixture,'sao devocional',describe)[0].id,'synthetic-20');
 assert.equal(searchPrograms(fixture,'2027-01-03 08:00',describe).length,1);
 assert.equal(searchPrograms(fixture,'never exists',describe).length,0);
+assert.equal(searchPrograms([{title:'QA Program 01',day:'2027-01-01'},{title:'QA Program 02',day:'2027-01-02'}],'QA Program 01',p=>[p.title,p.day]).length,1);
 assert.equal(searchPrograms(fixture,'  ',describe).length,24);
 const jan=monthCells('2027-01-03');assert.equal(jan.length,42);assert.equal(jan.filter(Boolean).length,31);assert.equal(jan[5],'2027-01-01');assert.equal(jan[35],'2027-01-31');assert.equal(monthCells('2028-02-01').filter(Boolean).length,29);assert.equal(monthCells('2027-02-01').filter(Boolean).length,28);
 assert.equal(moveMonth('2027-01-31',1),'2027-02-28');assert.equal(moveMonth('2027-12-31',1),'2028-01-31');assert.equal(moveMonth('2027-01-01',-1),'2026-12-01');assert.equal(parseDay('2027-02-30'),null);
