@@ -9,12 +9,38 @@ start_home('out/Ward-Planner-React-Native.apk',width,height)
 page=hierarchy(capture('post-start-'+str(width)))
 if label(page,"What's new") is not None or label(page,"You're using the new version",True) is not None:tap('Close','release-notes-'+str(width),scrollable=False)
 
+def physically_visible(n):
+ try:
+  x,y,x2,y2=rect(n)
+  return x>=0 and x2<=W*2 and x2>x+10 and y>=50 and y2>y+10 and y2<=H*2-110
+ except (ValueError,TypeError):return False
+def tap(text,name,*,dynamic=False,scrollable=True,partial=False):
+ q=text.casefold().replace("’","'")
+ for i in range(14):
+  pic=capture(name+f"-{width}-{i}");tree=ocr_tree(pic) if dynamic else hierarchy(pic)
+  matches=[]
+  for n in tree.iter("node"):
+   if not physically_visible(n):continue
+   if n.get('package') not in (None,pkg,'android'):continue
+   vals=[(n.get(k) or "").casefold().replace("’","'").strip() for k in ('text','content-desc')]
+   if any(v and (q in v if partial else q==v) for v in vals):matches.append(n)
+  if matches:
+   choice=next((n for n in matches if n.get('clickable')=='true'),matches[0])
+   click_box(rect(choice));return
+  if scrollable:scroll()
+  else:time.sleep(.5)
+ raise AssertionError('Cannot observe physically visible '+text)
 def field(label_name,value,tag):
  for i in range(12):
   pic=capture(tag+'-field-'+str(i));tree=hierarchy(pic)
-  target=next((n for n in tree.iter('node') if n.get('class')=='android.widget.EditText' and label_name.lower() in ((n.get('text') or '')+' '+(n.get('content-desc') or '')+' '+(n.get('hint') or '')).lower()),None)
+  target=next((n for n in tree.iter('node') if n.get('class')=='android.widget.EditText' and physically_visible(n) and label_name.lower() in ((n.get('text') or '')+' '+(n.get('content-desc') or '')+' '+(n.get('hint') or '')).lower()),None)
   if target is not None:
-   click_box(rect(target));sh('input','text',value.replace(' ','%s'));time.sleep(1);return
+   click_box(rect(target));time.sleep(.55)
+   focus_tree=hierarchy(capture(tag+'-focus-'+str(width)+'-'+str(i)))
+   focus=next((n for n in focus_tree.iter('node') if n.get('package')==pkg and n.get('class')=='android.widget.EditText' and n.get('focused')=='true' and label_name.lower() in ((n.get('content-desc') or '')+' '+(n.get('text') or '')+' '+(n.get('hint') or '')).lower()),None)
+   if focus is None:
+    time.sleep(.5);continue
+   sh('input','text',value.replace(' ','%s'));time.sleep(1);return
   scroll()
  raise AssertionError('Missing visible input '+label_name)
 tap('Members','member-open')
