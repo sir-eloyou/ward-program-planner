@@ -1,7 +1,7 @@
-name: Central Bikol web language refinement review
+name: Central Bikol v0.2.7 locale correction review
 on:
   push:
-    branches: ['review/ward-central-bikol-refinement']
+    branches: ['review/ward-bikol-v027-locale-fix']
 permissions:
   contents: read
   actions: read
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Fetch exact conduct and verified v0.2.6 link artifact
+      - name: Fetch exact conduct, v0.2.6 and v0.2.7 link artifacts
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -25,6 +25,9 @@ jobs:
           echo "afbdbb310c5d0ec7636a731543c8102aa3616ce629d00ebd5a7a0ebaa9122746  ward-web-conduct-share-final.zip" | sha256sum -c
           curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/17986809320/zip" -o verified-link-proof.zip
           unzip -p verified-link-proof.zip ward-v026-link-only-patch.zip > ward-v026-link-only-patch.zip
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18011021244/zip" -o verified-v027-link-proof.zip
+          echo "de55d2de9c7ee01802a6896d956f7abdd1fda1f8199ddb95d7ce9e0646d6b7eb  verified-v027-link-proof.zip" | sha256sum -c
+          unzip -p verified-v027-link-proof.zip ward-v027-link-only-patch.zip > ward-v027-link-only-patch.zip
       - run: python qa/ward-bikol-refined/patch.py
       - run: |
           for f in ward-central-bikol-review/public/assets/*refined*; do node --input-type=module --check < "$f"; done
@@ -38,7 +41,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Ward-central-bikol-refinement-review
+          name: Ward-central-bikol-v027-locale-review
           path: |
             ward-central-bikol-review-patch.zip
             ward-central-bikol-review/review-manifest.json
