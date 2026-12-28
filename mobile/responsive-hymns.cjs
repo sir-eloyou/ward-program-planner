@@ -6,6 +6,7 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 let App, saved, copied;
 const footerLinkTargets=[];
 let viewport={width:390,height:844,fontScale:1};
+let tourSeen=0;
 const mock = {
   react: React,
   "react-native": {
@@ -45,11 +46,13 @@ const mock = {
   "expo-sqlite": {
     openDatabaseSync: () => ({
       execSync() {},
-      getFirstSync() {
+      getFirstSync(sql) {
+        if(sql.includes("onboarding"))return {seen:tourSeen||0};
         return saved && { data: saved };
       },
       withTransactionSync: (fn) => fn(),
-      runSync(_, s) {
+      runSync(sql, s) {
+        if(sql.includes("onboarding")){tourSeen=s;return;}
         saved = s;
       },
     }),
@@ -85,6 +88,15 @@ mock["./art"] = compile("art.js");
 compile("index.js");
 let tree;
 const act = test.act;
+const nodeMock=element=>{
+ const style=Object.assign({},...([element.props?.style].flat(Infinity).filter(v=>v&&typeof v==="object")));
+ const root=element.type==="View"&&style.flex===1&&style.position==="relative";
+ return {measureInWindow:cb=>root?cb(0,0,viewport.width,viewport.height):cb(12,100,viewport.width-24,48),isFocused:()=>true,
+ getInnerViewNode:()=>null,scrollTo:()=>{}};
+};
+const makeTree=()=>test.create(React.createElement(App),{createNodeMock:nodeMock});
+const flushOverlay=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,85))});
+
 function tap(label) {
   let buttons = tree.root.findAllByType("Pressable");
   if(["Dashboard","Programs","Templates","Settings"].includes(label)){
@@ -110,7 +122,8 @@ function tap(label) {
 const allText=()=>tree.root.findAllByType("Text").map(n=>n.children.filter(v=>typeof v==="string"||typeof v==="number").join(""));
 const input=(label)=>tree.root.findAllByType("TextInput").find(n=>n.props.accessibilityLabel===label||n.props.placeholder===label);
 const search=label=>tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityState?.expanded!==undefined&&String(n.props.accessibilityLabel).includes(label));
-const tapNode=n=>act(()=>n.props.onPress());
+const tapNode=n=>{assert.ok(n,"missing targeted control");act(()=>n.props.onPress())};
+const tapModal=label=>{const modal=tree.root.findAllByType("Modal").at(-1);assert.ok(modal,"missing open modal");tapNode(modal.findAllByType("Pressable").find(n=>n.props.accessibilityLabel===label))};
 const type=(label,value)=>{const n=input(label);assert.ok(n,label);act(()=>n.props.onChangeText(value))};
 const resultButtons=()=>tree.root.findAllByType("Pressable").filter(n=>/^#\d/.test(n.props.accessibilityLabel||""));
 const flatStyle=s=>Object.assign({},...(Array.isArray(s)?s.flat(Infinity):[s]).filter(x=>x&&typeof x==="object"));
@@ -156,17 +169,18 @@ function assertChurchFocus(width,fontScale){
  assert.ok(action.findAllByType("Pressable").length>0,"New program stays available");
 }
 // Explicitly cover the narrowest viewport with large accessibility text.
+(async()=>{
 viewport={width:320,height:740,fontScale:1.3};saved=undefined;
-act(()=>{tree=test.create(React.createElement(App))});
-if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+act(()=>{tree=makeTree()});
+if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
 assertChurchFocus(320,1.3);assertCentered("New program");
-tap("Language — English");tap("Bikol (Bicolano)");assertChurchFocus(320,1.3);assert.equal(JSON.parse(saved).ui,3);
+tap("Language — English");tapModal("Bikol (Bicolano)");assertChurchFocus(320,1.3);assert.equal(JSON.parse(saved).ui,3);
 act(()=>tree.unmount());
 console.log("PASS edge-to-edge painted Church Focus at 320dp with large text and Bikol, exact crop dimensions");
 for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  viewport={width,height:844,fontScale};saved=undefined;
- act(()=>{tree=test.create(React.createElement(App))});
- if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ act(()=>{tree=makeTree()});
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
  assert.ok(!tree.root.findAllByType("Pressable").some(n=>/Download Android app/.test(n.props.accessibilityLabel||"")));
  assert.ok(tree.root.findAllByType("Pressable").some(n=>/GitHub project repository/.test(n.props.accessibilityLabel||"")));
  const footer=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-native-footer-card");
@@ -201,35 +215,23 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  assert.ok(allText().includes("1 program not recorded"));
  assert.ok(allText().some(t=>t==="0/1 programs recorded"),"missing separate completion count");
  assert.ok(!allText().some(t=>t.includes("Total attendances: 00/1")||t.includes("Sacrament MeetingDraft")||t==="Dec27"),"merged semantic badges");
- const card=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-program-entry");assert.ok(card,"program card missing");
- const slots=card.findAllByType("View").filter(n=>n.props.testID==="ward-entry-action-slot");
- assert.equal(slots.length,4,"all four list actions must remain");
- const actions=card.findAllByType("Pressable").map(n=>n.props.accessibilityLabel);
- assert.ok(actions.includes("Sacrament Meeting · Draft"),actions.join(","));
- for(const label of ["Share","Edit","Conduct","Menu"]) {assert.ok(actions.includes(label),actions.join(","));assertCentered(label);}
- const compact=width<=375||fontScale>1.2;
- assert.equal(card.findAllByType("View").filter(n=>n.props.testID==="ward-entry-action-row").length,compact?2:1);
- assert.equal(slots.filter(n=>n.props.style.flex>0).length,3);
- assert.equal(slots[3].props.style.width,48);assert.ok(card.findAllByType("View").some(n=>n.props.testID==="ward-entry-large-date"));
- assert.ok(card.findAllByType("Text").some(n=>n.props.testID==="ward-entry-weekday"));assert.ok(allText().includes("09:00 AM"));
- assert.ok(card.findAllByType("View").some(n=>n.props.testID==="ward-entry-attendance-row"));
- assert.ok(card.findAllByType("Text").some(n=>n.props.testID==="ward-entry-attendance"),"attendance needs separate line");
- assert.ok(card.findAllByType("View").some(n=>n.props.testID==="ward-entry-meta"),"metadata groups missing");
+ const card=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-compact-program-list");assert.ok(card,"compact list card missing");
+ const cardOpen=card.findAllByType("Pressable").find(n=>n.props.testID==="ward-program-open");assert.ok(cardOpen);
+ assert.ok(cardOpen.props.accessibilityLabel.includes("Sacrament Meeting")&&cardOpen.props.accessibilityLabel.includes("Draft")&&cardOpen.props.accessibilityLabel.includes("09:00 AM"));
+ assert.ok(cardOpen.props.accessibilityLabel.includes("Attendance"),cardOpen.props.accessibilityLabel);
+ const menu=card.findAllByType("Pressable").find(n=>n.props.testID==="ward-program-menu");assert.ok(menu);assert.ok(flatStyle(menu.props.style({pressed:false})).minHeight>=44);
+ tapNode(menu);
+ for(const action of ["share","edit","conduct","duplicate","archive","delete"]){const option=tree.root.findAllByType("Pressable").find(n=>n.props.testID==="ward-program-action-"+action);assert.ok(option,"Missing "+action);assert.ok(flatStyle(option.props.style({pressed:false})).minHeight>=44);}
+ tap("Close");
  tap("Calendar");
  assertCentered("Calendar");assertCentered("Members");
  const pickNode=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);
  const equalActions=pickNode("ward-program-list-actions");assert.ok(equalActions,"missing equal Calendar/Members row");
  assert.equal(equalActions.findAllByType("Pressable").length,2);
- const weeks=tree.root.findAllByType("View").filter(n=>n.props.testID==="ward-calendar-row");
- assert.equal(weeks.length,width>=720&&fontScale<=1.25?1:3);
- assert.equal(tree.root.findAllByType("View").filter(n=>n.props.testID==="ward-calendar-card").length,7);
- if(weeks.length===3){
-  assert.equal(weeks.at(-1).findAllByType("View").filter(n=>n.props.testID==="ward-calendar-spacer").length,2,"Saturday must stay same width");
-  assert.equal(weeks.at(-1).findAllByType("View").filter(n=>n.props.testID==="ward-calendar-card").length,1);
- }
- assert.equal(pickNode("ward-week-prev").props.style.width,pickNode("ward-week-next").props.style.width,"week arrows must be symmetric");
- assert.equal(pickNode("ward-week-date").props.style.flex,1);
- assert.ok(tree.root.findAllByType("Pressable").some(n=>/ · [1·]$/.test(n.props.accessibilityLabel||"")),"week count not separated");
+ assert.ok(pickNode("ward-month-calendar")&&pickNode("ward-selected-date-agenda"),"full month calendar and selected-date agenda required");
+ const monthDays=tree.root.findAllByType("Pressable").filter(n=>String(n.props.testID).startsWith("ward-month-day-"));
+ const now=new Date();assert.equal(monthDays.length,new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),"full real month");
+ for(const id of ["ward-month-prev","ward-month-next","ward-month-today","ward-month-add-program"]){assert.ok(tree.root.findAllByType("Pressable").some(n=>n.props.testID===id),"Missing "+id)}
  tap("Dashboard");
  tap("Sacrament Meeting");
  for(const label of ["Edit","Preview","Conduct"])assertCentered(label);
@@ -264,13 +266,13 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  tap("Custom item");assert.ok(JSON.parse(saved).list[0].items.some(i=>i.k===15),"last custom option not saved");
  const acc=search("Opening hymn");assert.ok(acc);tapNode(acc);
  const label="Search hymns by number or title";
- type(label,"a");
+ type(label,"a");await flushOverlay();
  assert.ok(resultButtons().length>0&&resultButtons().length<=20,"unbounded results "+resultButtons().length);
  assert.ok(allText().some(t=>/Matches: \d+ · Page 1\//.test(t)));
- tap("Next page");assert.ok(allText().some(t=>/Page 2\//.test(t)));
- tap("Previous page");assert.ok(allText().some(t=>/Page 1\//.test(t)));
+ tap("Next page");await flushOverlay();assert.ok(allText().some(t=>/Page 2\//.test(t)));
+ tap("Previous page");await flushOverlay();assert.ok(allText().some(t=>/Page 1\//.test(t)));
  for(const v of ["am","ama","amaz","amazi","amazin","amazing","","zzzz999999","1"])
-  type(label,v);
+  {type(label,v);await flushOverlay();}
  assert.ok(resultButtons().length>0&&resultButtons().length<=20);
  const first=resultButtons().find(n=>/The Morning Breaks/.test(n.props.accessibilityLabel));
  assert.ok(first,"exact hymn match not reachable");tapNode(first);
@@ -340,15 +342,14 @@ legacyItem.hymnEdition=99;assert.equal(p.hymnOutput(legacyItem,0).title,missing[
 console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy records, JSON preservation and unavailable-edition fallback");
 
 
-(async()=>{
  viewport={width:390,height:844,fontScale:1};saved=undefined;
- act(()=>{tree=test.create(React.createElement(App))});
- if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ act(()=>{tree=makeTree()});
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
  tap("Sacrament Meeting");tapNode(search("Opening hymn"));
  // Search using the Tagalog hymn catalogue tab while output remains English.
- tap("Tagalog");type("Search hymns by number or title","katotohanan ng diyos");
+ tap("Hymn edition · Match program language");tapModal("Tagalog");type("Search hymns by number or title","katotohanan ng diyos");await flushOverlay();
  let chosen=resultButtons().find(n=>/Katotohanan ng Diyos/.test(n.props.accessibilityLabel));
- assert.ok(chosen,"Tagalog hymn result unavailable");
+ assert.ok(chosen,"Tagalog hymn result unavailable; rendered "+resultButtons().map(n=>n.props.accessibilityLabel).join(" | ")+" text "+allText().join(" ").slice(-1800));
  tapNode(chosen);
  let selected=JSON.parse(saved).list[0].items.find(i=>i.k===2);
  assert.equal(selected.hymnEdition,1);
@@ -419,14 +420,15 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
   assert.equal(p.bikolScript({k:0,roles:[]},[item],p.labels.map(v=>p.bikolText(v.split("|")[0])))[0].text,"Original custom");
  }
  assert.equal(sidecarCases,540);
- saved=undefined;act(()=>{tree=test.create(React.createElement(App))});
- if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ saved=undefined;act(()=>{tree=makeTree()});
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
  tap("Sacrament Meeting");
- tap("Program language · Use app defaults");tap("Bikol (Bicolano)");
+ tap("Program language · Use app defaults");tapModal("Bikol (Bicolano)");
  assert.equal(JSON.parse(saved).list[0].programLanguage,3);
  assert.ok(allText().join(" ").includes("Bikol program wording — draft, native-speaker review needed"));
  tapNode(search("Sacrament hymn"));
- type("Search Bikol hymns by number or title","#16");
+ tap("Hymn edition · Match program language");tapModal("Bikol (Bicolano)");
+ type("Search Bikol hymns by number or title","#16");await flushOverlay();
  const official=tree.root.findAllByType("Pressable").find(n=>/^#16 An Paratubos Nagadan/.test(n.props.accessibilityLabel||""));
  assert.ok(official,"official Bikol result missing");
  await act(async()=>{official.props.onPress()});
@@ -443,19 +445,19 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  assert.equal(copylink.props.disabled,false,"Bikol output must use existing verified compatible encrypted reader");
  copied=undefined;await act(async()=>{tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy text").props.onPress()});
  assert.ok(copied.includes("An Paratubos Nagadan")&&copied.includes("Bikol wording draft"));
- tap("Close");tap("Edit");tap("Program language · Bikol (Bicolano)");tap("English");
+ tap("Close");tap("Edit");tap("Program language · Bikol (Bicolano)");tapModal("English");
  tap("Preview");tap("Script");assert.ok(allText().join(" ").includes("hymn number 16, “An Paratubos Nagadan”"));
  tap("Back");
  // Four global languages are opt-in; switching UI must preserve all program data.
- tap("Dashboard");tap("Language — English");tap("Bikol (Bicolano)");
+ tap("Dashboard");tap("Language — English");tapModal("Bikol (Bicolano)");
  assert.equal(JSON.parse(saved).ui,3);assert.ok(allText().includes("Mga programa ko"));
- tap("Wika — Bikol (Bicolano)");tap("English");assert.equal(JSON.parse(saved).ui,0);
+ tap("Wika — Bikol (Bicolano)");tapModal("English");assert.equal(JSON.parse(saved).ui,0);
  assert.equal(JSON.parse(saved).list[0].items.find(v=>v.k===5).hymnIdentity.entryId,"bik-hcs-16");
  act(()=>tree.unmount());
  // New locale visual: longer Half-page word uses intentional two lines, no hidden text.
- saved=undefined;act(()=>{tree=test.create(React.createElement(App))});
- if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
- tap("Language — English");tap("Bikol (Bicolano)");tap("Pagtipon para sa Sakramento");tap("Hilingon");
+ saved=undefined;act(()=>{tree=makeTree()});
+ if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
+ tap("Language — English");tapModal("Bikol (Bicolano)");tap("Pagtipon para sa Sakramento");tap("Hilingon");
  assert.equal(tree.root.findAllByType("Text").find(n=>n.props.testID==="ward-preview-half-label").children.join(""),"½\npahina");
  assert(tree.root.findAllByType("Switch").some(n=>n.props.accessibilityLabel==="Kabangang pahina"));
  act(()=>tree.unmount());
