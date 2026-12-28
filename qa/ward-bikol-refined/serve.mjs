@@ -1,7 +1,7 @@
 import {createServer} from "node:http";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
-const root=path.resolve("ward-central-bikol-review/public"),encrypted=new Map();
+const root=path.resolve("ward-central-bikol-review/public"),encrypted=new Map();let navBaseline=false;
 const types={".html":"text/html",".js":"application/javascript",".css":"text/css",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".woff2":"font/woff2",".ttf":"font/ttf",".webmanifest":"application/manifest+json"};
 createServer(async(req,res)=>{
  const u=new URL(req.url,"http://127.0.0.1:8769");
@@ -11,6 +11,9 @@ createServer(async(req,res)=>{
   if(req.method==="GET"&&encrypted.has(id))return res.writeHead(200,{"Content-Type":"application/octet-stream","Cache-Control":"no-store"}).end(encrypted.get(id))
   return res.writeHead(404).end()
  }
+ if(u.pathname==="/__nav_switch"){navBaseline=u.searchParams.get("old")==="1";return res.writeHead(200,{"Content-Type":"text/plain","Cache-Control":"no-store"}).end("ok")}
+ if(u.pathname==="/__nav_before"||(navBaseline&&(u.pathname==="/"||u.pathname==="/index.html")))return res.writeHead(200,{"Content-Type":"text/html","Cache-Control":"no-store"}).end(await readFile(path.resolve(root,"../before-nav-index.html")));
+ if(navBaseline&&u.pathname==="/sw.js")return res.writeHead(200,{"Content-Type":"application/javascript","Cache-Control":"no-store"}).end(await readFile(path.resolve(root,"../before-nav-sw.js")));
  if(u.pathname==="/__attendance_before")return res.writeHead(200,{"Content-Type":"text/html","Cache-Control":"no-store"}).end(await readFile(path.resolve(root,"../before-attendance-index.html")));
  if(u.pathname==="/__design_before")return res.writeHead(200,{"Content-Type":"text/html","Cache-Control":"no-store"}).end(await readFile(path.resolve(root,"../before-design-index.html")));
  if(u.pathname==="/__baseline")return res.writeHead(200,{"Content-Type":"text/html","Cache-Control":"no-store"}).end(await readFile(path.resolve(root,"../before-index.html")));

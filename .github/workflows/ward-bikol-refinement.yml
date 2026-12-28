@@ -1,7 +1,7 @@
-name: Ward Planner Bikol + Preview and Attendance Design A review
+name: Ward Planner mobile hamburger header review
 on:
   push:
-    branches: ['review/ward-v027-planner-combined-design-a']
+    branches: ['review/ward-v027-mobile-hamburger']
 permissions:
   contents: read
   actions: read
@@ -31,10 +31,11 @@ jobs:
       - run: python qa/ward-bikol-refined/patch.py
       - run: python qa/ward-preview-design/patch.py
       - run: python qa/ward-attendance-design/patch.py
+      - run: python qa/ward-mobile-nav/patch.py
       - run: |
-          for f in ward-central-bikol-review/public/assets/*bikol-planner*; do node --input-type=module --check < "$f"; done
+          for f in ward-central-bikol-review/public/assets/*bikol-nav*; do node --input-type=module --check < "$f"; done
       - run: pip install playwright
-      - run: python -m playwright install --with-deps chromium
+      - run: python -m playwright install --with-deps chromium webkit
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       - run: |
           node qa/ward-bikol-refined/serve.mjs > server.log 2>&1 &
@@ -43,9 +44,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Ward-Planner-Combined-Design-A-review
+          name: Ward-Planner-Mobile-Header-review
           path: |
-            ward-v027-planner-combined-review-patch.zip
-            ward-central-bikol-review/planner-review-manifest.json
+            ward-v027-mobile-nav-review-patch.zip
+            ward-central-bikol-review/mobile-nav-review-manifest.json
             evidence/
           if-no-files-found: warn

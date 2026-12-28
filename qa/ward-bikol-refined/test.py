@@ -2,6 +2,16 @@ import json,re,subprocess,pathlib,time
 from playwright.sync_api import sync_playwright, expect
 out=pathlib.Path("evidence");out.mkdir(exist_ok=True)
 ORIGIN="http://127.0.0.1:8769"
+
+def route_button(page,name):
+ button=page.get_by_role("button",name=name,exact=True).first
+ if button.count() and button.is_visible():return button
+ trigger=page.locator(".ward-mobile-nav-toggle")
+ if trigger.count() and trigger.is_visible():
+  if trigger.get_attribute("aria-expanded")!="true":trigger.click()
+  return page.get_by_role("menuitem",name=name,exact=True).first
+ return button
+
 def safe_name(n):return re.sub(r"[^a-zA-Z0-9.-]+","-",n)
 def run(engine,browser_name,width,height):
  browser=engine.launch()
@@ -145,9 +155,9 @@ def run(engine,browser_name,width,height):
  button("Back").click();open_hymn("Sacrament hymn");button("Use selected Bikol hymn").click()
  p=preview("Agenda");expect(p).to_contain_text("An Paratubos Nagadan")
  # Reopen same stored data after refresh.
- button("Back").click();page.reload(wait_until="domcontentloaded");expect(button("Programs")).to_be_visible(timeout=25000)
+ button("Back").click();page.reload(wait_until="domcontentloaded");expect(page.locator("header .brand")).to_be_visible(timeout=25000)
  if button("Got it").count():button("Got it").click()
- button("Programs").click()
+ route_button(page,"Programs").click()
  # Past fixed-date fixture can fall before current CI date.
  if page.get_by_role("button",name=re.compile("QA Bikol Review")).count()==0:button("Past").click()
  page.get_by_role("button",name=re.compile("QA Bikol Review")).first.click()
@@ -171,7 +181,7 @@ def interface(engine):
  if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
  page.get_by_role("button",name="Language — English",exact=True).click()
  page.get_by_role("menuitemradio",name="Bikol (Bicolano)",exact=True).click()
- expect(page.get_by_role("button",name="Panginot na pahina",exact=True)).to_be_visible()
+ expect(page.locator("header .brand")).to_be_visible()
  expect(page.get_by_role("button",name="Pagtipon para sa Sakramento",exact=True)).to_be_visible()
  page.screenshot(path=str(out/"Bikol-interface-dashboard.png"))
  page.get_by_role("button",name="Pagtipon para sa Sakramento",exact=True).click()
@@ -215,7 +225,7 @@ def locale_precedence(engine):
   photo("before-English-output")
   # Load exact new HTML with same IndexedDB and globe preference.
   page.goto(ORIGIN,wait_until="domcontentloaded")
-  expect(b("Panginot na pahina")).to_be_visible(timeout=30000)
+  expect(page.locator("header .brand")).to_be_visible(timeout=30000)
   page.get_by_role("button",name=re.compile("QA Before Bikol Upgrade")).first.click()
   expect(page.get_by_label("Wika kan programa",exact=True)).to_have_value("-1")
   expect(page.get_by_label("Titulo",exact=True)).to_have_value("QA Before Bikol Upgrade")
@@ -242,7 +252,7 @@ def locale_precedence(engine):
   photo("after-inherited-teleprompter")
   # Return by a fresh navigation; no program data changed.
   page.goto(ORIGIN,wait_until="domcontentloaded")
-  expect(b("Panginot na pahina")).to_be_visible()
+  expect(page.locator("header .brand")).to_be_visible()
   b("Pagtipon para sa Sakramento").click()
   expect(page.get_by_label("Wika kan programa",exact=True)).to_have_value("-1")
   page.get_by_label("Titulo",exact=True).fill("QA New Inherited Bikol")
@@ -261,14 +271,14 @@ def locale_precedence(engine):
   expect(page.locator("article").first).to_contain_text("Draft na pagsalin sa Bikol")
   back()
   # Global Settings selectors include Bikol and persist explicit English.
-  b("Mga setting").click()
+  route_button(page,"Mga setting").click()
   expect(page.locator(".panel.settings select").nth(0)).to_have_value("3")
   expect(page.locator(".panel.settings select").nth(1)).to_have_value("3")
   page.locator(".panel.settings select").nth(1).select_option("0")
   page.locator(".panel.settings select").nth(2).select_option("0")
   page.reload(wait_until="domcontentloaded")
-  expect(b("Panginot na pahina")).to_be_visible()
-  b("Mga setting").click()
+  expect(page.locator("header .brand")).to_be_visible()
+  route_button(page,"Mga setting").click()
   expect(page.locator(".panel.settings select").nth(1)).to_have_value("0")
   expect(page.locator(".panel.settings select").nth(2)).to_have_value("0")
   photo("after-explicit-global-preference")
@@ -299,7 +309,7 @@ def review_toolbar(engine):
   expect(page.locator("article").first).to_be_visible()
   expect(page.locator(".paper-options")).to_be_visible();photo("before-handout")
   page.goto(ORIGIN,wait_until="domcontentloaded")
-  expect(b("Programs")).to_be_visible()
+  expect(page.locator("header .brand")).to_be_visible()
   page.get_by_role("button",name=re.compile("QA Preview Design A")).first.click()
   b("Preview & print").click()
   card=page.locator(".preview-control-card")
@@ -423,7 +433,7 @@ def attendance_design(engine):
   b("Back").click()
   expect(page.locator(".attendance-overview")).to_contain_text("0/1")
   page.locator(".attendance-overview").scroll_into_view_if_needed();photo("before-blank")
-  page.goto(ORIGIN,wait_until="domcontentloaded");expect(b("Programs")).to_be_visible()
+  page.goto(ORIGIN,wait_until="domcontentloaded");expect(page.locator("header .brand")).to_be_visible()
   snapshot(0,0,1,"after-blank")
   expect(page.locator(".attendance-recorded-note")).to_have_text("No programs recorded yet")
   find("QA Attendance Blank").click()
@@ -456,11 +466,130 @@ def attendance_design(engine):
   expect(entry).to_contain_text("Domingo")
   assert entry.locator(".buttons button").evaluate_all("""buttons=>buttons.every(button=>{const b=button.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(button);return Array.from(r.getClientRects()).every(x=>x.width===0||(x.left>=b.left-2&&x.right<=b.right+2&&x.top>=b.top-2&&x.bottom<=b.bottom+2))})"""),entry.inner_text()
   page.reload(wait_until="domcontentloaded")
-  expect(b("Panginot na pahina")).to_be_visible();snapshot(12,1,1,"after-reload")
+  expect(page.locator("header .brand")).to_be_visible();snapshot(12,1,1,"after-reload")
   assert not errors,errors
   (out/f"attendance-{width}-result.json").write_text(json.dumps({"pass":True,"blank":0,"recordedZero":0,"recordedNonzero":12,"twoTotal":17,"past":5,"archived":5,"upcoming":12,"allLocales":True},indent=2))
   c.close()
  browser.close()
+
+
+def mobile_header(engine,browser_name,width,height):
+ browser=engine.launch()
+ c=browser.new_context(viewport={"width":width,"height":height},service_workers="block",accept_downloads=True)
+ page=c.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+ page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(ORIGIN) or r.request.url.startswith("data:") or r.request.url.startswith("blob:") else r.abort())
+ def b(n):return page.get_by_role("button",name=n,exact=True).first
+ def photo(name):page.screenshot(path=str(out/f"nav-{browser_name}-{width}-{name}.png"),full_page=False)
+ def menu_open():
+  trigger.click();expect(trigger).to_have_attribute("aria-expanded","true")
+  expect(panel).to_be_visible()
+  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
+  box=panel.bounding_box();assert box["x"]>=0 and box["x"]+box["width"]<=width+1,box
+ def choose(index):
+  panel.get_by_role("menuitem").nth(index).click()
+  expect(trigger).to_have_attribute("aria-expanded","false")
+  expect(panel).to_have_count(0)
+ def globe(index):
+  page.locator(".languageToggle").click()
+  page.get_by_role("menuitemradio").nth(index).click()
+ def header_bounds():
+  return page.locator("header").bounding_box(),page.locator("header .brand").bounding_box(),page.locator("header nav").bounding_box(),page.locator("header .languageToggle").bounding_box(),page.locator("header .desktop-ward-settings").bounding_box()
+ page.goto(ORIGIN+"/__nav_before",wait_until="domcontentloaded")
+ expect(b("Sacrament Meeting")).to_be_visible(timeout=30000)
+ if b("Got it").count():b("Got it").click()
+ old_header=page.locator("header").bounding_box();photo("before")
+ if width>=768:
+  old_header_layout=[page.locator(sel).bounding_box() for sel in ["header","header .brand","header nav","header .languageToggle"]]
+ page.goto(ORIGIN,wait_until="domcontentloaded")
+ expect(b("Sacrament Meeting")).to_be_visible(timeout=30000)
+ trigger=page.locator(".ward-mobile-nav-toggle");panel=page.locator(".ward-mobile-nav-panel")
+ if width<768:
+  expect(trigger).to_be_visible();expect(page.locator("header .desktop-ward-nav")).to_be_hidden()
+  expect(page.locator(".desktop-ward-settings")).to_be_hidden()
+  expect(page.locator(".languageToggle span")).to_be_hidden()
+  expect(page.locator(".languageToggle svg").first).to_be_visible()
+  expect(page.locator(".languageToggle")).to_have_attribute("aria-label",re.compile("English"))
+  assert trigger.bounding_box()["width"]>=44 and page.locator(".languageToggle").bounding_box()["width"]>=44
+  assert page.locator("header").bounding_box()["height"]<old_header["height"]
+  photo("after-closed")
+  menu_open();items=panel.get_by_role("menuitem")
+  assert items.all_inner_texts()==["Dashboard","Programs","Templates","Settings"]
+  expect(items.nth(0)).to_have_attribute("aria-current","page")
+  expect(items.nth(0)).to_be_focused()
+  photo("after-open")
+  page.keyboard.press("ArrowDown");expect(items.nth(1)).to_be_focused()
+  page.keyboard.press("End");expect(items.nth(3)).to_be_focused()
+  page.keyboard.press("Escape");expect(panel).to_have_count(0);expect(trigger).to_be_focused()
+  menu_open();page.locator("main .hero").click(position={"x":5,"y":5});expect(panel).to_have_count(0)
+  menu_open();choose(1);expect(page.get_by_role("heading",name="Programs",exact=True)).to_be_visible()
+  menu_open();expect(panel.get_by_role("menuitem").nth(1)).to_have_attribute("aria-current","page");choose(2)
+  expect(page.get_by_role("heading",name="Templates",exact=True)).to_be_visible()
+  menu_open();choose(3);expect(page.get_by_role("heading",name="Settings",exact=True)).to_be_visible()
+  expect(page.locator(".panel.settings select")).to_have_count(3);photo("settings")
+  # Menu and globe selection work in each locale, and each menu can return
+  # to the current dashboard without needing desktop tabs/gear.
+  for idx,labels in [(1,["Dashboard","Mga Programa","Mga Template","Mga Setting"]),(2,["Dashboard","Mga Programa","Mga Template","Mga Setting"]),(3,["Panginot na pahina","Mga programa","Mga modelo nin programa","Mga setting"]),(0,["Dashboard","Programs","Templates","Settings"])]:
+   globe(idx);menu_open();items=panel.get_by_role("menuitem")
+   assert items.all_inner_texts()==labels,items.all_inner_texts()
+   if idx==3:photo("Bikol-menu")
+   choose(0)
+   menu_open();expect(panel.get_by_role("menuitem").nth(0)).to_have_attribute("aria-current","page");choose(3)
+  menu_open();choose(0);b("Sacrament Meeting").click()
+  page.get_by_label("Title",exact=True).fill("QA Mobile Menu Program")
+  expect(page.locator(".attendance-field input")).to_have_value("")
+  b("Preview & print").click();expect(page.locator("article").first).to_contain_text("QA Mobile Menu Program")
+  expect(page.locator(".preview-toolbar")).to_be_visible()
+  b("Back").click();b("Conduct").click();expect(page.locator(".conductTimer")).to_be_visible()
+  assert page.locator("header").count()==0
+  page.goto(ORIGIN,wait_until="domcontentloaded");expect(b("Sacrament Meeting")).to_be_visible()
+  expect(page.get_by_role("button",name=re.compile("QA Mobile Menu Program")).first).to_be_visible()
+ else:
+  expect(trigger).to_be_hidden();expect(page.locator("header nav")).to_be_visible()
+  expect(page.locator(".desktop-ward-settings")).to_be_visible()
+  expect(page.locator(".languageToggle span")).to_be_visible()
+  new_header_layout=[page.locator(sel).bounding_box() for sel in ["header","header .brand","header nav","header .languageToggle"]]
+  for before,after in zip(old_header_layout,new_header_layout):
+   assert all(abs(before[k]-after[k])<1.5 for k in ("x","y","width","height")),(before,after)
+  photo("after-desktop-unchanged")
+  b("Programs").click();expect(page.get_by_role("heading",name="Programs",exact=True)).to_be_visible()
+  b("Templates").click();expect(page.get_by_role("heading",name="Templates",exact=True)).to_be_visible()
+  page.locator(".desktop-ward-settings").click();expect(page.get_by_role("heading",name="Settings",exact=True)).to_be_visible()
+  globe(3);expect(page.get_by_role("heading",name="Mga setting",exact=True)).to_be_visible()
+  globe(0)
+ assert not errors,errors
+ (out/f"nav-{browser_name}-{width}-result.json").write_text(json.dumps({"pass":True,"width":width,"mobile":width<768,"errors":errors},indent=2))
+ c.close();browser.close()
+
+def nav_offline(engine):
+ browser=engine.launch()
+ c=browser.new_context(viewport={"width":390,"height":844},service_workers="allow")
+ page=c.new_page()
+ page.goto(ORIGIN+"/__nav_switch?old=1",wait_until="domcontentloaded")
+ page.goto(ORIGIN,wait_until="domcontentloaded")
+ expect(page.get_by_role("button",name="Sacrament Meeting",exact=True)).to_be_visible(timeout=30000)
+ got=page.get_by_role("button",name="Got it",exact=True)
+ if got.count():got.click()
+ page.wait_for_function("navigator.serviceWorker.ready.then(()=>caches.keys()).then(a=>a.includes('ward-bikol-planner-37e75b7d3007'))",timeout=30000)
+ page.get_by_role("button",name="Sacrament Meeting",exact=True).click()
+ page.get_by_label("Title",exact=True).fill("QA Saved Before Mobile Nav")
+ page.get_by_role("button",name="Back",exact=True).click()
+ expect(page.get_by_role("button",name=re.compile("QA Saved Before Mobile Nav"))).to_be_visible()
+ page.evaluate("fetch('/__nav_switch?old=0')")
+ page.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())")
+ page.wait_for_function("(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting || (await caches.keys()).some(x=>x.startsWith('ward-bikol-nav-')))()",timeout=30000)
+ page.close();page=c.new_page();page.goto(ORIGIN,wait_until="domcontentloaded")
+ expect(page.locator(".ward-mobile-nav-toggle")).to_be_visible(timeout=30000)
+ page.wait_for_function("(async()=>{const r=await navigator.serviceWorker.getRegistration();return r.active?.state==='activated'&&navigator.serviceWorker.controller===r.active})()",timeout=30000)
+ page.wait_for_function("caches.keys().then(a=>a.some(x=>x.startsWith('ward-bikol-nav-'))&&!a.includes('ward-bikol-planner-37e75b7d3007'))",timeout=30000)
+ page.close();c.set_offline(True);page=c.new_page();page.goto(ORIGIN,wait_until="domcontentloaded")
+ if page.get_by_role("button",name="Got it",exact=True).count():page.get_by_role("button",name="Got it",exact=True).click()
+ expect(page.locator(".ward-mobile-nav-toggle")).to_be_visible(timeout=15000)
+ expect(page.get_by_role("button",name=re.compile("QA Saved Before Mobile Nav"))).to_be_visible()
+ page.locator(".ward-mobile-nav-toggle").click()
+ page.get_by_role("menuitem",name="Programs",exact=True).click()
+ expect(page.get_by_role("heading",name="Programs",exact=True)).to_be_visible()
+ page.screenshot(path=str(out/"nav-offline-saved-program.png"))
+ c.set_offline(False);c.close();browser.close()
 
 with sync_playwright() as p:
  for width,height in [(320,760),(390,844),(768,1024),(1366,900)]:
@@ -469,4 +598,8 @@ with sync_playwright() as p:
  locale_precedence(p.chromium)
  review_toolbar(p.chromium)
  attendance_design(p.chromium)
+ for width,height in [(320,760),(390,844),(768,1024),(1366,900)]:mobile_header(p.chromium,'chromium',width,height)
+ mobile_header(p.webkit,'webkit',390,844)
+ mobile_header(p.webkit,'webkit',768,1024)
+ nav_offline(p.chromium)
 print("Central Bikol draft: four actual viewport output, official hymn identity, date/attendance, script, handout, PDF, clipboard, existing languages, saved program and interface checks passed.")
