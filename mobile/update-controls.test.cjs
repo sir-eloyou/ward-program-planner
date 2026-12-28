@@ -5,6 +5,7 @@ const babel = require("@babel/core"),
 global.IS_REACT_ACT_ENVIRONMENT = true;
 let App, saved, copied;
 let viewport={width:390,height:844,fontScale:1};
+let tourSeen=0;
 const mock = {
   react: React,
   "react-native": {
@@ -43,11 +44,13 @@ const mock = {
   "expo-sqlite": {
     openDatabaseSync: () => ({
       execSync() {},
-      getFirstSync() {
+      getFirstSync(sql) {
+        if(sql.includes("onboarding"))return {seen:tourSeen||0};
         return saved && { data: saved };
       },
       withTransactionSync: (fn) => fn(),
-      runSync(_, s) {
+      runSync(sql, s) {
+        if(sql.includes("onboarding")){tourSeen=s;return;}
         saved = s;
       },
     }),
@@ -130,7 +133,7 @@ const button=(label)=>tree.root.findAllByType("Pressable").find(x=>x.props.acces
 const modal=id=>tree.root.findAllByType("Modal").some(x=>x.props.testID===id);
 (async()=>{
  act(()=>{tree=test.create(React.createElement(App))});
- if(button("Got it"))tap("Got it");
+ if(button("Skip for now"))tap("Skip for now");else if(button("Got it"))tap("Got it");
  assert(modal("ward-whats-new-dialog"),"installed What's New dialog missing");
  tap("Close");assert(!modal("ward-whats-new-dialog"));
  tap("Settings");
