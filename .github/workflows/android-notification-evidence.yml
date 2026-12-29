@@ -1,0 +1,33 @@
+name: Read exact Android notification delivery and deep link evidence
+on:
+  push:
+    branches: [qa/android-notification-evidence-52539675958]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52539675958
+          github-token: ${{ github.token }}
+          name: ward-notifications-device-phone390
+          path: proof
+      - run: |
+          python -m pip install --disable-pip-version-check pillow==11.3.0
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import base64,io
+          files=[]
+          for pattern in ['verified-notifications-default-off*png','verified-permission-denied*png','verified-opt-in-settings*png','verified-scheduled-reminders*png','verified-ongoing-notification-shade*png','ongoing-shade-current*png','notification-deep-link-390-0.png','notification-deep-link-390-14.png']:
+            files+=list(Path('proof').rglob(pattern))
+          for p in files:
+            im=Image.open(p).convert('RGB');im.thumbnail((960,1400));buf=io.BytesIO();im.save(buf,format='JPEG',quality=84)
+            data=base64.b64encode(buf.getvalue()).decode()
+            for i in range(0,len(data),12000): print('SCREENSHOT '+p.stem+' '+str(i//12000)+' '+data[i:i+12000])
+            for f in p.parent.glob(p.stem+'*.xml'):print('XML '+p.stem+' '+f.read_text()[:22000])
+          for p in Path('proof').rglob('android-crash-log.txt'):print(p.read_text()[-22000:])
+          PY
