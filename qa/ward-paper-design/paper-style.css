@@ -84,3 +84,7 @@ article.ward-paper-modern,.ward-fullscreen-paper.ward-paper-modern{position:rela
  #root .preview.preview-layout:has(.ward-compact-picker) .preview-toolbar>label.select,#root .preview.preview-layout:has(.ward-compact-picker) .preview-toolbar>.preview-design{grid-column:1/-1}
 }
 .ward-paper-modern .folio.frame-10:after{border:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 5'%3E%3Cpath d='M0 2.5Q12.5 .1 25 2.5T50 2.5' fill='none' stroke='%23b58a46' stroke-width='.8'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 5'%3E%3Cpath d='M0 2.5Q12.5 .1 25 2.5T50 2.5' fill='none' stroke='%23b58a46' stroke-width='.8'/%3E%3C/svg%3E");background-position:left top,left bottom;background-repeat:repeat-x;background-size:50px 5px}
+
+@media print{
+ #root article.ward-paper-modern header.paper-heading,article.ward-paper-modern header.paper-heading{display:block!important;visibility:visible!important;position:relative!important;background:transparent!important;box-shadow:none!important}
+}

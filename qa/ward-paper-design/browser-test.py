@@ -43,6 +43,7 @@ def pdfcheck(p,name,rows):
  path=OUT/name;p.emulate_media(media="print");p.pdf(path=str(path),format="A4",print_background=True,prefer_css_page_size=True);p.emulate_media(media="screen")
  proc=subprocess.run(["pdftotext",str(path),"-"],check=True,capture_output=True,text=True)
  txt=proc.stdout
+ compact=" ".join(txt.split());assert "The Church of Jesus Christ of Latter-day Saints" in compact and "Sample Ward" in compact and "Sacrament Meeting" in compact,compact[:500]
  for i in range(1,rows+1):assert f"ITEM{i:02d}" in txt,(i,txt[-500:])
  return txt.count("\f")
 with sync_playwright() as pw:
