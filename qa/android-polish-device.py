@@ -66,8 +66,15 @@ def template(mode):
  p=capture('verified-template-typed-'+mode)
  # Require actual screenshot text visible, not just stale XML behind IME.
  if height<500:
-  observed=ocr_tree(p)
-  assert label(observed,name,True) is not None,('Typed template name not visually observable above short-landscape IME',name)
+  # Crop the exact native input rectangle; full-screen OCR falsely split
+  # underlined Template into fragments on the proven readable raster.
+  x,y,x2,y2=rect(field);crop=Image.open(p).convert('L').crop((x+5,y+3,x2-5,y2-3))
+  cp=p.with_name(p.stem+'-input-crop.png');crop.save(cp)
+  from PIL import ImageOps
+  if sum(crop.getdata())/max(1,crop.width*crop.height)<120:ImageOps.invert(crop).save(cp)
+  read=sp.check_output(['tesseract',str(cp),'stdout','--psm','7'],stderr=sp.DEVNULL,timeout=15).decode()
+  normalize=lambda v:re.sub(r'[^a-z0-9]','',v.casefold())
+  assert normalize(read).startswith(normalize(name)),('Typed name not visually observable in exact input crop',name,read.strip())
  # Native keyboard package may be absent from UI XML while physically covering dialog.
  t=hierarchy(capture('template-keyboard-'+mode));ime=sh('dumpsys','input_method')
  if any('inputmethod' in (n.get('package') or '') for n in t.iter('node')) or re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.7)
