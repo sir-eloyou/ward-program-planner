@@ -1,0 +1,74 @@
+/* Paper surfaces use local selectors so shared/fullscreen cloned handouts stay
+   white even when the surrounding application is in dark mode. */
+article.ward-paper-modern,.ward-fullscreen-paper.ward-paper-modern{position:relative;color:#173651!important;background:#fffefa!important;overflow-wrap:anywhere;box-sizing:border-box;padding:32px clamp(22px,5vw,44px)!important;min-width:0}
+.ward-paper-modern .paper-heading{margin:0 0 16px;padding:0 0 12px;border:0;border-bottom:1px solid #d7c399;background:transparent;box-shadow:none;text-align:center;color:#173651;position:relative;display:block}
+.ward-paper-modern .paper-heading-2{text-align:left}
+.ward-paper-modern .paper-heading .churchSymbol{display:block;width:52px;height:52px;object-fit:contain;margin:0 auto 9px}
+.ward-paper-modern .paper-heading .churchSymbol:not(.neutral-mark){height:70px}
+.ward-paper-modern .paper-heading-2 .churchSymbol{flex:0 0 52px;margin:0}
+.ward-paper-modern .paper-head-horizontal{display:flex;align-items:center;gap:16px}
+.ward-paper-modern .paper-head-identity{min-width:0;flex:1}
+.ward-paper-modern .paper-church-name{font:700 clamp(13px,2vw,16px)/1.35 system-ui,sans-serif;color:#173651;margin:0 0 7px}
+.ward-paper-modern .paper-ward-name{font:700 clamp(23px,4vw,35px)/1.18 Georgia,serif;color:#173651;margin:3px 0}
+.ward-paper-modern .paper-stake-name,.ward-paper-modern .paper-date-meta{font:400 14px/1.4 system-ui,sans-serif;color:#52697a}
+.ward-paper-modern .paper-actual-title{font:400 clamp(19px,3vw,25px)/1.25 Georgia,serif;color:#173651;margin:9px 0 4px}
+.ward-paper-modern .paper-heading-3 .churchSymbol{margin:12px auto 4px}
+.ward-paper-modern .paper-heading hr{border:0;border-top:1px solid #b58a46;width:24%;margin:9px auto}
+.ward-paper-modern .paper-heading-2 .paper-meta-block{border-top:1px solid #b58a46;margin-top:13px;padding-top:7px}
+.ward-paper-modern .ward-paper-body{display:block;text-align:left;min-width:0;font:400 14px/1.4 system-ui,sans-serif}
+.ward-paper-modern .ward-paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}
+.ward-paper-modern .ward-paper-item{display:block;break-inside:avoid;margin:0 0 12px;overflow-wrap:anywhere;min-width:0}
+.ward-paper-modern .ward-paper-item section,.ward-paper-modern .ward-paper-item p{margin:0;padding:0;min-width:0;background:transparent;color:#173651;display:block}
+.ward-paper-modern .ward-paper-item section b{display:block;color:#173651;font-weight:700}
+.ward-paper-modern .ward-paper-item section div{display:block;white-space:pre-wrap;min-width:0;color:#243c4c}
+.ward-paper-modern .ward-paper-item em{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.ward-paper-modern .folio.frame-7,.ward-paper-modern .folio.frame-8,.ward-paper-modern .folio.frame-11{border:1px solid #294e63;inset:7px}
+.ward-paper-modern .folio.frame-7:after,.ward-paper-modern .folio.frame-11:after{content:"";position:absolute;inset:5px;border:1px solid #b58a46}
+.ward-paper-modern .folio.frame-8:after{display:none}
+.ward-paper-modern .folio.frame-9,.ward-paper-modern .folio.frame-10{border:0;border-block:1px solid #294e63;inset:8px}
+.ward-paper-modern .folio.frame-9:after,.ward-paper-modern .folio.frame-10:after{content:"";position:absolute;inset:5px 0;border-block:1px solid #b58a46;border-inline:0}
+.ward-paper-modern .folio.frame-10{border-inline:1px solid #d7c399}
+.ward-paper-modern .folio.frame-10:after{border-block-style:dashed}
+.ward-paper-modern .folio img{width:32px;height:32px}
+.ward-compact-picker,.preview-control-card .ward-compact-picker{display:grid!important;gap:8px;min-width:0}
+.ward-compact-picker .paper-live-choice{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid #bfcdd4;border-radius:9px;background:#e6eff1;color:#173651}
+.ward-compact-picker .paper-live-choice>div{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+.ward-compact-picker .paper-live-choice strong,.ward-compact-picker .paper-live-choice b{color:#173651}
+.ward-compact-picker .paper-live-choice small{color:#52697a;font-size:12px}
+.ward-compact-picker .paper-mini-live{display:grid;place-items:center;padding:5px;width:55px;height:67px;border:1px solid #b58a46;background:#fff; flex:0 0 55px}
+.ward-compact-picker .paper-mini-live img{margin:0;max-width:36px;max-height:53px;object-fit:contain}
+.ward-compact-picker .paper-picker-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.ward-compact-picker .paper-picker-tabs button{min-width:0;min-height:44px;padding:4px 2px;border:1px solid #bfcdd4;border-radius:6px;font-size:12px;justify-content:center;text-align:center;overflow-wrap:anywhere;color:#173651;background:#fff}
+.ward-compact-picker .paper-picker-tabs button[aria-selected=true]{color:white;background:#195176;border-color:#195176}
+.ward-compact-picker .paper-picker-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;min-width:0}
+.ward-compact-picker .paper-picker-grid button{min-width:0;min-height:88px;padding:4px;border:1px solid #bbcbd2;border-radius:8px;background:#fff;color:#173651;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.25;text-align:center;overflow-wrap:anywhere;gap:3px;white-space:normal}
+.ward-compact-picker .paper-picker-grid button[aria-pressed=true]{background:#deece7;border:2px solid #286d74}
+.ward-compact-picker .paper-picker-grid button:focus-visible,.ward-compact-picker .paper-picker-tabs button:focus-visible{outline:3px solid #b58a46;outline-offset:2px}
+.ward-compact-picker .paper-picker-grid .frame-sample,.ward-compact-picker .paper-picker-grid .mark-sample,.ward-compact-picker .paper-mini-header,.ward-compact-picker .paper-mini-columns{display:flex;box-sizing:border-box;width:36px;height:44px;flex:0 0 44px;position:relative;align-items:center;justify-content:center;border:1px solid #294e63;background:#fff}
+.ward-compact-picker .mark-sample{border:0!important}
+.ward-compact-picker .frame-sample img,.ward-compact-picker .mark-sample img{max-width:30px;max-height:36px;object-fit:contain}
+.ward-compact-picker .frame-sample.frame-6,.ward-compact-picker .frame-sample.frame-9,.ward-compact-picker .frame-sample.frame-10{border-inline:0;border-block-color:#b58a46}
+.ward-compact-picker .paper-mini-header,.ward-compact-picker .paper-mini-columns{flex-direction:column;gap:3px;padding:4px}
+.ward-compact-picker .paper-mini-header i,.ward-compact-picker .paper-mini-columns i{display:block;height:2px;width:22px;background:#b58a46}
+.ward-compact-picker .paper-mini-header i:nth-child(2){background:#173651;height:4px}
+.ward-compact-picker .paper-mini-header.mini-2{align-items:flex-start}
+.ward-compact-picker .paper-mini-columns.mini-2{display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:3px;align-content:center}
+.ward-compact-picker .paper-mini-columns.mini-2 i{width:10px;background:#294e63}
+.ward-compact-picker .paper-picker-selected,.ward-compact-picker .paper-selected-indicator{font-size:12px;margin:0;color:#286d74;font-weight:bold}
+@media(min-width:680px){.ward-compact-picker .paper-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:339px){.ward-compact-picker .paper-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ward-compact-picker .paper-picker-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){article.ward-paper-modern{padding:26px 21px!important}.ward-paper-modern .ward-paper-two{column-gap:12px}.ward-paper-modern .paper-head-horizontal{gap:8px}.ward-paper-modern .ward-paper-item{margin-bottom:8px}}
+@media print{
+ .ward-compact-picker{display:none!important}
+ article.ward-paper-modern{display:block!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:8mm!important;background:#fff!important;color:#173651!important;box-decoration-break:clone;-webkit-box-decoration-break:clone;overflow:visible!important;break-inside:auto!important}
+ .ward-paper-modern .ward-paper-body{font:10.5pt/1.4 Arial,sans-serif;column-fill:balance}
+ .ward-paper-modern .ward-paper-two{columns:2;column-gap:7mm}
+ .ward-paper-modern.half .ward-paper-two{columns:1}
+ .ward-paper-modern .paper-heading{break-inside:avoid}
+ .ward-paper-modern .paper-ward-name{font-size:19pt}
+ .ward-paper-modern .paper-church-name{font-size:11pt}
+ .ward-paper-modern .paper-actual-title{font-size:16pt}
+ .ward-paper-modern .paper-date-meta,.ward-paper-modern .paper-stake-name{font-size:10pt}
+ .ward-paper-modern .ward-paper-item{break-inside:avoid}
+ .ward-paper-modern .folio{inset:2mm}
+}

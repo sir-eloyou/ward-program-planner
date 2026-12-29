@@ -1,0 +1,44 @@
+name: Ward Planner paper design shared and print review (no publish)
+on:
+  push:
+    branches: [review/web-paper-design-20261230]
+    paths: ['qa/ward-paper-design/**','.github/workflows/ward-web-paper-design-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Materialize exact green handout review
+        working-directory: qa/ward-paper-design
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/18192849436/zip" -o handout.zip
+          echo "40294d62563bd4709b1778742ba1ba7bac3e988ad1361b8d0ad177237855b210  handout.zip" | sha256sum -c
+          unzip -q handout.zip -d base
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52635724802" --jq '.conclusion' | grep -x success
+          python paper-web-patch.py base/candidate candidate proof
+          node --check candidate/assets/index-paper-review-*.js
+      - run: pip install playwright && python -m playwright install --with-deps chromium && sudo apt-get install -y poppler-utils
+      - name: Exact real browser local, legacy and new share flows, fullscreen and printed PDF
+        working-directory: qa/ward-paper-design
+        run: python browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-paper-design-web-review-only
+          path: |
+            qa/ward-paper-design/candidate/
+            qa/ward-paper-design/proof/
+          if-no-files-found: error
