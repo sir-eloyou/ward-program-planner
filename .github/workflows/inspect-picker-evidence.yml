@@ -1,4 +1,4 @@
-name: Inspect corrected tablet picker-entry proof (read only)
+name: Inspect corrected landscape selected picker proof (read only)
 on:
   push:
     branches: [qa/picker-device-evidence]
@@ -13,7 +13,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: 52467349563
-          name: ward-members-page-device-tablet768
+          name: ward-members-page-device-tablet1024landscape
           path: evidence
       - run: |
           python -m pip install pillow==11.3.0
@@ -22,7 +22,7 @@ jobs:
           from PIL import Image
           import io,base64,xml.etree.ElementTree as ET
           for p in sorted(Path('evidence').rglob('*.xml')):
-              if 'editor-open-member-picker' not in p.name and not any(z in p.name for z in ('editor-member-input-768-0','editor-member-input-768-14','editor-member-input-768-7')):continue
+              if not any(z in p.name for z in ('member-selected-check-1024-0','member-selected-check-1024-14','reopen-member-1024-0','selected-member-value-1024-0')):continue
               print('EVIDENCE',p.name)
               for n in ET.parse(p).getroot().iter('node'):
                   t=n.get('text','') or n.get('content-desc','');r=n.get('resource-id','')
