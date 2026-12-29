@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.10",
-  "versionCode": 13,
+  "versionName": "0.2.11",
+  "versionCode": 14,
   "notes": {
     "en": [
-      "Choose Light, Dark or System appearance with the refined full-bleed dashboard and launcher icon.",
-      "Browse programs with search, List, Grid, pagination and a full-month Calendar.",
-      "Use the compact member directory and hymn picker, including exact Bikol hymn selection.",
-      "New first-launch guided tour. Your saved records remain on your device."
+      "One compact icon-only List, Grid and Calendar toolbar, with status tabs or a compact filter on small screens.",
+      "Warm date tile, clearer program cards, prominent attendance with distinct zero and unrecorded values.",
+      "Square full-month calendar days and stacked program actions in List and Grid.",
+      "Update in place without uninstalling. Existing local programs and attendance are retained."
     ],
     "tl": [
-      "Piliin ang Light, Dark o System na hitsura.",
-      "Maghanap at gamitin ang List, Grid, pagination at Calendar ng buong buwan.",
-      "Mas compact na member directory at hymn picker.",
-      "Bagong guided tour. Mananatili sa device ang mga naka-save na record."
+      "Isang compact na toolbar na may List, Grid at Calendar, at status filter para sa maliliit na screen.",
+      "Mas malinaw na program cards, warm date tile, at malaking attendance count na may pagkakaiba ang zero at hindi pa naitala.",
+      "Square na mga araw sa buong Calendar at compact na action menu sa List at Grid.",
+      "Mag-update nang hindi ina-uninstall. Mananatili sa device ang mga naka-save na programa at attendance."
     ]
   }
 }
