@@ -1,0 +1,158 @@
+name: Publish exact approved Ward Planner Android v0.2.14
+on:
+  push:
+    branches: [publish/android-v0.2.14]
+permissions:
+  actions: read
+  contents: read
+env:
+  REPO: sir-eloyou/ward-program-planner
+  RUN_ID: '52582896164'
+  COMMIT: cbda55b1dcecb1684ff0488eb5532db76298997b
+  ARTIFACT_ID: '18172805483'
+  ARTIFACT_DIGEST: sha256:959a6dbbb850072a782c6ca5e610f272ffc12ede09c36fc657b5179bc81bf313
+  APK_SHA: cbc2e81977776e287da7ef469d33a5d90ea7accc9588aa6166f68e998a4c9222
+  APK_BYTES: '67096611'
+  EXPECTED_AAB_SHA: 992eeca86becd596a03f0cedc5094c84dfc196f6bd69c9897d3d95713b9ae16a
+  EXPECTED_MANIFEST_SHA: 79aa60f439d03c384e6ca4efbaf9a7ee0656aff808b20fceb07f084e0f560bae
+  OLD_APK_SHA: f73d9a04e7271e3c0d45190fcd57ef775dea1a7be9eb6037193b6766dfb70909
+  TAG: v0.2.14-rn-preview.1
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify exact signed candidate, six successful retention gates including QA-only retries and negative probes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/$RUN_ID" > run.json
+          jq -e --arg sha "$COMMIT" '.head_sha==$sha and .status=="completed" and .head_branch=="review/android-v0.2.14-updater-fix"' run.json
+          gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" > jobs.json
+          jq -e '(.jobs|length)==7 and all(.jobs[];.status=="completed") and ([.jobs[]|select(.name=="build" and .conclusion=="success")]|length)==1 and ([.jobs[]|select(.conclusion=="success" and (.name|contains("api29-v0212-phone") or contains("api29-v0213-phone") or contains("api35-v0212-tablet")))]|length)==3' jobs.json
+          gh api "repos/$REPO/actions/runs/52586435356" > retry12.json
+          jq -e '.head_sha=="b82cc314fc06298d43765f59c14db897ede2db4a" and .conclusion=="success" and .status=="completed"' retry12.json
+          gh api "repos/$REPO/actions/runs/52586435356/jobs?per_page=100" > jobs12.json
+          jq -e '(.jobs|length)==1 and all(.jobs[];.conclusion=="success" and (.name|contains("api34-v0212-phone")))' jobs12.json
+          gh api "repos/$REPO/actions/runs/52586799114" > retry13.json
+          jq -e '.head_sha=="8d791d3be5be3303402ca7ead33ea50e32ccbb8f" and .conclusion=="success" and .status=="completed"' retry13.json
+          gh api "repos/$REPO/actions/runs/52586799114/jobs?per_page=100" > jobs13.json
+          jq -e '(.jobs|length)==2 and all(.jobs[];.conclusion=="success") and ([.jobs[]|select(.name|contains("api34-v0213-phone"))]|length)==1 and ([.jobs[]|select(.name|contains("api35-v0213-tablet"))]|length)==1' jobs13.json
+          gh api "repos/$REPO/actions/runs/52583340191" > negative.json
+          jq -e '.head_sha=="a8795edc0333afad1494052c8f58f29b18e03c77" and .conclusion=="success" and .status=="completed"' negative.json
+          gh api "repos/$REPO/actions/runs/52583340191/jobs?per_page=100" > negative-jobs.json
+          jq -e '(.jobs|length)==2 and all(.jobs[];.conclusion=="success") and ([.jobs[]|select(.name=="native-probe (29)" or .name=="native-probe (34)")]|length)==2' negative-jobs.json
+          gh api "repos/$REPO/actions/artifacts/$ARTIFACT_ID" > artifact.json
+          jq -e --arg d "$ARTIFACT_DIGEST" --arg sha "$COMMIT" '.name=="ward-v0214-signed-review-candidate" and .digest==$d and .workflow_run.head_sha==$sha and .expired==false' artifact.json
+          echo 'PASS exact approved build, six device gates, two fail-closed probe gates and immutable artifact'
+  release:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ward-v0214-signed-review-candidate
+          path: out
+          repository: sir-eloyou/ward-program-planner
+          run-id: 52582896164
+          github-token: ${{ github.token }}
+      - name: Verify exact signed bytes, package, version and immutable predecessor
+        run: |
+          set -euo pipefail
+          cd out
+          sha256sum -c SHA256SUMS.txt
+          echo "$APK_SHA  Ward-Planner-React-Native.apk" | sha256sum -c -
+          test "$(stat -c %s Ward-Planner-React-Native.apk)" = "$APK_BYTES"
+          AAB_SHA=$(sha256sum app-release.aab | cut -d ' ' -f1)
+          MANIFEST_SHA=$(sha256sum ward-planner-update.json | cut -d ' ' -f1)
+          test "$AAB_SHA" = "$EXPECTED_AAB_SHA"
+          test "$MANIFEST_SHA" = "$EXPECTED_MANIFEST_SHA"
+          echo "AAB_SHA=$AAB_SHA" >> "$GITHUB_ENV"
+          echo "MANIFEST_SHA=$MANIFEST_SHA" >> "$GITHUB_ENV"
+          cat SHA256SUMS.txt
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs Ward-Planner-React-Native.apk | tee verified-signer.txt
+          grep -F "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" verified-signer.txt
+          "$tools/aapt" dump badging Ward-Planner-React-Native.apk > verified-badging.txt
+          head -1 verified-badging.txt | tee verified-version.txt
+          grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='17' versionName='0.2.14'" verified-version.txt
+          cp Ward-Planner-React-Native.apk Ward-Planner-v0.2.14.apk
+          echo "$APK_SHA  Ward-Planner-v0.2.14.apk" >> SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          curl -fLsS --retry 5 "https://github.com/$REPO/releases/download/v0.2.13-rn-preview.1/Ward-Planner-React-Native.apk" -o /tmp/old.apk
+          echo "$OLD_APK_SHA  /tmp/old.apk" | sha256sum -c -
+      - name: Create a new draft with verified exact assets and inspect server-side digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo 'Release already exists; refuse replacement'; exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo 'Tag already exists; refuse replacement'; exit 1
+          fi
+          cat > release-notes.md <<'EOF'
+          Ward Program Planner Android v0.2.14 (build 17)
+
+          - Corrects Android 9/10 archive certificate lookup when the verified APK is downloaded, without relaxing any signature, package, checksum or version checks.
+          - Keeps all app features and data intact. No changes to app UI or permissions.
+
+          Android 9/10 users on an older Ward Planner version: download this versioned APK afresh, then choose Update in the system installer. Do not uninstall. The previous app's archive check cannot repair itself. All six exact older-to-v0.2.14 phone/tablet retention tests passed. The strict native verifier rejected corrupt, unsigned, wrong signer, package, version and mutation probes.
+
+          Download the versioned APK. The AAB is for package distribution tooling.
+          EOF
+          gh release create "$TAG" --repo "$REPO" --target "$COMMIT" --title "Ward Planner Android v0.2.14" --notes-file release-notes.md --draft --prerelease out/Ward-Planner-React-Native.apk out/Ward-Planner-v0.2.14.apk out/app-release.aab out/ward-planner-update.json out/SHA256SUMS.txt
+          gh release view "$TAG" --repo "$REPO" --json isDraft,isPrerelease,assets,url > draft.json
+          jq -e '.isDraft==true and .isPrerelease==true and (.assets|length)==5' draft.json
+          gh api "repos/$REPO/releases?per_page=100" --paginate --jq ".[]|select(.tag_name==\"$TAG\")" > release.json
+          CHECKSUM_SHA=$(sha256sum out/SHA256SUMS.txt | cut -d ' ' -f1)
+          jq -e --arg apk "sha256:$APK_SHA" --arg check "sha256:$CHECKSUM_SHA" --arg aab "sha256:$AAB_SHA" --arg manifest "sha256:$MANIFEST_SHA" --argjson bytes "$APK_BYTES" '([.assets[]|select(.name=="Ward-Planner-React-Native.apk" or .name=="Ward-Planner-v0.2.14.apk")]|length)==2 and all(.assets[]|select(.name=="Ward-Planner-React-Native.apk" or .name=="Ward-Planner-v0.2.14.apk"); .digest==$apk and .size==$bytes and .state=="uploaded") and any(.assets[];.name=="app-release.aab" and .digest==$aab and .state=="uploaded") and any(.assets[];.name=="ward-planner-update.json" and .digest==$manifest and .state=="uploaded") and any(.assets[];.name=="SHA256SUMS.txt" and .digest==$check and .state=="uploaded")' release.json
+      - name: Publish the exact approved verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease
+          gh release view "$TAG" --repo "$REPO" --json isDraft,isPrerelease,assets,url
+          gh api "repos/$REPO/git/ref/tags/$TAG" > tag.json
+          type=$(jq -r .object.type tag.json); sha=$(jq -r .object.sha tag.json)
+          if [ "$type" = tag ]; then sha=$(gh api "repos/$REPO/git/tags/$sha" --jq .object.sha); fi
+          test "$sha" = "$COMMIT"
+      - name: Independently download public assets and verify original public updater
+        run: |
+          set -euo pipefail
+          mkdir public
+          base="https://github.com/$REPO/releases/download/$TAG"
+          for name in Ward-Planner-React-Native.apk Ward-Planner-v0.2.14.apk app-release.aab ward-planner-update.json SHA256SUMS.txt; do
+            curl -fLsS --retry 5 --retry-all-errors --retry-delay 3 "$base/$name" -o "public/$name"
+          done
+          (cd public; sha256sum -c SHA256SUMS.txt; cmp Ward-Planner-React-Native.apk Ward-Planner-v0.2.14.apk)
+          cmp out/ward-planner-update.json public/ward-planner-update.json
+          cmp out/SHA256SUMS.txt public/SHA256SUMS.txt
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs public/Ward-Planner-v0.2.14.apk | tee /tmp/public-cert.txt
+          grep -F "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/public-cert.txt
+          "$tools/aapt" dump badging public/Ward-Planner-v0.2.14.apk | grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='17' versionName='0.2.14'"
+          git fetch --depth=1 origin 2a0920e357eac686ebece7103149e26d5ce251f1
+          mkdir -p /tmp/ward-v0212-updater
+          git show FETCH_HEAD:mobile/update-check.cjs > /tmp/ward-v0212-updater/update-check.cjs
+          git show FETCH_HEAD:mobile/app.json > /tmp/ward-v0212-updater/app.json
+          git fetch --depth=1 origin 1d16e568bc4ac4eb75b3db55b42f3c94391dd329
+          mkdir -p /tmp/ward-v0213-updater
+          git show FETCH_HEAD:mobile/update-check.cjs > /tmp/ward-v0213-updater/update-check.cjs
+          git show FETCH_HEAD:mobile/app.json > /tmp/ward-v0213-updater/app.json
+          for older in 0212 0213; do
+          WARD_OLDER="$older" node - <<'NODE'
+          const assert=require('node:assert/strict'),{createHash}=require('node:crypto'),u=require('/tmp/ward-v'+process.env.WARD_OLDER+'-updater/update-check.cjs');
+          (async()=>{for(let i=0;i<5;i++){const r=await u.checkForUpdate({current:u.CURRENT,digestText:async s=>createHash('sha256').update(s).digest('hex'),fetchImpl:fetch,timeout:15000});if(r.status==='update'){assert.equal(r.offer.versionName,'0.2.14');assert.equal(r.offer.versionCode,17);assert.equal(r.offer.apk.sha256,process.env.APK_SHA);console.log('PASS original public '+u.CURRENT.versionName+' updater recognizes live v0.2.14 verified public APK');return;}console.log('Updater verification',r.status);await new Promise(r=>setTimeout(r,5000))}throw Error('Public updater verification unavailable')})().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+          done
+          echo "Verified public release https://github.com/$REPO/releases/tag/$TAG"
+          echo "Verified public canonical and alias APK $APK_SHA ($APK_BYTES bytes)"
