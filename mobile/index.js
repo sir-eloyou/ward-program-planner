@@ -234,6 +234,58 @@ function Dialog({ children, close, accessibilityLabel, testID, keyboardAware=fal
     </Modal>
   );
 }
+// Saved templates are actual local records, not sample program cards. Actions
+// call the same planner storage operations, without recreating a saved template.
+function SavedTemplateCard({title,locale=0,onUse,onRename,onDelete}){
+  const {paint:dark}=useContext(ThemeContext),scale=tabletScale(usePlannerDimensions());
+  const [mode,setMode]=useState(null),[name,setName]=useState(""),[renameFocused,setRenameFocused]=useState(false);
+  useEffect(()=>{if(mode!=="rename")return;const hide=Keyboard?.addListener?.("keyboardDidHide",()=>setRenameFocused(false));return()=>hide?.remove?.();},[mode]);
+  const words=[
+    ["Saved template","Use template","Template actions","Rename","Delete","Cancel","Save","Template name"],
+    ["Naka-save na template","Gamitin ang template","Mga aksyon sa template","Palitan ang pangalan","Burahin","Kanselahin","I-save","Pangalan ng template"],
+    ["Gitipig nga template","Gamita ang template","Mga aksyon sa template","Usba ang ngalan","Papasa","Kanselahon","Tipigi","Ngalan sa template"],
+    ["Naka-save na template","Gamiton an template","Mga aksyon sa template","Salidahon an ngaran","Haleon","Kanselahon","I-save","Ngaran kan template"]
+  ][locale]||["Saved template","Use template","Template actions","Rename","Delete","Cancel","Save","Template name"];
+  const [kind,use,menu,rename,remove,cancel,save,label]=words;
+  const colors=dark?{card:"#1c2d3e",line:"#607e92",divider:"#32485a",title:"#eff4fb",muted:"#bac9d9",accent:"#dcb779",badge:"#4b3a28",icon:"#f5d492",menu:"#283f51",button:"#a9c9dc",buttonInk:"#173650"}:
+    {card:"#fff",line:"#b7cbd6",divider:"#e3edf3",title:"#173651",muted:"#526b7d",accent:"#ba8a38",badge:"#f5e7cb",icon:"#996523",menu:"#e7eff4",button:"#185775",buttonInk:"#fff"};
+  const size=n=>dp(n,scale),close=()=>{setRenameFocused(false);setMode(null);},saveRename=()=>{const next=name.trim();if(next){onRename(next);close();}};
+  return <View testID="ward-saved-template-card" style={{backgroundColor:colors.card,borderWidth:1,borderColor:colors.line,borderRadius:size(14),padding:size(12),gap:size(12)}}>
+    <View style={{position:"absolute",left:0,top:size(17),height:size(34),width:size(3),borderRadius:2,backgroundColor:colors.accent}}/>
+    <View style={{flexDirection:"row",alignItems:"center",gap:size(12),minWidth:0}}>
+      <View accessible={false} importantForAccessibility="no" style={{width:size(48),height:size(54),borderRadius:size(10),alignItems:"center",justifyContent:"center",flexShrink:0,backgroundColor:colors.badge}}>
+        <SvgXml width={size(32)} height={size(38)} color={colors.icon} xml={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="18" height="24" rx="2"/><path d="M7 9h6M7 13h10M7 17h6M15 2v9l3-2 3 2V2" fill="none"/></svg>'}/>
+      </View>
+      <View style={{flex:1,minWidth:0,gap:3}}>
+        <Text testID="ward-saved-template-title" style={[base,{fontFamily:"SourceBold",fontSize:size(18),color:colors.title}]}>{title}</Text>
+        <Text style={[base,{fontSize:size(13),color:colors.muted}]}>{kind}</Text>
+      </View>
+      <Pressable testID="ward-saved-template-menu" accessibilityRole="button" accessibilityLabel={menu+": "+title} onPress={()=>setMode("menu")}
+        style={({pressed})=>({width:size(48),minHeight:size(48),borderRadius:size(10),borderWidth:1,borderColor:colors.line,backgroundColor:colors.menu,alignItems:"center",justifyContent:"center",flexShrink:0,opacity:pressed?.8:1})}>
+        <Glyph name="ellipsis-vertical" size={size(22)} color={colors.muted}/>
+      </Pressable>
+    </View>
+    <View style={{height:1,backgroundColor:colors.divider}}/>
+    <Pressable testID="ward-use-template" accessibilityRole="button" accessibilityLabel={use+": "+title} onPress={onUse}
+      style={({pressed})=>({backgroundColor:colors.button,borderRadius:size(8),minHeight:size(48),flexDirection:"row",alignItems:"center",paddingHorizontal:size(12),paddingVertical:size(9),gap:size(8),opacity:pressed?.82:1})}>
+      <Glyph name="plus" size={size(22)} color={colors.buttonInk}/>
+      <Text style={[base,{flex:1,color:colors.buttonInk,fontFamily:"SourceBold",textAlign:"center",fontSize:size(16)}]}>{use}</Text>
+      <Glyph name="chevron-right" size={size(20)} color={colors.buttonInk}/>
+    </Pressable>
+    {mode==="menu"&&<Dialog testID="ward-template-actions" accessibilityLabel={menu} close={close}>
+      <Text style={heading}>{title}</Text>
+      <Action label={rename} outline onPress={()=>{setName(title);setMode("rename");}}/>
+      <Action label={remove} outline glyph="trash" onPress={()=>{close();setTimeout(()=>onDelete(),100);}}/>
+      <Action label={cancel} outline onPress={close}/>
+    </Dialog>}
+    {mode==="rename"&&<Dialog keyboardAware keyboardExpected={renameFocused} testID="ward-template-rename" accessibilityLabel={rename} close={close}>
+      <Text style={heading}>{rename}</Text>
+      <TextInput testID="ward-template-rename-name" accessibilityLabel={label} value={name} onChangeText={setName} autoCapitalize="sentences" disableFullscreenUI={true} returnKeyType="done" onFocus={()=>setRenameFocused(true)} onBlur={()=>setRenameFocused(false)} onSubmitEditing={saveRename} style={[box,{minHeight:size(48),fontSize:size(16),fontFamily:"Source",color:ink}]}/>
+      <Action label={save} disabled={!name.trim()} onPress={saveRename}/>
+      <Action label={cancel} outline onPress={close}/>
+    </Dialog>}
+  </View>;
+}
 // Update state is isolated from the user's program database and backups.
 const UpdateContext=React.createContext(null);
 const updateStrings={
@@ -2364,6 +2416,7 @@ const runtime = {
   AttendanceSummary,
   AppearancePanel,
   ProgramBrowser,
+  SavedTemplateCard,
   MonthBrowser,
   styleOf,
   React,
