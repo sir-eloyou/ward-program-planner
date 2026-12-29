@@ -165,11 +165,24 @@ function Action({ label, onPress, disabled = false, outline = false, glyph, layo
     </Pressable>
   );
 }
-function Dialog({ children, close, accessibilityLabel, testID }) {
+function Dialog({ children, close, accessibilityLabel, testID, keyboardAware=false, keyboardExpected=false }) {
   const {height}=useWindowDimensions();
+  const [keyboardTop,setKeyboardTop]=useState(null);
+  useEffect(()=>{
+    if(!keyboardAware)return;
+    const show=Keyboard?.addListener?.('keyboardDidShow',e=>setKeyboardTop(e.endCoordinates?.screenY??null));
+    const hide=Keyboard?.addListener?.('keyboardDidHide',()=>setKeyboardTop(null));
+    const current=Keyboard?.metrics?.();if(current?.screenY!=null)setKeyboardTop(current.screenY);
+    return()=>{show?.remove?.();hide?.remove?.()};
+  },[keyboardAware]);
+  // Prompt-only: a full-height transparent Android Modal may stay behind IME
+  // even when the root window reports its original height. Keep input visible
+  // above the measured keyboard, and leave other dialogs exactly unchanged.
+  const measured=Number.isFinite(keyboardTop), avoiding=keyboardAware&&(measured||keyboardExpected&&height<500), available=avoiding?Math.max(64,Math.min(height,measured?keyboardTop-24:Math.round(height*.31))):height;
+  const compact=avoiding&&available<220;
   // Percent maxHeight alone does not bound a Yoga ScrollView inside a
   // transparent Modal. Long pickers previously extended under system bars.
-  const safeHeight=Math.max(140,height-64);
+  const safeHeight=avoiding?Math.max(60,available-12):Math.max(140,height-64);
   return (
     <Modal
       visible
@@ -185,7 +198,8 @@ function Dialog({ children, close, accessibilityLabel, testID }) {
           backgroundColor: "#102c45aa",
           justifyContent: "center",
           alignItems: "center",
-          padding: 16,
+          padding: avoiding?6:16,
+          ...(avoiding?{flex:0,height:available,justifyContent:compact?"flex-start":"center"}:{})
         }}
       >
         <View
@@ -193,15 +207,15 @@ function Dialog({ children, close, accessibilityLabel, testID }) {
           accessibilityViewIsModal={!!accessibilityLabel}
           style={[
             box,
-            { width: "100%", maxWidth: 540, maxHeight: safeHeight, flexShrink: 1, padding: 18 },
+            { width: "100%", maxWidth: 540, maxHeight: safeHeight, flexShrink: 1, padding: compact?8:18 },
           ]}
         >
           <ScrollView
             testID="ward-dialog-scroll"
-            style={{flexGrow:0,flexShrink:1,maxHeight:Math.max(100,safeHeight-36)}}
+            style={{flexGrow:0,flexShrink:1,maxHeight:Math.max(compact?44:100,safeHeight-(compact?16:36))}}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator
-            contentContainerStyle={{ gap: 12, paddingBottom:4 }}
+            contentContainerStyle={{ gap: compact?5:12, paddingBottom:4 }}
           >
             {children}
           </ScrollView>
@@ -2559,7 +2573,8 @@ function App() {
     [tourOffer,setTourOffer]=useState(false),
     [tourStep,setTourStep]=useState(null),
     [advisoryAccepted,setAdvisoryAccepted]=useState(session["ward-planner-advisory-v1"]==="accepted"),
-    [navigation,setNavigation]=useState(null),[keyboardVisible,setKeyboardVisible]=useState(false);
+    [navigation,setNavigation]=useState(null),[keyboardVisible,setKeyboardVisible]=useState(false),[promptFocused,setPromptFocused]=useState(false);
+  const promptViewport=useWindowDimensions();
   const deviceScheme=typeof useColorScheme==="function"?useColorScheme():"light";
   const resolvedAppearance=resolveAppearance(appearance,deviceScheme);
   const tourStepRef=useRef(null);tourStepRef.current=tourStep;
@@ -2602,7 +2617,7 @@ function App() {
       "hardwareBackPress",
       () => {if(tourOfferRef.current)return false;if(tourStepRef.current!==null){if(tourStepRef.current>0)setTourStep(v=>GuidedTour.back(v));else setTourStep(null);return true;}return !!goBack?.();},
     );
-    const show=Keyboard?.addListener?.('keyboardDidShow',()=>setKeyboardVisible(true)),hide=Keyboard?.addListener?.('keyboardDidHide',()=>setKeyboardVisible(false));
+    const show=Keyboard?.addListener?.('keyboardDidShow',()=>setKeyboardVisible(true)),hide=Keyboard?.addListener?.('keyboardDidHide',()=>{setKeyboardVisible(false);setPromptFocused(false)});
     return () => {listener.remove();show?.remove();hide?.remove();clearTimeout(quickStartTimer);notifyNavigation=undefined;};
   }, []);
   const resolve = (v) => {
@@ -2641,11 +2656,11 @@ function App() {
           <ActivityIndicator />
         )}
         {prompt && (
-          <Dialog close={() => resolve(null)}>
-            <Text style={heading}>{prompt.title}</Text>
-            <TextInput testID="ward-prompt-input" disableFullscreenUI={true} accessibilityLabel={prompt.title} placeholder={prompt.title} placeholderTextColor="#526b7d" cursorColor={resolvedAppearance==="dark"?appearancePalette.link:blue} selectionColor={resolvedAppearance==="dark"?appearancePalette.active:"#dceaf1"} style={[base,box,{color:ink,backgroundColor:"white",minHeight:48,fontFamily:"Source",fontSize:16}]} value={input} onChangeText={change} />
-            <Action label="Save" onPress={() => resolve(input.trim())} />
-            <Action outline label="Cancel" onPress={() => resolve(null)} />
+          <Dialog keyboardAware keyboardExpected={promptFocused} testID="ward-prompt-dialog" close={() => {setPromptFocused(false);resolve(null)}}>
+            <Text style={[heading,(keyboardVisible||promptFocused)&&promptViewport.height<500?{fontSize:16,lineHeight:20}:{}]}>{prompt.title}</Text>
+            <TextInput testID="ward-prompt-input" disableFullscreenUI={true} returnKeyType="done" onFocus={()=>setPromptFocused(true)} onBlur={()=>setPromptFocused(false)} onSubmitEditing={()=>{setPromptFocused(false);resolve(input.trim())}} accessibilityLabel={prompt.title} placeholder={prompt.title} placeholderTextColor="#526b7d" cursorColor={resolvedAppearance==="dark"?appearancePalette.link:blue} selectionColor={resolvedAppearance==="dark"?appearancePalette.active:"#dceaf1"} style={[base,box,{color:ink,backgroundColor:"white",minHeight:48,fontFamily:"Source",fontSize:16}]} value={input} onChangeText={change} />
+            <Action label="Save" onPress={() => {setPromptFocused(false);resolve(input.trim())}} />
+            <Action outline label="Cancel" onPress={() => {setPromptFocused(false);resolve(null)}} />
           </Dialog>
         )}
       </HymnOverlayProvider>

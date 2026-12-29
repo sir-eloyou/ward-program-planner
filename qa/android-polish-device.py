@@ -38,21 +38,43 @@ def statuses(mode):
    assert selected.get('selected')=='true','Actual selected status must be retained'
    capture('verified-status-'+mode+'-'+str(i));tapv('ward-program-sheet-close','status-close-'+mode+'-'+str(i),resource=True,scrollable=False)
  for i in [1,2,0]:choose(i)
+def actual_template_action(mode):
+ last=None;stuck=0
+ for attempt in range(45):
+  tree=hierarchy(capture('save-template-'+mode+'-gutter-'+str(attempt)))
+  node=matching(tree,'Save as template')
+  if node is not None:click_box(rect(node));return
+  sc=next((n for n in tree.iter('node') if n.get('class')=='android.widget.ScrollView' and n.get('scrollable')=='true' and rect(n)[2]-rect(n)[0]>=W),None)
+  assert sc is not None,'Actual editor scroll container missing'
+  x,y,x2,y2=rect(sc)
+  labels=tuple((n.get('text') or n.get('content-desc'),n.get('bounds')) for n in tree.iter('node') if n.get('text') or n.get('content-desc'))
+  stuck=stuck+1 if labels==last else 0;last=labels
+  assert stuck<6,'Actual editor did not scroll after alternating clear gutters'
+  # Large text screenshot proves prior x=155 crossed interactive inputs.
+  # Use only observed outer padding, alternate opposite gutter if no progress.
+  gx=x+22 if stuck%2==0 else x2-22
+  sh('input','swipe',str(gx),str(y2-80),str(gx),str(y+80),'520')
+ raise AssertionError('Save as template did not appear within bounded real form traversal')
 def template(mode):
  navigate('Programs');top_page();card=find('ward-program-open','open-template-program-'+mode,resource=True);assert 'QA Program 01' in (card.get('content-desc') or '')
- click_box(rect(card));tapv('Save as template','save-template-'+mode)
+ click_box(rect(card));actual_template_action(mode)
  field=find('ward-prompt-input','template-name-'+mode,resource=True,scrollable=False);click_box(rect(field))
  name='QA '+mode.title()+' Template'
  sh('input','text',name.replace(' ','%s'));time.sleep(.5)
  field=find('ward-prompt-input','typed-template-'+mode,resource=True,scrollable=False)
  assert field.get('text')==name,'Actual template input must contain typed name'
- capture('verified-template-typed-'+mode)
- # After observing the actual keyboard, dismiss it once to expose Save.
- t=hierarchy(capture('template-keyboard-'+mode))
- if any('inputmethod' in (n.get('package') or '') for n in t.iter('node')):sh('input','keyevent','4');time.sleep(.5)
+ p=capture('verified-template-typed-'+mode)
+ # Require actual screenshot text visible, not just stale XML behind IME.
+ if height<500:
+  observed=ocr_tree(p)
+  assert label(observed,name,True) is not None,('Typed template name not visually observable above short-landscape IME',name)
+ # Native keyboard package may be absent from UI XML while physically covering dialog.
+ t=hierarchy(capture('template-keyboard-'+mode));ime=sh('dumpsys','input_method')
+ if any('inputmethod' in (n.get('package') or '') for n in t.iter('node')) or re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.7)
  field=find('ward-prompt-input','template-after-keyboard-'+mode,resource=True,scrollable=False)
  assert field.get('text')==name,'Typed name must remain after keyboard dismissal'
  capture('verified-template-name-'+mode);tapv('Save','confirm-template-'+mode,scrollable=True)
+ t=hierarchy(capture('template-prompt-dismissed-'+mode));assert matching(t,'ward-prompt-input',resource=True) is None,'Actual Save must close prompt'
  check(name,'template-saved-'+mode);capture('verified-template-saved-'+mode)
 for mode in ['light','dark']:
  theme(mode);statuses(mode);template(mode)
