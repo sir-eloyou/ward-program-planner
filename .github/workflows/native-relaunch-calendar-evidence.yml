@@ -23,9 +23,9 @@ jobs:
             root='evidence/ward-members-page-device-'+device
             files=glob.glob(root+'/**/*.xml',recursive=True)
             print('DEVICE',device,'FILES',len(files))
-            selected=[p for p in files if re.search('navigate-Members|return-day|back-month|persisted|relaunch',os.path.basename(p),re.I)]
+            selected=[p for p in files if re.search('navigation-Members|return-day|back-month|persisted|relaunch',os.path.basename(p),re.I)]
             if not selected: selected=sorted(files,key=os.path.getmtime)[-5:]
-            for p in selected[-12:]:
+            for p in sorted(selected,key=lambda p:('navigation-Members' in p,p))[-12:]:
               print('EVIDENCE',p)
               tree=E.parse(p)
               for n in tree.iter('node'):
