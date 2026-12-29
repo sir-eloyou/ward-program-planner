@@ -86,9 +86,15 @@ let tree;
 const act = test.act;
 function tap(label) {
   let buttons = tree.root.findAllByType("Pressable");
-  if(["Dashboard","Programs","Templates","Settings"].includes(label)){
-    const toggle=buttons.find(b=>b.props.testID==="ward-menu-toggle");
-    if(toggle){act(()=>toggle.props.onPress());buttons=tree.root.findAllByType("Pressable");const item=buttons.find(b=>b.props.testID?.startsWith("ward-menu-option-")&&b.props.accessibilityLabel===label);assert.ok(item,"Missing menu route "+label);act(()=>item.props.onPress());return;}
+  const primaryId={Home:"home",Programs:"list",Members:"members",Settings:"settings"}[label];
+  if(primaryId){
+    for(let attempt=0;attempt<3;attempt++){
+      const tab=buttons.find(b=>b.props.testID==="ward-bottom-"+primaryId);
+      if(tab){act(()=>tab.props.onPress());return;}
+      const back=buttons.find(b=>b.props.accessibilityLabel==="Back");
+      if(!back)break;
+      act(()=>back.props.onPress());buttons=tree.root.findAllByType("Pressable");
+    }
   }
   let b = buttons.find((b) => b.props.accessibilityLabel === label);
   if (!b) console.log(JSON.stringify(tree.toJSON()).slice(0, 350));
@@ -109,13 +115,13 @@ const flatten=styles=>Object.assign({},...([styles].flat(Infinity).filter(x=>x&&
 act(()=>{tree=test.create(React.createElement(App));});
 tap("Skip for now");assert.equal(rootBg(),"#f7f9fa");assert(exists("ward-hero-original-artwork"));
 tap("Settings");tap("Dark");assert.equal(JSON.parse(saved).appearance,"dark");assert.equal(rootBg(),p.bg);
-tap("Dashboard");assert(exists("ward-hero-dark-artwork"));assert(!exists("ward-hero-original-artwork"));
+tap("Home");assert(exists("ward-hero-dark-artwork"));assert(!exists("ward-hero-original-artwork"));
 const art=tree.root.findAllByType("SvgXml").find(x=>String(x.props.xml).includes("1372 778"));assert(art,"Full traced landscape must be rendered");
 tap("Programs");const menu=tree.root.findAllByType("Pressable").find(b=>b.props.testID==="ward-program-menu");assert(menu);act(()=>menu.props.onPress());const sheet=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-program-action-sheet");assert(sheet);assert.equal(flatten(sheet.props.style).backgroundColor,p.surface);tap("Close");
 tap("Calendar");
 const month=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-month-calendar");assert(month);assert.equal(flatten(month.props.style).backgroundColor,p.surface);
 assert.equal(rootBg(),p.bg);
-tap("Dashboard");tap("Sacrament Meeting");tap("Preview");
+tap("Home");tap("Sacrament Meeting");tap("Preview");
 assert.equal(rootBg(),p.bg);
 assert(tree.root.findAllByType("View").some(n=>{const s=flatten(n.props.style);return s.backgroundColor==="white"&&s.borderRadius===0}),"Paper preview must remain white in Dark");
 tap("Back");tap("Conduct");assert.equal(rootBg(),"#f7f9fa");tap("Toggle night mode");assert.equal(rootBg(),"#102d44");tap("Edit");assert.equal(rootBg(),p.bg);

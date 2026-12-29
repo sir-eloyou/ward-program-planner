@@ -111,6 +111,9 @@ const Night = React.createContext(false),
   LiveLayout = React.createContext({mode:null,setMode:()=>{}});
 let root,
   notifyAdvisoryAccepted,
+  notifyNavigation,
+  quickStartAnchor,
+  quickStartTimer,
   goBack,
   reload,
   ask,
@@ -119,6 +122,7 @@ let root,
   store;
 const expand = new Map();
 const top = () => root?.scrollTo({ y: 0, animated: false });
+const goToTemplates=()=>{clearTimeout(quickStartTimer);let attempts=0;const tryScroll=()=>{const inner=root?.getInnerViewNode?.();if(inner!=null&&quickStartAnchor?.measureLayout){quickStartAnchor.measureLayout(inner,(_x,y)=>root?.scrollTo({y:Math.max(0,y-8),animated:true}),()=>{if(++attempts<6)quickStartTimer=setTimeout(tryScroll,90)});}else if(++attempts<6)quickStartTimer=setTimeout(tryScroll,90);};quickStartTimer=setTimeout(tryScroll,100)};
 const onError = (e) => Alert.alert("Ward Planner", String(e.message || e));
 const askYes = (title) =>
   new Promise((done) =>
@@ -672,7 +676,7 @@ function mix(items, style, parent, extra = {}) {
 }
 // Native-only navigation shell. The original planner still owns route
 // callbacks and language state; the compact menu merely exposes them.
-function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",closeLabel="Close menu"}) {
+function Header({items,activeIndex,bottomNav=false,menuLabel="Navigation menu",navLabel="Go to",closeLabel="Close menu"}) {
   const [brand,nav,tools]=items;
   const {width,height,fontScale=1}=usePlannerDimensions();
   const insets=useSafeAreaInsets?.()||{top:0,bottom:0};
@@ -695,9 +699,9 @@ function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",
     <View testID="ward-native-header-top" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:4,minHeight:48}}>
       <View style={{flex:1,minWidth:0,flexShrink:1}}>{brand}</View>
       {languageControl}
-      {hamburger}
+      {!bottomNav&&hamburger}
     </View>
-    {open&&<Modal testID="ward-native-menu-modal" visible transparent animationType="none" onRequestClose={close} accessibilityLabel={navLabel}>
+    {!bottomNav&&open&&<Modal testID="ward-native-menu-modal" visible transparent animationType="none" onRequestClose={close} accessibilityLabel={navLabel}>
       <View style={{flex:1,backgroundColor:"#102c4577"}}>
         <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={close} style={{position:"absolute",left:0,right:0,top:0,bottom:0}} />
         <View testID="ward-native-menu-panel" accessibilityViewIsModal style={{alignSelf:"flex-end",marginTop:menuTop,marginRight:12,width:Math.min(310,width-24),maxHeight:Math.max(120,height-menuTop-(insets.bottom||0)-12),backgroundColor:"white",borderWidth:1,borderColor:border,borderRadius:14,padding:10,shadowColor:"#102c45",shadowOpacity:.13,shadowRadius:8,elevation:5}}>
@@ -766,7 +770,7 @@ function Hero({ items }) {
       <View style={row}><Glyph name="calendar-days" size={16} color={appearancePalette.gold}/><Text style={[base,{fontFamily:"SourceBold",color:appearancePalette.gold,letterSpacing:.7,fontSize:11}]}>{textOf(items[0]).toUpperCase()}</Text></View>
       <Text accessibilityRole="header" style={[heading,{width:"100%",fontSize:stacked?31:33,letterSpacing:-1.65,lineHeight:stacked?44:46,marginTop:4}]}>{textOf(items[1])}</Text>
       <Text style={[base,{width:"100%",lineHeight:22,color:appearancePalette.muted,marginBottom:5}]}>{textOf(items[2])}</Text>
-      <TourTarget target="new">{cta}</TourTarget>
+      {cta&&<TourTarget target="new">{cta}</TourTarget>}
     </View>
     <View testID="ward-hero-dark-artwork" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{width:"100%",alignSelf:"stretch",aspectRatio:1372/778,flexShrink:0,overflow:"hidden"}}>
@@ -800,9 +804,9 @@ function Hero({ items }) {
           {textOf(items[2])}
         </Text>
       </View>
-      <View testID="ward-hero-action" style={{alignSelf:stacked?"flex-start":"center",maxWidth:stacked?"100%":"38%",flexShrink:0}}>
+      {cta&&<View testID="ward-hero-action" style={{alignSelf:stacked?"flex-start":"center",maxWidth:stacked?"100%":"38%",flexShrink:0}}>
         <TourTarget target="new">{cta}</TourTarget>
-      </View>
+      </View>}
     </View>
     <View testID="ward-hero-artwork" accessible={false}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
@@ -1304,6 +1308,7 @@ function NativeHymnSearch({items,txt}){
   </View>;
 }
 function Host(p) {
+  if(p["data-native-template-anchor"])return <View ref={ref=>{quickStartAnchor=ref}} collapsable={false} testID="ward-home-template-anchor"><HostContent {...p}/></View>;
   if(p["data-tour-target"])return <TourTarget target={p["data-tour-target"]}><HostContent {...p}/></TourTarget>;
   return <HostContent {...p}/>;
 }
@@ -1320,7 +1325,7 @@ function HostContent(p) {
     dark = parent === "tools" || parent === "nav" || c === "brand";
   if (tag === "option" || tag === "style" || tag === "datalist" || p.id === "android-download") return null;
   if (tag === "header")
-    return <Header items={children(items[0].props.children)} activeIndex={items[0].props["data-native-current-route"]} menuLabel={items[0].props["data-native-menu-label"]} navLabel={items[0].props["data-native-nav-label"]} closeLabel={items[0].props["data-native-close-label"]}/>;
+    return <Header items={children(items[0].props.children)} activeIndex={items[0].props["data-native-current-route"]} bottomNav={items[0].props["data-native-bottom-nav"]} menuLabel={items[0].props["data-native-menu-label"]} navLabel={items[0].props["data-native-nav-label"]} closeLabel={items[0].props["data-native-close-label"]}/>;
   if(tag==="footer")return <NativeFooter items={items} feedbackLabel={p["data-native-feedback"]}/>;
   if (c === "hero") return <Hero items={items} />;
   if (c === "cards") return <TourTarget target="template"><Tiles items={items} /></TourTarget>;
@@ -2311,7 +2316,9 @@ const runtime = {
   crypto: Crypto,
   document: doc,
   window: {},
-  navigate: top,
+  bottomNavigation:true,
+  registerNavigation:entry=>notifyNavigation?.(entry),
+  navigate:(_route,jump)=>{clearTimeout(quickStartTimer);top();if(jump)goToTemplates()},
   top,
   back: (cb) => (goBack = cb),
   editScript: (id) => expand.get(id)?.(),
@@ -2367,7 +2374,7 @@ function TourReplay({locale}){
 }
 const noop=()=>{};
 const {Planner:PracticePlanner}=require("./planner")({
-  ...runtime,TourReplay:()=>null,UpdatePanel:()=>null,
+  ...runtime,TourReplay:()=>null,UpdatePanel:()=>null,bottomNavigation:false,registerNavigation:undefined,
   S:{table:()=>({put:async()=>{}})},back:noop,navigate:noop,top:noop,
   editScript:noop,location:{reload:noop},document:{documentElement:{requestFullscreen:noop},exitFullscreen:noop},
   navigator:{clipboard:{writeText:async()=>{}},share:async()=>{},wakeLock:{request:async()=>({release:noop})}},
@@ -2488,6 +2495,25 @@ function TourScreen({locale,step,onNext,onBack,onFinish}){
   </View>;
 }
 
+// A single fixed native navigation bar is owned by the app shell; program
+// editing and the guided-tour practice surface keep their own context controls.
+const bottomRoutes=["home","list","members","settings"];
+function BottomNavigation({entry}){
+  const {width,fontScale=1}=usePlannerDimensions();
+  if(!entry||!bottomRoutes.includes(entry.route))return null;
+  return <View testID="ward-bottom-navigation" accessibilityRole="tablist" style={{flexDirection:"row",alignItems:"stretch",backgroundColor:"white",borderTopWidth:1,borderTopColor:border,paddingHorizontal:width<350?3:10,paddingVertical:4,gap:2}}>
+    {bottomRoutes.map((route,i)=>{
+      const selected=entry.route===route,label=entry.labels[i],name=["house","list","users","settings"][i];
+      return <Pressable key={route} testID={"ward-bottom-"+route} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected}} onPress={()=>entry.select(route)}
+        style={({pressed})=>({flex:1,minWidth:0,minHeight:60,alignItems:"center",justifyContent:"center",gap:3,paddingVertical:3,paddingHorizontal:1,opacity:pressed ? .75 : 1})}>
+        <View style={{width:Math.min(52,width/4-8),minHeight:30,alignItems:"center",justifyContent:"center",backgroundColor:selected?"#dceaf1":"transparent",borderRadius:18}}>
+          <Glyph name={name} size={22} color={selected?blue:"#526b7d"}/>
+        </View>
+        <Text style={[base,{fontSize:fontScale>1.3?11:12,lineHeight:17,color:selected?blue:"#526b7d",fontFamily:selected?"SourceBold":"SourceSemibold",textAlign:"center",flexShrink:1}]}>{label}</Text>
+      </Pressable>
+    })}
+  </View>
+}
 function App() {
   const [ready, fontError] = useFonts({
     Lora: require("./lora.ttf"),
@@ -2504,7 +2530,8 @@ function App() {
     [appearance,setAppearance]=useState("system"),
     [tourOffer,setTourOffer]=useState(false),
     [tourStep,setTourStep]=useState(null),
-    [advisoryAccepted,setAdvisoryAccepted]=useState(session["ward-planner-advisory-v1"]==="accepted");
+    [advisoryAccepted,setAdvisoryAccepted]=useState(session["ward-planner-advisory-v1"]==="accepted"),
+    [navigation,setNavigation]=useState(null),[keyboardVisible,setKeyboardVisible]=useState(false);
   const deviceScheme=typeof useColorScheme==="function"?useColorScheme():"light";
   const resolvedAppearance=resolveAppearance(appearance,deviceScheme);
   const tourStepRef=useRef(null);tourStepRef.current=tourStep;
@@ -2517,6 +2544,7 @@ function App() {
   const finishTour=()=>{markTourSeen();setTourStep(null);};
   const startTour=()=>{if(liveMode||prompt)return;markTourSeen();setTourStep(0);};
   notifyAdvisoryAccepted=()=>setAdvisoryAccepted(true);
+  notifyNavigation=setNavigation;
   ask = setPrompt;
   reload = () => {
     try {
@@ -2546,7 +2574,8 @@ function App() {
       "hardwareBackPress",
       () => {if(tourOfferRef.current)return false;if(tourStepRef.current!==null){if(tourStepRef.current>0)setTourStep(v=>GuidedTour.back(v));else setTourStep(null);return true;}return !!goBack?.();},
     );
-    return () => listener.remove();
+    const show=Keyboard?.addListener?.('keyboardDidShow',()=>setKeyboardVisible(true)),hide=Keyboard?.addListener?.('keyboardDidHide',()=>setKeyboardVisible(false));
+    return () => {listener.remove();show?.remove();hide?.remove();clearTimeout(quickStartTimer);notifyNavigation=undefined;};
   }, []);
   const resolve = (v) => {
     prompt.resolve(v);
@@ -2575,6 +2604,7 @@ function App() {
               <Planner key={version} data={data} />
             </Advisory>
           </PlannerScrollView>
+          {tourStep===null&&!liveMode&&!keyboardVisible&&<BottomNavigation entry={navigation}/>}
           </TourReplayContext.Provider>
           {tourStep!==null&&<TourScreen locale={data.ui} step={tourStep} onBack={()=>setTourStep(v=>GuidedTour.back(v))} onNext={()=>{if(tourStep===GuidedTour.steps.length-1)finishTour();else setTourStep(v=>GuidedTour.next(v));}} onFinish={finishTour}/>}
           </>}

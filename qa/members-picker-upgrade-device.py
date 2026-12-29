@@ -9,7 +9,7 @@ for path,env in [(baseline,'WARD_LAUNCHER_BASELINE_SHA256'),(candidate,'WARD_LAU
  assert hashlib.sha256(Path(path).read_bytes()).hexdigest()==os.environ[env]
 def visible(n):
  try:
-  x,y,x2,y2=rect(n);return x>=0 and x2<=W*2 and x2>x+8 and y>=40 and y2>y+8 and y2<=H*2-72
+  x,y,x2,y2=rect(n);return x>=0 and x2<=W*2 and x2>x+8 and y>=40 and y2>y+8 and y2<=H*2-(40 if (n.get('resource-id') or '').startswith('ward-bottom-') else 72)
  except (ValueError,TypeError):return False
 def find(caption,tag,partial=False,edit=False,scrollable=True):
  for attempt in range(16):
@@ -32,7 +32,9 @@ def dismiss_notes():
    tapv('Close','notes-close',scrollable=False);return
   time.sleep(.3)
 def route(name):
- top();tapv('Navigation menu','open-nav',scrollable=False);tapv(name,'route-'+name,scrollable=False)
+ top();tree=hierarchy(capture('upgrade-route-'+name));target=next((n for n in tree.iter('node') if n.get('resource-id')=='ward-bottom-'+{'Dashboard':'home','Home':'home','Programs':'list','Members':'members','Settings':'settings'}[name] and visible(n)),None)
+ if target is not None:click_box(rect(target));time.sleep(.6);return
+ tapv('Navigation menu','open-nav',scrollable=False);tapv(name,'route-'+name,scrollable=False)
 start_home(baseline,W,H,scale)
 dismiss_notes()
 assert 'versionName=0.2.11' in sh('dumpsys','package',pkg)
@@ -62,7 +64,7 @@ for i in range(8):
  if skip is not None:click_box(rect(skip));time.sleep(.7);continue
  if label(t,"What's new") is not None or label(t,"You're using the new version",True) is not None:
   dismiss_notes();continue
- if label(t,'Navigation menu') is not None:break
+ if label(t,'Navigation menu') is not None or label(t,'Home') is not None:break
  time.sleep(.6)
 else:raise AssertionError('Updated application did not launch to dashboard')
 route('Programs');updated_record=find('Attendance: 17','updated-record',partial=True);assert 'Sacrament Meeting' in (updated_record.get('content-desc') or '') or label(hierarchy(capture('upgrade-updated-title')),'Sacrament Meeting',True) is not None;capture('upgrade-record-retained')

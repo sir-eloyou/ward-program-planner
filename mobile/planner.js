@@ -1586,7 +1586,7 @@ module.exports = function planner(runtime) {
         be = resolveOutputLanguage(t,I,R?"print":"read"),
         Se = (e) => a(e, be),
         Ce = [
-          `Dashboard|Dashboard|Dashboard`,
+          runtime.bottomNavigation?`Home|Home|Home`:`Dashboard|Dashboard|Dashboard`,
           `Programs|Mga Programa|Mga Programa`,
           `Templates|Mga Template|Mga Template`,
           `Settings|Mga Setting|Mga Setting`,
@@ -1601,8 +1601,10 @@ module.exports = function planner(runtime) {
         ],
         tt = [`Script|Iskrip|Iskrip`, `Agenda`, `Handout|Polyeto|Handout`];
       function nt(e) {
-        (_(!1), ee(e), oe(``), runtime.navigate(e));
+        const jump=runtime.bottomNavigation&&e===`templates`,destination=jump?`home`:e;
+        (_(!1), ee(destination), oe(``), runtime.navigate(destination,!!jump));
       }
+      e.useEffect(()=>{runtime.registerNavigation?.({route:E,labels:[F(Ce[0]),F(Ce[1]),F(Ce[4]),F(Ce[3])],select:nt});},[E,t.ui]);
       function it(e, n = `edit`) {
         (ne(e.id), he(Number.isInteger(e.programLanguage)&&r[e.programLanguage]?e.programLanguage:t.ui===3?resolveOutputLanguage(t,e,"read"):t.ui), ce(0), setPreviewFormat(2), ue(0), nt(n));
       }
@@ -1982,6 +1984,7 @@ module.exports = function planner(runtime) {
               children: n.jsxs(`div`, {
                 className: `wrap bar`,
                 "data-native-current-route": B>=0?B:(E==="edit"||E==="preview"?1:-1),
+                "data-native-bottom-nav": !!runtime.bottomNavigation,
                 "data-native-menu-label": F(`Navigation menu|Menu ng nabigasyon|Menu sa nabigasyon`),
                 "data-native-nav-label": F(`Go to|Pumunta sa|Adto sa`),
                 "data-native-close-label": F(`Close menu|Isara ang menu|Sirado ang menu`),
@@ -2047,14 +2050,14 @@ module.exports = function planner(runtime) {
                           `Prepare and conduct your meetings and activities.|Ihanda at pangasiwaan ang mga pulong at aktibidad.|Andama ug dumalaha ang mga miting ug kalihokan.`,
                         ),
                       }),
-                      n.jsxs(`button`, {
+                      !runtime.bottomNavigation&&n.jsxs(`button`, {
                         className: `primary`,
                         onClick: () => nt(`templates`),
                         children: [n.jsx(ni, {}), F(dt)],
                       }),
                     ],
                   })
-                : B >= 0 && B !== 4 &&
+                : B >= 0 && B !== 4 && !(runtime.bottomNavigation&&B===1) &&
                   n.jsxs(`div`, {
                     className: `bar`,
                     children: [
@@ -2072,13 +2075,14 @@ module.exports = function planner(runtime) {
                   children: [
                     n.jsxs(`div`, {
                       className: `bar heading`,
+                      "data-native-template-anchor":!!runtime.bottomNavigation,
                       children: [
                         n.jsx(`h2`, {
                           children: F(
                             `Quick start|Mabilis na simula|Daling pagsugod`,
                           ),
                         }),
-                        n.jsxs(`button`, {
+                        !runtime.bottomNavigation&&n.jsxs(`button`, {
                           className: `link`,
                           onClick: () => nt(`templates`),
                           children: [
@@ -2090,14 +2094,15 @@ module.exports = function planner(runtime) {
                         }),
                       ],
                     }),
-                    mt(),
+                    mt(!!runtime.bottomNavigation),
                   ],
                 }),
               B === 4 && n.jsx(_a,{d:t,t:F,roles:l,labels:c,save:P,display:D,enter:it,standalone:true}),
-              B === 2 &&
+              (B === 2||runtime.bottomNavigation&&B===0&&t.templates.length>0) &&
                 n.jsxs(n.Fragment, {
                   children: [
-                    mt(!0),
+                    B===2&&mt(!0),
+                    runtime.bottomNavigation&&n.jsx(`h2`,{children:F(`Saved templates|Mga naka-save na template|Mga gitipig nga template`)}),
                     t.templates.map((e, r) =>
                       n.jsxs(
                         `div`,
@@ -2122,7 +2127,7 @@ module.exports = function planner(runtime) {
                     ),
                   ],
                 }),
-              (B === 0 || B === 1) &&
+              (B === 1 || B === 0&&!runtime.bottomNavigation) &&
                 n.jsxs(n.Fragment, {
                   children: [
                     !runtime.ProgramBrowser && n.jsxs(`div`, {
@@ -2166,6 +2171,7 @@ module.exports = function planner(runtime) {
                       filterLabels:[F("Upcoming|Paparating|Umaabot"),F("Past|Nakalipas|Milabay"),F("Archived|Nakatago|Gitago")],
                       onFilter:ie,types:o.map(F),onAdd:(type,day)=>at({...x(type,t.ward),day}),
                       headingLabel:F(`My programs|Mga programa ko|Akong mga programa`),
+                      onNew:runtime.bottomNavigation?()=>nt(`templates`):undefined,newLabel:F(dt),
                     }),
                     !runtime.ProgramBrowser && n.jsxs(n.Fragment,{children:[
                     u === `week` && (runtime.MonthBrowser ? n.jsx(runtime.MonthBrowser,{
@@ -3033,7 +3039,7 @@ ht.length === 0 &&
                 }),
             ],
           }),
-          !L &&
+          !L && (!runtime.bottomNavigation||E===`settings`) &&
             n.jsxs(`footer`, {
               "data-native-feedback": F(`Questions or suggestions?|May isyu o mungkahi?|Mga pangutana o sugyot?`),
               children: [

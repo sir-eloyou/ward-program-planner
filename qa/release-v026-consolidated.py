@@ -135,7 +135,7 @@ def start_home(apk,width,height,scale=1):
   got=namespace["find"](tree,"Skip for now")
   if got is None:got=namespace["find"](tree,"Got it")
   if got is not None:namespace["click"](got);time.sleep(1);continue
-  if namespace["find"](tree,"Sacrament Meeting") is not None or (namespace["find"](tree,"Navigation menu") is not None and namespace["find"](tree,"New program") is not None):ready=True;break
+  if namespace["find"](tree,"Sacrament Meeting") is not None or namespace["find"](tree,"Home") is not None or (namespace["find"](tree,"Navigation menu") is not None and namespace["find"](tree,"New program") is not None):ready=True;break
   close=namespace["find"](tree,"Close")
   if close is not None and any("What's new" in x or "You're using the new version" in x for x in ls):namespace["click"](close);time.sleep(1);continue
   print("App not visible yet; bounded relaunch",ls,flush=True)

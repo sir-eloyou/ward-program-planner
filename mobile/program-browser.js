@@ -278,7 +278,7 @@ module.exports = function createProgramBrowser(React, RN) {
     describe,
     onOpen,
     actions,
-    filterLabels=[], onFilter, types=[], onAdd=()=>{}, membersPanel, headingLabel, membersLabel, membersOpen, onMembers
+    filterLabels=[], onFilter, types=[], onAdd=()=>{}, membersPanel, headingLabel, membersLabel, membersOpen, onMembers, onNew, newLabel
   }) {
     const L = labels(locale),
       {
@@ -322,6 +322,7 @@ module.exports = function createProgramBrowser(React, RN) {
         !countInBar&&h(Text,{testID:"ward-program-count",accessibilityLabel:found.length+" "+(found.length===1?L.program:L.programs),accessibilityLiveRegion:"polite",
           style:[text,{fontSize:12,color:muted,flexShrink:0,backgroundColor:soft,borderRadius:6,paddingHorizontal:5,paddingVertical:3}]},countLong||!headingLabel?found.length+" "+(found.length===1?L.program:L.programs):String(found.length))
       ),
+      onNew&&h(Pressable,{testID:"ward-program-new",accessibilityRole:"button",accessibilityLabel:newLabel,onPress:onNew,style:({pressed})=>({minHeight:48,maxWidth:"48%",flexShrink:0,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,paddingHorizontal:9,paddingVertical:6,borderRadius:8,backgroundColor:blue,opacity:pressed ? .75 : 1})},glyph("plus",18,white),h(Text,{style:[strong,{color:white,fontSize:14,flexShrink:1,textAlign:"center"}]},newLabel)),
       onMembers&&h(View,{testID:"ward-program-list-actions",style:{flexShrink:0,maxWidth:"48%",minWidth:96}},
         h(Pressable,{accessibilityRole:"button",accessibilityLabel:membersLabel,accessibilityState:{selected:!!membersOpen},onPress:onMembers,
           style:({pressed})=>({minHeight:48,minWidth:96,borderWidth:1,borderColor:edge,borderRadius:8,backgroundColor:membersOpen?soft:white,paddingHorizontal:8,paddingVertical:6,flexDirection:"row",alignItems:"center",alignContent:"center",justifyContent:"center",flexWrap:"nowrap",gap:5,opacity:pressed ? .72 : 1})},

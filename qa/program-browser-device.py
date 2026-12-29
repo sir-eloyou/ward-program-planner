@@ -10,7 +10,7 @@ start_home('out/Ward-Planner-React-Native.apk',width,height,scale)
 def visible(n):
  try:
   x,y,x2,y2=rect(n)
-  return x>=0 and x2<=W*2 and x2>x+8 and y>=40 and y2>y+8 and y2<=H*2-72
+  return x>=0 and x2<=W*2 and x2>x+8 and y>=40 and y2>y+8 and y2<=H*2-(40 if (n.get('resource-id') or '').startswith('ward-bottom-') else 72)
  except (ValueError,TypeError):return False
 
 def matching(tree,value,partial=False,resource=False):
@@ -45,21 +45,23 @@ def find(value,tag,*,partial=False,resource=False,scrollable=True,forward=True,r
  raise AssertionError('Cannot observe visible '+value+' for '+tag)
 
 def tapv(value,tag,**kw):click_box(rect(find(value,tag,**kw)))
+def scroll(forward=True):
+ a,b=min(int(H*1.55),H*2-190),int(H*.54)
+ if not forward:a,b=b,a
+ sh('input','swipe',str(W),str(a),str(W),str(b),'350')
 def top_page():
  for _ in range(8):scroll(False)
 
 def navigate(name):
- top_page();tapv('Navigation menu','nav-'+name,scrollable=False)
- for attempt in range(5):
-  tree=hierarchy(capture('navigation-'+name+'-'+str(attempt)));target=matching(tree,name)
-  if target is not None:click_box(rect(target));break
-  panel=matching(tree,'ward-native-menu-panel',resource=True)
-  assert panel is not None,'Navigation menu panel not visible'
-  scroll_node=next((n for n in panel.iter('node') if n.get('scrollable')=='true' and visible(n)),None)
-  assert scroll_node is not None,'Actual navigation scroll view unavailable'
-  x,y,x2,y2=rect(scroll_node);cx=(x+x2)//2;inset=max(25,min(45,(y2-y)//8));sh('input','swipe',str(cx),str(y2-inset),str(cx),str(y+inset),'350')
- else:raise AssertionError('Cannot find destination '+name)
- time.sleep(.6)
+ ids={'Home':'home','Programs':'list','Members':'members','Settings':'settings'}
+ key='ward-bottom-'+ids[name]
+ for attempt in range(4):
+  tree=hierarchy(capture('navigation-'+name+'-'+str(attempt)));target=matching(tree,key,resource=True)
+  if target is not None:click_box(rect(target));time.sleep(.7);top_page();return
+  back=matching(tree,'Back')
+  if back is not None:click_box(rect(back));time.sleep(.7);continue
+  top_page();time.sleep(.4)
+ raise AssertionError('Cannot find bottom destination '+name)
 
 def check(value,tag,**kw):return find(value,tag,**kw)
 
@@ -70,7 +72,14 @@ def dismiss_notes():
   if n is not None and (label(t,"What's new") is not None or label(t,"You're using the new version",True) is not None):click_box(rect(n));return
   time.sleep(.3)
 dismiss_notes()
-
+# Real Home has all eleven templates and no program browser or utility footer.
+top_page();tree=hierarchy(capture('home-primary-nav-'+str(width)))
+for dest in ['home','list','members','settings']:assert matching(tree,'ward-bottom-'+dest,resource=True) is not None,'Missing fixed bottom tab '+dest
+assert matching(tree,'Navigation menu') is None,'No hamburger on primary Home'
+assert matching(tree,'My programs') is None,'No program list on Home'
+for name in ['Sacrament Meeting','Fast & Testimony','Ward Activity','Devotional','Custom Program','Baptismal Service','Youth Activity','Relief Society','Elders Quorum','Primary','Fireside']:
+ top_page();check(name,'home-template-'+name)
+capture('home-all-templates-'+str(width))
 # Import synthetic JSON through the real Settings restore action. This never
 # touches user data: start_home clears a disposable emulator first.
 adb('push','out/ward-program-fixture.json','/sdcard/Download/ward-program-fixture.json')
@@ -101,6 +110,7 @@ check('Replace all programs?','replacement-dialog',partial=True,scrollable=False
 time.sleep(2);dismiss_notes()
 navigate('Programs')
 check('24 programs','fixture-count');capture('program-list-'+str(width))
+check('My programs','programs-heading');tapv('New program','jump-to-home-templates');check('Quick start','new-program-home-templates',forward=False);capture('new-program-home-'+str(width));navigate('Programs')
 def choose_filter(i):
  top_page()
  tree=hierarchy(capture('filter-controls-'+str(i)))
@@ -120,9 +130,9 @@ def verify_one_bar():
 verify_one_bar()
 choose_filter(1);check('0 programs','past-count');choose_filter(2);check('0 programs','archived-count');choose_filter(0);check('24 programs','upcoming-count')
 top_page();tree=hierarchy(capture('programs-without-members-shortcut-'+str(width)))
-assert matching(tree,'Members') is None,'Members shortcut must not be on Programs'
+assert matching(tree,'ward-program-list-actions',resource=True) is None,'Members shortcut must not be on Programs'
 navigate('Members');check('Member directory','members-page');check('Synthetic Member','saved-member');capture('members-dedicated-page-'+str(width))
-# Back navigation without active keyboard focus must go to Dashboard.
+# Back navigation without active keyboard focus must go to Home.
 top_page();sh('input','keyevent','4');time.sleep(.6);top_page();check('Ward Program Planner','back-dashboard-clean',scrollable=False)
 navigate('Members');check('Member directory','members-return')
 # Real directory add/search and cross-navigation: no program records changed.
@@ -217,4 +227,7 @@ sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.s
 navigate('Members');check('QA New Member','persisted-member');check('Synthetic Member','persisted-existing-member');capture('persisted-members-'+str(width))
 top_page();sh('input','keyevent','4');time.sleep(.6);top_page();check('Ward Program Planner','back-dashboard-after-relaunch',scrollable=False)
 navigate('Programs');check('24 programs','persisted-count');capture('persisted-programs-'+str(width))
+# Theme parity and footer location on the actual fixed destination shell.
+navigate('Settings');check('Stored locally · Unofficial app','settings-attribution');capture('settings-attribution-'+str(width));top_page();tapv('ward-appearance-dark','nav-review-dark',resource=True);time.sleep(.5)
+navigate('Home');capture('dark-home-nav-'+str(width));navigate('Programs');check('24 programs','dark-programs-count');capture('dark-programs-nav-'+str(width));navigate('Members');check('QA New Member','dark-member-retained');capture('dark-members-nav-'+str(width));navigate('Settings');capture('dark-settings-nav-'+str(width));top_page();tapv('ward-appearance-light','nav-review-light',resource=True)
 print('PASS actual Android UI: imported 24 synthetic programs, all 4 pages, search across previous page, grid/list, action menu, full month agenda and relaunch persistence',width,scale,flush=True)
