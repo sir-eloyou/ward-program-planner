@@ -4,6 +4,24 @@ import os,time,re,hashlib,json
 src=Path('qa/release-v026-consolidated.py').read_text().split('def cy(rect):')[0]
 # Real network from startup, unlike the normal offline program-browser fixtures.
 src=src.replace('sh("svc","wifi","disable");sh("svc","data","disable");sh("cmd","connectivity","airplane-mode","enable")','sh("cmd","connectivity","airplane-mode","disable");sh("svc","wifi","enable");sh("svc","data","enable")')
+# The online startup can show the actual released Update available modal
+# before fixture seeding. Select only the observed Later button, not Close
+# (the separate What's New notes). The eventual update is still via Settings.
+src=src.replace('for attempt in range(5):','for attempt in range(10):',1)
+src=src.replace('  close=namespace["find"](tree,"Close")\n  if close is not None and any("What\'s new"', '''  if namespace["find"](tree,"Update available") is not None:
+   for j in range(6):
+    t=hierarchy(capture(name+"-actual-offer-"+str(j)))
+    later=next((n for n in t.iter("node") if (n.get("content-desc")=="Later" or n.get("text")=="Later") and n.get("clickable")=="true"),None)
+    if later is not None:
+     capture("automatic-live-v0213-update-offer-"+str(width));click_box(rect(later));time.sleep(.7);break
+    sc=next((n for n in t.iter("node") if n.get("resource-id")=="ward-dialog-scroll" and n.get("scrollable")=="true"),None)
+    if sc is None:break
+    x,y,x2,y2=rect(sc);cx=(x+x2)//2
+    sh("input","swipe",str(cx),str(y2-35),str(cx),str(y+35),"550")
+   continue
+  close=namespace["find"](tree,"Close")
+  if close is not None and any("What's new"''',1)
+assert 'automatic-live-v0213-update-offer-' in src,'Expected startup helper structure'
 exec(compile(src,'qa/release-v026-consolidated.py','exec'))
 W,H=int(os.getenv('QA_WIDTH','390')),int(os.getenv('QA_HEIGHT','844'))
 baseline='out/baseline-v0.2.12.apk'
