@@ -46,16 +46,37 @@ def main():
  assert hashlib.sha256((base/'assets'/app).read_bytes()).hexdigest()=='37c9e828c3b6c3b91dabb53fc16140193b5e3a5f42eeeeaefb15d2abcc7c41b1'
  shutil.copytree(base,out);proof.mkdir(parents=True,exist_ok=True)
  s=patch((base/'assets'/app).read_text(),(ROOT/'design.js').read_text())
- appnew='index-paper-review-'+hashlib.sha256(s.encode()).hexdigest()[:12]+'.js';(out/'assets'/appnew).write_text(s)
+ # This inherited combined jsPDF chunk graph referenced an obsolete main
+ # module, causing a second root mount on Share PDF. Retarget its exact
+ # dependency graph to this reviewed app; preserve all prior immutable assets.
+ chunks=['jspdf','html2canvas','index-es','purify']
+ oldchunks=[name+'-combined-f44e9187c0f0.js' for name in chunks]
+ chunkbytes={name:(base/'assets'/name).read_bytes() for name in oldchunks}
+ seed=hashlib.sha256(s.encode()+b''.join(chunkbytes.values())).hexdigest()[:12]
+ appnew='index-paper-review-'+seed+'.js'
+ rename={'index-combined-f44e9187c0f0.js':appnew,app:appnew}
+ rename.update({old:name+'-paper-review-'+seed+'.js' for old,name in zip(oldchunks,chunks)})
+ def retarget(value):
+    for old,new in rename.items():value=value.replace(old,new)
+    return value
+ (out/'assets'/appnew).write_text(retarget(s))
+ newchunks=[]
+ for name,blob in chunkbytes.items():
+    target=rename[name];(out/'assets'/target).write_text(retarget(blob.decode()));newchunks.append('assets/'+target)
  css=(ROOT/'paper-style.css').read_bytes();cssnew='ward-paper-review-'+hashlib.sha256(css).hexdigest()[:12]+'.css';(out/'assets'/cssnew).write_bytes(css)
- idx=(base/'index.html').read_text();idx=once(once(idx,oldrev,newrev),app,appnew)
- link=re.search(r'<link rel="stylesheet" href="/assets/ward-handout-[0-9a-f]+\.css">',idx)
- assert link, "exact handout stylesheet missing"
- idx=once(idx,link.group(0),link.group(0)+'\n<link rel="stylesheet" href="/assets/'+cssnew+'">')
+ idx=(base/'index.html').read_text();idx=retarget(once(idx,oldrev,newrev))
+ link=re.search(r'<link rel="stylesheet" href="/assets/ward-handout-[0-9a-f]+\\.css">',idx)
+ assert link,"exact handout stylesheet missing"
+ idx=once(idx,link.group(0),link.group(0)+'\\n<link rel="stylesheet" href="/assets/'+cssnew+'">')
  (out/'index.html').write_text(idx)
- sw=(base/'sw.js').read_text();sw=once(once(sw,oldrev,newrev),'"/assets/'+app+'"','"/assets/'+appnew+'","/assets/'+cssnew+'"')
- (out/'sw.js').write_text(sw);(out/'ward-release.json').write_text(json.dumps({'revision':newrev})+'\n')
- changed=['index.html','sw.js','ward-release.json','assets/'+appnew,'assets/'+cssnew]
+ sw=(base/'sw.js').read_text();sw=once(sw,oldrev,newrev)
+ for old,new in rename.items():sw=sw.replace(old,new)
+ # Precaching explicit graph assets is required for offline PDF.
+ for asset in [cssnew,*[x.split('/')[-1] for x in newchunks]]:
+    if '"/assets/'+asset+'"' not in sw:
+       sw=once(sw,'"/assets/'+appnew+'"','"/assets/'+appnew+'","/assets/'+asset+'"')
+ (out/'sw.js').write_text(sw);(out/'ward-release.json').write_text(json.dumps({'revision':newrev})+'\\n')
+ changed=['index.html','sw.js','ward-release.json','assets/'+appnew,'assets/'+cssnew]+newchunks
  for f in base.rglob('*'):
     if f.is_file() and str(f.relative_to(base)) not in changed:assert (out/f.relative_to(base)).read_bytes()==f.read_bytes(),f
  (proof/'paper-proof.json').write_text(json.dumps({'base':oldrev,'revision':newrev,'app':appnew,'style':cssnew,'changed':{f:hashlib.sha256((out/f).read_bytes()).hexdigest() for f in changed},'deployed':False},indent=2)+'\n')
