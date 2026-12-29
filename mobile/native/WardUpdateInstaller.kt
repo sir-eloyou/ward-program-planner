@@ -88,6 +88,7 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
     private fun installedInfo(): PackageInfo {
         if (context.packageName != PACKAGE_ID) reject("E_INTEGRITY", "Unexpected installed package")
         val current = context.packageManager.getPackageInfo(PACKAGE_ID, packageFlags())
+        android.util.Log.i("WardUpdateDiag", "installed identity=${current.packageName == PACKAGE_ID}, signer=${signers(current) == listOf(SIGNER)}, versionCode=${code(current)}")
         if (signers(current) != listOf(SIGNER)) reject("E_INTEGRITY", "Installed signing certificate is unexpected")
         return current
     }
@@ -129,6 +130,7 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
         if (SystemClock.elapsedRealtime() - start > MAX_MS) reject("E_NETWORK", "Download timed out")
     }
     private fun emit(stage: String, received: Long, total: Long) {
+        android.util.Log.i("WardUpdateDiag", "stage=$stage received=$received total=$total")
         try {
             val params = Arguments.createMap().apply {
                 putString("stage", stage); putDouble("receivedBytes", received.toDouble()); putDouble("totalBytes", total.toDouble())
@@ -190,13 +192,23 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
             }
             if (hex(digest.digest()) != offer.sha) reject("E_INTEGRITY", "APK checksum mismatch")
         }
-        val info = context.packageManager.getPackageArchiveInfo(file.absolutePath, packageFlags())
-            ?: reject("E_INTEGRITY", "APK package could not be verified")
+        val parsed = context.packageManager.getPackageArchiveInfo(file.absolutePath, packageFlags())
+        android.util.Log.i("WardUpdateDiag", "modern archive parsed=${parsed != null}, identity=${parsed?.packageName == PACKAGE_ID}, version=${parsed?.let { code(it) == offer.versionCode && it.versionName == offer.versionName }}, signer=${parsed?.let { signers(it) == listOf(SIGNER) }}")
+        if (parsed == null || parsed.packageName != PACKAGE_ID || code(parsed) != offer.versionCode || parsed.versionName != offer.versionName || signers(parsed) != listOf(SIGNER)) {
+            try {
+                val legacy = context.packageManager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNATURES)
+                val legacyMatch = legacy?.signatures?.map { sha(it.toByteArray()) } == listOf(SIGNER)
+                android.util.Log.i("WardUpdateDiag", "diagnostic-only legacy archive parsed=${legacy != null}, identity=${legacy?.packageName == PACKAGE_ID}, version=${legacy?.let { code(it) == offer.versionCode && it.versionName == offer.versionName }}, signer=$legacyMatch; NOT used for acceptance")
+            } catch (e: Exception) { android.util.Log.i("WardUpdateDiag", "legacy diagnostic unavailable ${e.javaClass.simpleName}") }
+        }
+        val info = parsed ?: reject("E_INTEGRITY", "APK package could not be verified")
         if (info.packageName != PACKAGE_ID || code(info) != offer.versionCode ||
             info.versionName != offer.versionName || signers(info) != listOf(SIGNER))
             reject("E_INTEGRITY", "APK package, version or signer mismatch")
     }
     private fun fail(promise: Promise, error: Throwable) {
+        if (error is UpdateFailure) android.util.Log.w("WardUpdateDiag", "REJECTION ${error.code}: ${error.message}")
+        else android.util.Log.w("WardUpdateDiag", "REJECTION unexpected ${error.javaClass.simpleName}")
         if (cancelled.get() || error is UpdateFailure && error.code == "E_CANCELLED") promise.reject("E_CANCELLED", "Download cancelled")
         else if (error is UpdateFailure) promise.reject(error.code, error.message)
         else if (error.message?.contains("ENOSPC",ignoreCase=true)==true || error.message?.contains("No space left",ignoreCase=true)==true) promise.reject("E_STORAGE","Not enough private cache space")
@@ -211,6 +223,7 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
             var finalFile: File? = null
             try {
                 val offer = parse(map)
+                android.util.Log.i("WardUpdateDiag", "offer accepted versionCode=${offer.versionCode} expectedBytes=${offer.size}")
                 clearCache(); staged = null
                 ensureSpace(offer.size)
                 val start = SystemClock.elapsedRealtime()
@@ -242,7 +255,9 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
                     }
                 }
                 checkCancelled(start)
-                if (received != offer.size || hex(digest.digest()) != offer.sha) reject("E_INTEGRITY", "APK checksum or length mismatch")
+                val digestMatches = hex(digest.digest()) == offer.sha
+                android.util.Log.i("WardUpdateDiag", "stream length=$received expected=${offer.size} shaMatches=$digestMatches")
+                if (received != offer.size || !digestMatches) reject("E_INTEGRITY", "APK checksum or length mismatch")
                 emit("verifying", received, offer.size)
                 if (!temp.renameTo(target)) reject("E_STORAGE", "Could not stage verified APK")
                 part = null
