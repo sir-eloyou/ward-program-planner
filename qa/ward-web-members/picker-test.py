@@ -75,11 +75,11 @@ with sync_playwright() as pw:
    p.get_by_label('Title',exact=True).click();expect(conducting).to_have_attribute('aria-expanded','false')
    # An actual assignment item reuses the same picker; the existing hymn picker still renders.
    prayer=p.locator('details.programItem').filter(has_text='Opening prayer').first
-   prayer.locator('summary').click();prayer_name=prayer.locator('[data-member-name-input]')
+   prayer.locator(':scope > summary').click();prayer_name=prayer.locator('[data-member-name-input]')
    expect(prayer_name).to_be_visible();prayer_name.click()
    choose(p,'Demo Clara Reyes');expect(prayer_name).to_have_value('Demo Clara Reyes')
    hymn=p.locator('details.programItem').filter(has_text='Opening hymn').first
-   hymn.locator('summary').click();expect(hymn.locator('.compact-hymn-picker')).to_be_visible()
+   hymn.locator(':scope > summary').click();expect(hymn.locator('.compact-hymn-picker')).to_be_visible()
    assert p.locator('[data-member-name-input]').count()>=4
    p.get_by_role('button',name='Back',exact=True).click()
    p.reload(wait_until='domcontentloaded');ready(p)
