@@ -74,9 +74,9 @@ def context(browser,width,height,touch=False):
 eng={"l":0,"title":"Sample public worship program","meta":"January 3 · 09:00","script":False,"paperStyle":{"frame":2,"mark":1},"rows":[["Opening hymn","#2 · The Spirit of God"],["Speaker","#2 · The Spirit of God"],["Sacrament hymn","#169 · As Now We Take the Sacrament"],["Closing hymn","#1 · Wrong title"],["Closing hymn","#1 · The Morning Breaks · https://example.invalid/"],["Announcements","<img src=x onerror=alert(1)>"],["Closing prayer","Sample participant"]]}
 expected=["https://www.churchofjesuschrist.org/study/manual/hymns/the-spirit-of-god?lang=eng","https://www.churchofjesuschrist.org/study/manual/hymns/as-now-we-take-the-sacrament?lang=eng"]
 def open_shared(p,doc):
- p.goto(share_url(doc));expect(p.locator("article.sharedPaper")).to_be_visible(timeout=30000)
+ p.goto(share_url(doc));expect(p.locator("#root article.sharedPaper")).to_be_visible(timeout=30000)
  if p.locator(".planner-advisory").count():p.locator(".planner-advisory").get_by_role("button",name="Got it",exact=True).click()
- return p.locator("article.sharedPaper")
+ return p.locator("#root article.sharedPaper")
 with sync_playwright() as pw:
  browser=pw.chromium.launch(headless=True,args=["--no-sandbox"])
  for w,h,touch,closing in [(390,844,True,"back"),(768,1024,True,"button"),(1366,900,False,"escape")]:
@@ -105,7 +105,7 @@ with sync_playwright() as pw:
   data=json.loads(gzip.decompress(base64.urlsafe_b64decode(actual.split("#program-v1=")[1]+"===")))
   assert "PRIVATE_NOTE_EXCLUDE" not in json.dumps(data) and data["script"] is False
   assert any(row==["Opening hymn","#2 · The Spirit of God"] for row in data["rows"])
-  p.goto(actual);expect(p.locator("article.sharedPaper")).to_be_visible();expect(p.locator("article.sharedPaper a.ward-hymn-link")).to_have_count(2)
+  p.goto(actual);expect(p.locator("#root article.sharedPaper")).to_be_visible();expect(p.locator("#root article.sharedPaper a.ward-hymn-link")).to_have_count(2)
   # Old shared payload compatibility, no arbitrary href or unidentified hymn rows.
   article=open_shared(p,eng);bounds(p)
   links=article.locator("a.ward-hymn-link");expect(links).to_have_count(2)

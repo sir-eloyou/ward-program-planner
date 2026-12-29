@@ -89,7 +89,7 @@ function wardOpenFullscreen(article){
     const height=Math.max(1,paper.offsetHeight),screenW=Math.max(1,stage.clientWidth-24),screenH=Math.max(1,stage.clientHeight-24);
     fitScale=Math.min(1,screenW/width,screenH/height);
     const scale=fitScale*zoom;
-    size.style.width=width*scale+"px";size.style.height=height*scale+"px";
+    size.style.width=Math.ceil(width*scale)+"px";size.style.height=Math.ceil(height*scale)+"px";
     size.style.marginTop=Math.max(12,(stage.clientHeight-height*scale)/2)+"px";
     paper.style.transform="scale("+scale+")";
     info.textContent=Math.round(zoom*100)+"%";minus.disabled=zoom<=1;plus.disabled=zoom>=4;
