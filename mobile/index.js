@@ -470,8 +470,9 @@ function Glyph({ name, size = 18, color }) {
 }
 const icon = (name) =>
   Object.assign((props) => <Glyph {...props} name={name} />, { glyph: name });
-function Input(p) {
-  const [focused, focus] = useState(false);
+function Input(p) { return p.list==='members'?<MemberNameInput {...p}/>:<BasicInput {...p}/>; }
+function BasicInput(p) {
+  const [, focus] = useState(false);
   const submitDirectory=useContext(Submit);
   const inputRef=useRef(null);
   const revealTimer=useRef(null),latestSearchProps=useRef(p);
@@ -589,24 +590,7 @@ function Input(p) {
           },
         ]}
       />
-      {focused &&
-        p.list &&
-        people
-          .filter((n) =>
-            n.toLowerCase().includes(String(p.value || "").toLowerCase()),
-          )
-          .slice(0, 12)
-          .map((n) => (
-            <Action
-              key={n}
-              outline
-              label={n}
-              onPress={() => {
-                change(n);
-                focus(false);
-              }}
-            />
-          ))}
+
     </View>
   );
 }
@@ -1199,7 +1183,7 @@ function HymnOverlayProvider({children:content}){
           if(active.current!==entry)return;
           const position=hymnPlacement({x:rx,y:ry,width:rw,height:rh},{x,y,width:w,height:h},keyboardTop.current);
           if(!position){setShown(null);return}
-          setShown({...entry,position});
+          setShown({...entry,position,anchorRect:{left:x-rx,top:y-ry,width:w,height:h},rootRect:{width:rw,height:rh}});
         });
       });
     },32)
@@ -1219,16 +1203,87 @@ function HymnOverlayProvider({children:content}){
     <View ref={surface} collapsable={false} style={{flex:1,position:"relative"}} onLayout={refresh}>
       {content}
       {shown&&<View pointerEvents="box-none" style={{position:"absolute",top:0,right:0,bottom:0,left:0,zIndex:1000,elevation:18}}>
-        <View accessibilityLabel="Hymn suggestions" style={{position:"absolute",left:shown.position.left,top:shown.position.top,width:shown.position.width,maxHeight:shown.position.height,overflow:"hidden",borderColor:border,borderWidth:1,borderRadius:10,backgroundColor:shown.night?"#192c3d":"white",elevation:10}}>
+        {shown.dismiss&&<View pointerEvents="box-none" style={{position:"absolute",top:0,left:0,right:0,bottom:0}}>
+          {/* Dismiss on an outside tap without intercepting the anchor or the actual suggestions. */}
+          {[
+            {left:0,top:0,width:shown.rootRect.width,height:shown.anchorRect.top},
+            {left:0,top:shown.anchorRect.top+shown.anchorRect.height,width:shown.rootRect.width,height:Math.max(0,shown.rootRect.height-shown.anchorRect.top-shown.anchorRect.height)},
+            {left:0,top:shown.anchorRect.top,width:shown.anchorRect.left,height:shown.anchorRect.height},
+            {left:shown.anchorRect.left+shown.anchorRect.width,top:shown.anchorRect.top,width:Math.max(0,shown.rootRect.width-shown.anchorRect.left-shown.anchorRect.width),height:shown.anchorRect.height}
+          ].map((rect,i)=>rect.width>0&&rect.height>0&&<Pressable key={i} accessible={false} importantForAccessibility="no" onPress={shown.dismiss} style={{position:"absolute",...rect}}/>)}
+        </View>}
+        <View testID={shown.testID} accessibilityLabel={shown.label||"Hymn suggestions"} style={{position:"absolute",left:shown.position.left,top:shown.position.top,width:shown.position.width,maxHeight:shown.position.height,overflow:"hidden",borderColor:border,borderWidth:1,borderRadius:10,backgroundColor:shown.night?"#192c3d":"white",elevation:10}}>
           <Night.Provider value={shown.night}>
             <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled style={{flexGrow:0,maxHeight:shown.position.height}} contentContainerStyle={{padding:8,gap:5}}>
-              {mix(children(shown.result.props.children),shown.txt,"hymn-floating-results")}
+              {shown.content||mix(children(shown.result.props.children),shown.txt,"hymn-floating-results")}
             </ScrollView>
           </Night.Provider>
         </View>
       </View>}
     </View>
   </HymnOverlay.Provider>;
+}
+// Member names use the same measured, keyboard-aware root overlay as hymns.
+// The controlled text remains the authoritative program value; suggestions
+// never add records to the directory or change unrelated assignments.
+function MemberNameInput(p){
+  const overlay=useContext(HymnOverlay),night=useContext(Night);
+  const anchor=useRef(null),input=useRef(null),id=useRef(Symbol("member-picker"));
+  const blurTimer=useRef(null),revealTimer=useRef(null),[open,setOpen]=useState(false),latest=useRef(p);
+  latest.current=p;
+  const value=String(p.value??""),q=value.trim().toLocaleLowerCase();
+  const labels=p["data-member-labels"]||{};
+  const matches=people.filter(name=>String(name).toLocaleLowerCase().includes(q)).slice(0,40);
+  const change=name=>latest.current.onChange?.({target:{value:name,setCustomValidity(){},reportValidity(){}}});
+  const close=()=>{
+    clearTimeout(blurTimer.current);clearTimeout(revealTimer.current);setOpen(false);overlay?.clear(id.current);
+    input.current?.blur?.();
+    Keyboard?.dismiss?.();
+  };
+  const select=name=>{change(name);close()};
+  const show=()=>{clearTimeout(blurTimer.current);setOpen(true);overlay?.refresh()};
+  const reveal=()=>{clearTimeout(revealTimer.current);revealTimer.current=setTimeout(()=>{if(!input.current?.isFocused?.())return;const inner=root?.getInnerViewNode?.();if(inner!=null)input.current?.measureLayout?.(inner,(_x,y)=>root?.scrollTo({y:Math.max(0,y-64),animated:true}),()=>{});overlay?.refresh()},180)};
+  useEffect(()=>{
+    const showKeyboard=Keyboard?.addListener?.("keyboardDidShow",()=>{if(input.current?.isFocused?.()){show();reveal();}});
+    const hideKeyboard=Keyboard?.addListener?.("keyboardDidHide",()=>{setOpen(false);overlay?.clear(id.current);});
+    return()=>{showKeyboard?.remove();hideKeyboard?.remove();clearTimeout(blurTimer.current);clearTimeout(revealTimer.current);overlay?.clear(id.current);}
+  },[overlay]);
+  const option=(name,selected=false)=> <Pressable key={name} testID={selected?"ward-member-selected":undefined}
+    accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} onPress={()=>select(name)}
+    style={({pressed})=>({minHeight:48,paddingVertical:9,paddingHorizontal:8,borderBottomWidth:1,borderBottomColor:border,flexDirection:"row",alignItems:"center",gap:8,backgroundColor:pressed?"#edf3f7":selected?"#dceaf1":"white"})}>
+    <Text style={[base,{flex:1,minWidth:0,fontFamily:selected?"SourceSemibold":"Source"}]}>{name}</Text>
+    {selected&&<Glyph name="check" size={19} color={blue}/>}
+  </Pressable>;
+  useEffect(()=>{
+    if(!overlay)return;
+    if(!open){overlay.clear(id.current);return;}
+    const content=<View>
+      <Text style={[base,{fontSize:13,fontFamily:"SourceSemibold",color:"#526b7d",padding:7}]}>{labels.saved||"Saved members"}</Text>
+      {matches.map(name=>option(name,name===value))}
+      {matches.length===0&&<Text style={[base,{fontSize:14,color:"#526b7d",padding:8}]}>{labels.empty||"No matching saved names"}</Text>}
+      {value.trim()&&!matches.some(n=>n===value)&&<Pressable testID="ward-member-use-typed" accessibilityRole="button" accessibilityLabel={(labels.use||"Use as typed")+": "+value} onPress={()=>select(value)} style={{minHeight:48,padding:8,justifyContent:"center",borderTopWidth:1,borderTopColor:border}}>
+        <Text style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{(labels.use||"Use as typed")+": "+value}</Text>
+      </Pressable>}
+      {value!==""&&<Pressable testID="ward-member-clear" accessibilityRole="button" accessibilityLabel={labels.clear||"Clear name"} onPress={()=>select("")} style={{minHeight:48,padding:8,justifyContent:"center",borderTopWidth:1,borderTopColor:border}}>
+        <Text style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{labels.clear||"Clear name"}</Text>
+      </Pressable>}
+    </View>;
+    overlay.show({id:id.current,anchor,content,night,dismiss:close,label:labels.suggestions||"Member suggestions",testID:"ward-member-suggestions"});
+    return()=>overlay.clear(id.current)
+  },[overlay,open,value,night,people]);
+  const title=p["aria-label"]||p.caption||p.placeholder||labels.search||"Search or enter a name";
+  return <View ref={anchor} collapsable={false} onLayout={()=>overlay?.refresh()} testID="ward-member-anchor"
+    style={{flexGrow:1,flexShrink:1,minWidth:100,flexDirection:"row",alignItems:"center",borderRadius:8,borderWidth:1,borderColor:open?blue:border,backgroundColor:"white"}}>
+    <TextInput ref={input} testID="ward-member-input" accessibilityLabel={title} placeholder={p.placeholder||labels.search||"Search or enter a name"} placeholderTextColor="#526b7c"
+      value={value} editable={!p.readOnly} maxLength={p.maxLength} autoCorrect={false}
+      returnKeyType="done" onFocus={show} onBlur={()=>{clearTimeout(blurTimer.current);blurTimer.current=setTimeout(()=>{setOpen(false);overlay?.clear(id.current)},250);latest.current.onBlur?.()}}
+      onChangeText={name=>{change(name);show()}} onSubmitEditing={()=>select(value)}
+      style={[base,{flex:1,minWidth:0,padding:10,minHeight:48,textAlignVertical:"center"}]}/>
+    <Pressable testID="ward-member-toggle" accessibilityRole="button" accessibilityLabel={(labels.suggestions||"Member suggestions")+": "+title} accessibilityState={{expanded:open}}
+      disabled={!!p.readOnly} onPress={()=>{if(open)close();else{show();input.current?.focus?.()}}} style={{width:48,minHeight:48,alignItems:"center",justifyContent:"center",flexShrink:0}}>
+      <View style={{transform:[{rotate:open?"180deg":"0deg"}]}}><Glyph name="chevron-down" size={20} color={blue}/></View>
+    </Pressable>
+  </View>
 }
 function PlannerScrollView({children:content,...props}){
   const popup=useContext(HymnOverlay);

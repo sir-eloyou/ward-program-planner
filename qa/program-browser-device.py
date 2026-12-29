@@ -31,6 +31,10 @@ def find(value,tag,*,partial=False,resource=False,scrollable=True,forward=True,r
    # Scroll inside the actual visible modal ScrollView, not the underlying page
    # or fixed Close/footer. Landscape captured bounds were [454,126][1234,466].
    sheet=matching(tree,'ward-program-sheet-scroll',resource=True)
+   member_popup=matching(tree,'ward-member-suggestions',resource=True)
+   if member_popup is not None:
+    popup_scroll=next((n for n in member_popup.iter('node') if n.get('scrollable')=='true' and visible(n)),None)
+    if popup_scroll is not None:sheet=popup_scroll
    if sheet is not None:
     x,y,x2,y2=rect(sheet);cx=(x+x2)//2
     a,b=y2-18,y+18
@@ -51,7 +55,9 @@ def navigate(name):
   if target is not None:click_box(rect(target));break
   panel=matching(tree,'ward-native-menu-panel',resource=True)
   assert panel is not None,'Navigation menu panel not visible'
-  x,y,x2,y2=rect(panel);cx=(x+x2)//2;sh('input','swipe',str(cx),str(y2-20),str(cx),str(y+20),'350')
+  scroll_node=next((n for n in panel.iter('node') if n.get('scrollable')=='true' and visible(n)),None)
+  assert scroll_node is not None,'Actual navigation scroll view unavailable'
+  x,y,x2,y2=rect(scroll_node);cx=(x+x2)//2;inset=max(25,min(45,(y2-y)//8));sh('input','swipe',str(cx),str(y2-inset),str(cx),str(y+inset),'350')
  else:raise AssertionError('Cannot find destination '+name)
  time.sleep(.6)
 
@@ -116,13 +122,34 @@ choose_filter(1);check('0 programs','past-count');choose_filter(2);check('0 prog
 top_page();tree=hierarchy(capture('programs-without-members-shortcut-'+str(width)))
 assert matching(tree,'Members') is None,'Members shortcut must not be on Programs'
 navigate('Members');check('Member directory','members-page');check('Synthetic Member','saved-member');capture('members-dedicated-page-'+str(width))
+# Back navigation without active keyboard focus must go to Dashboard.
+top_page();sh('input','keyevent','4');time.sleep(.6);top_page();check('Ward Program Planner','back-dashboard-clean',scrollable=False)
+navigate('Members');check('Member directory','members-return')
 # Real directory add/search and cross-navigation: no program records changed.
 top_page();field=find('Search or add a name','add-member');click_box(rect(field));sh('input','text','QA%sNew%sMember');time.sleep(.5);sh('input','keyevent','4');time.sleep(.5);tapv('Save','save-member')
 check('QA New Member','member-saved');capture('members-added-'+str(width))
-top_page();sh('input','keyevent','4');time.sleep(.6)
-check('Ward Program Planner','back-dashboard',scrollable=False)
 navigate('Programs');check('24 programs','post-members-count')
 top_page();check('Attendance: 7','attendance-recorded',partial=True);check('Attendance: 0','attendance-zero',partial=True);check('Attendance: not recorded','attendance-unrecorded',partial=True);capture('attendance-strip-'+str(width))
+# Actual program editor name input: floating saved matches, manual value, clear,
+# selected state and records not added to the member directory.
+top_page();tapv('QA Program 01','editor-open-member-picker',partial=True)
+field=find('ward-member-input','editor-member-input',resource=True);click_box(rect(field))
+sh('input','text','Syn');time.sleep(.7)
+check('ward-member-suggestions','member-popup',resource=True,scrollable=False)
+check('Synthetic Member','member-suggestion',scrollable=False);capture('member-picker-open-'+str(width))
+tapv('Synthetic Member','select-member',scrollable=False)
+check('Synthetic Member','selected-member-value',scrollable=True);capture('member-picker-selected-'+str(width))
+field=find('ward-member-input','reopen-member',resource=True);click_box(rect(field))
+check('ward-member-selected','member-selected-check',resource=True,scrollable=False)
+tapv('Clear name','member-clear',scrollable=True)
+field=find('ward-member-input','manual-member-input',resource=True);click_box(rect(field));sh('input','text','QA%sTyped%sName');time.sleep(.6)
+tapv('Use as typed: QA Typed Name','manual-member-use',scrollable=True)
+check('QA Typed Name','manual-name-saved',scrollable=True);capture('member-picker-manual-'+str(width))
+navigate('Members');check('QA New Member','existing-new-directory-name');check('Synthetic Member','original-directory-name')
+# No manual names are silently added to saved directory. Assignment history
+# can display the manual name, but Save-name action identifies it as unsaved.
+check('Save name: QA Typed Name','manual-name-remains-unsaved')
+navigate('Programs');check('24 programs','post-picker-program-count')
 # Accessible card name includes title, date, status and attendance; the list
 # may be below summary, scroll to the observed pagination control.
 top_page();check('QA Program 01','first-program',partial=True)
@@ -188,5 +215,6 @@ top_page();tapv('Today','today',scrollable=True);capture('calendar-today-'+str(w
 # Verify data persists after a normal app relaunch.
 sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(3)
 navigate('Members');check('QA New Member','persisted-member');check('Synthetic Member','persisted-existing-member');capture('persisted-members-'+str(width))
+top_page();sh('input','keyevent','4');time.sleep(.6);top_page();check('Ward Program Planner','back-dashboard-after-relaunch',scrollable=False)
 navigate('Programs');check('24 programs','persisted-count');capture('persisted-programs-'+str(width))
 print('PASS actual Android UI: imported 24 synthetic programs, all 4 pages, search across previous page, grid/list, action menu, full month agenda and relaunch persistence',width,scale,flush=True)

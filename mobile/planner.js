@@ -1632,6 +1632,7 @@ module.exports = function planner(runtime) {
               ? n.jsx(`textarea`, { ...o })
               : n.jsx(`input`, {
                   list: t === `name` || e === I?.roles ? `members` : void 0,
+                  "data-member-labels": {search:F("Search or enter a name|Maghanap o maglagay ng pangalan|Pangitaa o isulod ang ngalan"),suggestions:F("Member suggestions|Mga suhestiyong pangalan|Mga sugyot nga ngalan"),saved:F("Saved members|Mga naka-save na miyembro|Mga gitipig nga miyembro"),empty:F("No matching saved names|Walang tugmang naka-save na pangalan|Walay motakdo nga gitipig nga ngalan"),use:F("Use as typed|Gamitin ang inilagay|Gamita ang gisulat"),clear:F("Clear name|Alisin ang pangalan|Tangtanga ang ngalan")},
                   type: i,
                   min: i === `number` ? 0 : void 0,
                   ...o,
