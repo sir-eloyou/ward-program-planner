@@ -19,6 +19,12 @@ def hierarchy(p):
  # dismiss this observed system overlay; never issue Back into the actual app.
  if any(n.get('resource-id')=='com.android.systemui:id/quick_settings_panel' for n in t.iter('node')):
   sh('cmd','statusbar','collapse');time.sleep(.6);t=raw_hierarchy(capture('system-shade-dismissed'))
+ # If a QA gesture accidentally reaches Android Recents, select the actual
+ # observed Ward Program Planner snapshot and then inspect the app again.
+ if any(n.get('resource-id')=='com.android.launcher3:id/overview_panel' for n in t.iter('node')):
+  app=next((n for n in t.iter('node') if n.get('content-desc')=='Ward Program Planner'),None)
+  assert app is not None,'Android Recents does not show Ward Program Planner'
+  click_box(rect(app));time.sleep(.8);t=raw_hierarchy(capture('recents-app-restored'))
  # Android tablet emulator may show a one-time launcher tutorial covering tabs.
  # Dismiss only the observed educational overlay on the disposable emulator.
  tutorial=any(n.get('text')=='Do more with the Taskbar' for n in t.iter('node'))
@@ -89,7 +95,7 @@ def find(value,tag,*,partial=False,resource=False,scrollable=True,forward=True,r
 def tapv(value,tag,**kw):click_box(rect(find(value,tag,**kw)))
 def scroll(forward=True,distance=None):
  if content_bounds:
-  x,y,x2,y2=content_bounds;cx=x+min(24,max(12,(x2-x)//40));inset=max(25,min(55,(y2-y)//6));a=y2-inset
+  x,y,x2,y2=content_bounds;cx=x+max(72,min((x2-x)//5,180));inset=max(25,min(55,(y2-y)//6));a=y2-inset
   # Tall tablets used to overshoot a just-clipped field by a full screen.
   step=max(120,min(int((y2-y)*.44),distance or int((y2-y)*.44)))
   b=max(y+inset,a-step)
@@ -108,7 +114,10 @@ def navigate(name):
   # Primary destinations are fixed; do not scroll at all before observing one.
   tree=hierarchy(capture('navigation-'+name+'-'+str(i)));target=matching(tree,key,resource=True)
   if target is not None:
-   click_box(rect(target));time.sleep(.7);top_page();return
+   click_box(rect(target));time.sleep(.7)
+   observed=hierarchy(capture('navigation-destination-'+name+'-'+str(i)));selected=matching(observed,key,resource=True)
+   if selected is not None and selected.get('selected')=='true':top_page();return
+   continue
   back=matching(tree,'Back')
   if back is not None:click_box(rect(back));time.sleep(.7);continue
   note=matching(tree,'Close')
