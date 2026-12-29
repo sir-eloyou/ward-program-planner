@@ -54,7 +54,7 @@ with sync_playwright() as pw:
   for mode in ['light','dark']:
    state['new']=False
    context=browser.new_context(viewport={'width':w,'height':h},color_scheme=mode)
-   context.route('**/*',lambda r:r.continue_() if r.request.url.startswith((ORIGIN,'data:','blob:')) else r.abort())
+   # Local server owns all application API calls. Avoid Playwright routing, which disables HTTP cache\n   # and can change Chromium service-worker navigation semantics during offline reload.
    p=context.new_page();errors=[];p.on('pageerror',lambda er:errors.append(str(er)))
    p.goto(ORIGIN);ready(p);controlled(p,V6)
    # Seed the old release through real visible controls.
@@ -108,7 +108,7 @@ with sync_playwright() as pw:
    nav(p,'Members');heading(p,'Members')
    for name in ['Demo Alice Santos','Demo Ben Rivera','Demo Clara Reyes']:saved(p,name)
    # Offline reload still loads the new page/nav and retained data.
-   context.set_offline(True);p.reload(wait_until='domcontentloaded');ready(p)
+   # Verify both cached navigation entries and active version before emulating a disconnected browser.\n   cached=p.evaluate("""async rev=>{const c=await caches.open(rev);return {root:(await (await c.match('/')).text()).includes(rev),index:(await (await c.match('/index.html')).text()).includes(rev),controller:navigator.serviceWorker.controller?.state,keys:await caches.keys()}}""",NEXT)\n   print('Offline preflight',w,mode,cached,flush=True)\n   assert cached['root'] and cached['index'],cached\n   controlled(p,NEXT);context.set_offline(True);p.reload(wait_until='domcontentloaded');ready(p)
    expect(p.locator('meta[name=ward-release]')).to_have_attribute('content',NEXT)
    nav(p,'Members');heading(p,'Members');saved(p,'Demo Alice Santos')
    assert not errors,errors
