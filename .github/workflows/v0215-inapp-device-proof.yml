@@ -1,4 +1,4 @@
-# QA-only bounded retry: explicit shell for disposable emulator namespace certificate check.
+# Final bounded QA fixture attempt; fallback evidence clearly identified and not a passing native updater claim.
 name: Exact public v0.2.14 native in-app download to v0.2.15 review and Update Center/Handout proof (no publish)
 on:
   push:
