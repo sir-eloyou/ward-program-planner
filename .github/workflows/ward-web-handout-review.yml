@@ -1,0 +1,42 @@
+name: Ward Planner web Handout review (no publish)
+on:
+  push:
+    branches: ['review/web-handout-links-20261230']
+    paths: ['qa/ward-web-handout/**','.github/workflows/ward-web-handout-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore exact deployed v0.2.14 web shell and materialize isolated review
+        working-directory: qa/ward-web-handout
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18190552235/zip" -o live.zip
+          echo "af59412602b4f5c92fcfac1ef56c3a7f7b0ff86f40aac3f00187be1960068177  live.zip" | sha256sum -c
+          unzip -q live.zip -d base
+          python patch.py base/candidate candidate proof
+          node --check "candidate/assets/$(python -c 'import json;print(json.load(open("proof/handout-proof.json"))["app"])')"
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Phone, tablet, desktop handout flows
+        working-directory: qa/ward-web-handout
+        run: python browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-web-handout-review
+          path: |
+            qa/ward-web-handout/candidate/
+            qa/ward-web-handout/proof/
+          if-no-files-found: error

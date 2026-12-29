@@ -1,0 +1,36 @@
+/* Interactive Handout links and fullscreen viewer; original paper and print remain intact. */
+@media screen{
+  article[data-ward-handout]{touch-action:manipulation}
+  article .ward-hymn-link{color:#17577d!important;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;font-weight:600;overflow-wrap:anywhere}
+  article .ward-hymn-link:focus-visible{outline:2px solid #185b80;outline-offset:3px;border-radius:2px}
+  #root button.ward-fullscreen-trigger{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid #b7c9d7;background:#f4f8fc;color:#183952;border-radius:8px;padding:9px 12px;white-space:normal;text-align:center;line-height:1.2;font-weight:700}
+  #root button.ward-fullscreen-trigger:before{content:"⛶";font-size:1.18em}
+  #root .preview-control-card>button.ward-fullscreen-trigger{width:100%;margin-top:8px}
+  html[data-ward-theme=dark] #root button.ward-fullscreen-trigger{background:#223e57;border-color:#7590aa;color:#edf7ff}
+  #root > main.wrap.preview:has(>article.sharedPaper[data-ward-handout])>.bar.heading.controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+  #root > main.wrap.preview:has(>article.sharedPaper[data-ward-handout])>.bar.heading.controls>span{min-width:0;overflow-wrap:anywhere}
+  .ward-fullscreen-handout{position:fixed;inset:0;margin:0;border:0;border-radius:0;padding:0;box-sizing:border-box;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;color:#edf7ff;background:#10283c;overflow:hidden;z-index:99999;color-scheme:dark}
+  .ward-fullscreen-handout[open]{display:flex;flex-flow:column}
+  .ward-fullscreen-handout::backdrop{background:#10283c}
+  .ward-fullscreen-toolbar{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));border-bottom:1px solid #45627a;flex:0 0 auto}
+  .ward-fullscreen-title{font:600 14px/1.2 system-ui;color:#edf7ff;min-width:0;flex:1}
+  .ward-fullscreen-toolbar button{min-width:44px;min-height:44px;padding:6px 9px;justify-content:center;background:#244661;color:#edf7ff!important;border:1px solid #7791a5;border-radius:8px;font-weight:700;font-size:14px}
+  .ward-fullscreen-toolbar button:disabled{opacity:.45;cursor:default}
+  .ward-fullscreen-toolbar .ward-fullscreen-close{background:#e5eef5;color:#10283c!important}
+  .ward-fullscreen-zoom-level{font:600 13px/1.3 system-ui;font-variant-numeric:tabular-nums;color:#edf7ff;white-space:nowrap}
+  .ward-fullscreen-stage{flex:1;min-height:0;min-width:0;overflow:auto;touch-action:none;overscroll-behavior:contain;position:relative;padding:0 0 max(12px,env(safe-area-inset-bottom))}
+  .ward-fullscreen-paper-size{position:relative;box-sizing:content-box;margin:12px auto;padding:0;overflow:visible}
+  .ward-fullscreen-stage article.ward-fullscreen-paper{position:absolute;top:0;left:0;transform-origin:top left;margin:0;background:white!important;color:#173651!important;border:1px solid #c5d2da;box-shadow:0 3px 15px #0005;box-sizing:border-box;color-scheme:light;border-radius:9px;padding:40px 48px 50px}
+  .ward-fullscreen-stage article.ward-fullscreen-paper .folio{box-sizing:border-box;inset:11px}
+  .ward-fullscreen-stage article.ward-fullscreen-paper .folio img{width:56px}
+  .ward-fullscreen-stage article.ward-fullscreen-paper :is(b,small,p,div,section,center,span){color:inherit}
+}
+@media screen and (max-width:450px){
+  #root > main.wrap.preview:has(>article.sharedPaper[data-ward-handout])>.bar.heading.controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #root > main.wrap.preview:has(>article.sharedPaper[data-ward-handout])>.bar.heading.controls>span{grid-column:1/-1}
+  #root > main.wrap.preview:has(>article.sharedPaper[data-ward-handout])>.bar.heading.controls>button{width:100%;min-width:0;font-size:13px}
+  .ward-fullscreen-title{flex-basis:100%}
+  .ward-fullscreen-toolbar{justify-content:flex-start}
+  .ward-fullscreen-toolbar .ward-fullscreen-close{margin-left:auto}
+}
+@media print{.ward-hymn-link{color:inherit!important;text-decoration:none!important;font-weight:inherit!important}.ward-fullscreen-trigger,.ward-fullscreen-handout{display:none!important}}
