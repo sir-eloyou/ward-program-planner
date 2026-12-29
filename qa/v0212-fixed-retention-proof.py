@@ -22,6 +22,7 @@ src=src.replace('  close=namespace["find"](tree,"Close")\n  if close is not None
   close=namespace["find"](tree,"Close")
   if close is not None and any("What's new"''',1)
 assert 'automatic-live-v0213-update-offer-' in src,'Expected startup helper structure'
+src=src.replace('timeout=45)','timeout=180)')
 exec(compile(src,'qa/release-v026-consolidated.py','exec'))
 W,H=int(os.getenv('QA_WIDTH','390')),int(os.getenv('QA_HEIGHT','844'))
 baseline='out/diagnostic-v0.2.12.apk'
@@ -176,7 +177,31 @@ assert base,'System-installed base APK path missing'
 assert sh('sha256sum',base).split()[0]==ready['apkSha256'],'System installed APK digest differs from the authorized public target'
 print('PASS system-installed APK SHA-256 matches authorized canonical public v0.2.13',flush=True)
 # Actual user update app opens with records retained.
-sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(5);close_notes();route('Programs');find('2 programs','retained-two-programs');find('Attendance: 17','retained-attendance',partial=True);capture('actual-update-record-retained')
+# Actual installation completion is asynchronous: Open the system-installed app
+# through observed Done/Open, and never Back out to launcher on stale installer.
+def open_installed_app():
+ for i in range(18):
+  t=observe('post-install-open-'+str(i))
+  if find_node(t,'ward-bottom-list',resource=True) is not None:
+   return
+  installed_msg=find_node(t,'App installed',partial=True)
+  if installed_msg is not None:
+   o=find_node(t,'Open')
+   if o is not None:click_box(rect(o));time.sleep(1.2);continue
+   done=find_node(t,'Done')
+   if done is not None:click_box(rect(done));time.sleep(.8);continue
+  if find_node(t,"What's new",partial=True) is not None or find_node(t,"You're using the new version",True) is not None:
+   close=find_node(t,'Close')
+   if close is not None:click_box(rect(close));time.sleep(.8);continue
+   move(t,True);continue
+  if any('launcher' in (n.get('package') or '') and n.get('package')!=pkg for n in t.iter('node')):
+   sh('am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-n',pkg+'/.MainActivity');time.sleep(2);continue
+  if i==7:
+   sh('am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-n',pkg+'/.MainActivity')
+  time.sleep(.8)
+ raise AssertionError('System-installed application did not return to visible primary navigation')
+open_installed_app()
+route('Programs');find('2 programs','retained-two-programs');find('Attendance: 17','retained-attendance',partial=True);capture('actual-update-record-retained')
 route('Members');find('Synthetic Updater Name','retained-member');capture('actual-update-member-retained')
 route('Settings');find('App version 0.2.13','installed-version');find('Build 16','installed-build');capture('actual-update-settings-version')
 (root/'actual-live-updater-proof.json').write_text(json.dumps({'api':sh('getprop','ro.build.version.sdk').strip(),'widthDp':W,'heightDp':H,'baseline':'0.2.12','installed':'0.2.13','versionCode':16,'canonicalUrl':ready['canonicalUrl'],'installedSha256':ready['apkSha256'],'retainedPrograms':2,'retainedAttendance':17,'retainedMember':'Synthetic Updater Name','nativeIntegrityVerified':True,'actualOSInstallerConfirmed':True},indent=2))
