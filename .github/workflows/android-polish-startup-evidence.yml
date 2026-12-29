@@ -1,4 +1,4 @@
-name: Android polish exact startup artifact evidence
+name: Android polish exact phone template artifact evidence
 on:
   push:
     branches: [qa/android-polish-evidence-52527396183]
@@ -13,7 +13,7 @@ jobs:
         with:
           run-id: 52527396183
           github-token: ${{ github.token }}
-          name: ward-ui-polish-device-landscapelarge844
+          name: ward-ui-polish-device-large390
           path: proof
       - run: |
           python -m pip install --disable-pip-version-check pillow==11.3.0
@@ -21,7 +21,7 @@ jobs:
           from pathlib import Path
           from PIL import Image
           import base64,io
-          for p in sorted(Path('proof').rglob('startup*.png'))[-3:]:
+          for p in sorted(Path('proof').rglob('verified-*.png')) + sorted(Path('proof').rglob('save-template-dark*.png'))[-3:]:
             print('FILE',p)
             im=Image.open(p).convert('RGB');im.thumbnail((1500,800))
             buf=io.BytesIO();im.save(buf,format='JPEG',quality=82)
