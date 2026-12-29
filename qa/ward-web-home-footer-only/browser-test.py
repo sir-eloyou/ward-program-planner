@@ -47,16 +47,28 @@ def sw_cache(p,rev):
 widths=[(320,740),(390,844),(768,1024),(844,390),(1366,900)]
 with sync_playwright() as pw:
  browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
+ # A separate actual candidate preview pass before the saved-data upgrade regression.
+ for width,height in [(390,844),(768,1024),(1366,900)]:
+  state['new']=True;ctx=browser.new_context(viewport={'width':width,'height':height},reduced_motion='reduce',service_workers='block')
+  ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith((ORIGIN,'data:','blob:')) else r.abort())
+  p=ctx.new_page();p.set_default_timeout(12000);p.goto(ORIGIN);ready(p,new);home(p);bounds(p)
+  p.screenshot(path=str(OUT/f'home-{width}-quick.png'),full_page=True);p.locator('#android-download').screenshot(path=str(OUT/f'home-footer-{width}-quick.png'))
+  p.get_by_role('button',name='Sacrament Meeting',exact=True).first.click();no_footer(p);p.get_by_label('Title',exact=True).fill('DEMO Sunday Program')
+  p.get_by_role('button',name='Back',exact=True).click();programs(p);expect(entry(p,'DEMO Sunday Program')).to_have_count(1)
+  p.screenshot(path=str(OUT/f'programs-{width}-quick.png'),full_page=True)
+  for section in ['Templates','Members','Settings']:
+   nav(p,section);no_footer(p)
+  nav(p,'Home');home(p);ctx.close();print('PASS actual preview',width,height,'Home footer and quick templates, Programs only card, other nav pages no footer')
  for width,height in widths:
   state['new']=False;ctx=browser.new_context(viewport={'width':width,'height':height},reduced_motion='reduce')
   ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith((ORIGIN,'data:','blob:')) else r.abort())
-  p=ctx.new_page();errors=[];p.on('pageerror',lambda err:errors.append(str(err)));p.goto(ORIGIN);ready(p,old)
+  p=ctx.new_page();p.set_default_timeout(12000);errors=[];p.on('pageerror',lambda err:errors.append(str(err)));p.goto(ORIGIN);ready(p,old)
   # Reproduce old layout and seed a program/member before the online upgrade.
   expect(p.get_by_role('heading',name='My programs',exact=True)).to_be_visible();expect(p.locator('#root footer')).to_have_count(0)
   nav(p,'Members');expect(p.locator('#root footer')).to_have_count(1)
   p.locator('[data-directory-input]').fill('Demo Alice Santos');p.locator('.directory-search').get_by_role('button',name='Save',exact=True).click();expect(p.locator('.directory-name').filter(has_text='Demo Alice Santos')).to_be_visible()
   nav(p,'Dashboard');p.get_by_role('button',name='Sacrament Meeting',exact=True).first.click()
-  p.get_by_label('Title',exact=True).fill('DEMO retained program');p.get_by_label('Attendance (actual headcount)',exact=True).fill('10')
+  p.get_by_label('Title',exact=True).fill('DEMO retained program');p.locator('.attendance-field input').fill('10')
   pr=p.get_by_role('combobox',name='Presiding',exact=True);pr.click();p.locator('.wp-member-results').get_by_role('option',name='Demo Alice Santos',exact=True).click()
   p.get_by_role('button',name='Back',exact=True).click();expect(entry(p,'DEMO retained program')).to_have_count(1);sw_cache(p,old)
   # Online refresh switches to tested candidate; prior IndexedDB data is retained.
@@ -76,7 +88,7 @@ with sync_playwright() as pw:
   entry(p,'DEMO retained program').locator('.wp-more').click();p.locator('.wp-menu').get_by_role('button',name='Archive',exact=True).click()
   p.get_by_role('button',name='Archived',exact=True).click();expect(entry(p,'DEMO retained program')).to_have_count(1);no_footer(p)
   entry(p,'DEMO retained program').locator('.wp-more').click();p.locator('.wp-menu').get_by_role('button',name='Restore',exact=True).click();p.get_by_role('button',name='Upcoming',exact=True).click()
-  open_entry(p,'DEMO retained program');expect(p.get_by_label('Attendance (actual headcount)',exact=True)).to_have_value('10')
+  open_entry(p,'DEMO retained program');expect(p.locator('.attendance-field input')).to_have_value('10')
   expect(p.get_by_role('combobox',name='Presiding',exact=True)).to_have_value('Demo Alice Santos')
   p.get_by_role('button',name='Preview & print',exact=True).click();no_footer(p)
   p.emulate_media(media='print');no_footer(p);p.emulate_media(media='screen')
@@ -99,7 +111,7 @@ with sync_playwright() as pw:
   ctx.set_offline(True);p.reload(wait_until='domcontentloaded');ready(p,new);home(p)
   expect(p.locator('[data-apk-download-count] strong')).to_contain_text('last known')
   nav(p,'Programs');programs(p);expect(entry(p,'DEMO retained program')).to_have_count(1);expect(entry(p,'DEMO new from Programs')).to_have_count(1);expect(entry(p,'DEMO new from Home')).to_have_count(1)
-  open_entry(p,'DEMO retained program');expect(p.get_by_label('Attendance (actual headcount)',exact=True)).to_have_value('10')
+  open_entry(p,'DEMO retained program');expect(p.locator('.attendance-field input')).to_have_value('10')
   p.get_by_role('button',name='Back',exact=True).click();programs(p)
   ctx.set_offline(False);nav(p,'Home');home(p);bounds(p);assert not errors,errors
   ctx.close();print('PASS',width,height,'Home only footer, Home templates/no My Programs, Programs list/grid/calendar/search/status/archive, saved program & member & attendance, create/back, preview/print/conduct, online update & offline')
