@@ -2,6 +2,8 @@
 from pathlib import Path
 import os,time,re,hashlib
 src=Path('qa/release-v026-consolidated.py').read_text().split('def cy(rect):')[0]
+# Real network from startup, unlike the normal offline program-browser fixtures.
+src=src.replace('sh("svc","wifi","disable");sh("svc","data","disable");sh("cmd","connectivity","airplane-mode","enable")','sh("cmd","connectivity","airplane-mode","disable");sh("svc","wifi","enable");sh("svc","data","enable")')
 exec(compile(src,'qa/release-v026-consolidated.py','exec'))
 W,H=390,844
 baseline='out/baseline-v0.2.11.apk'
@@ -47,6 +49,8 @@ def route(name):
   if target is not None:click_box(rect(target));return
   menu=find_node(t,'Navigation menu')
   if menu is not None:click_box(rect(menu));tapv(name,'destination-'+name,scrollable=False);return
+  later=find_node(t,'Later')
+  if later is not None and find_node(t,'Update available',True) is not None:click_box(rect(later));continue
   back=find_node(t,'Back')
   if back is not None:click_box(rect(back));continue
   if any(n.get('resource-id')=='com.android.systemui:id/quick_settings_panel' for n in t.iter('node')):sh('cmd','statusbar','collapse');continue
@@ -64,6 +68,16 @@ def dismiss_keyboard():
  if any('inputmethod' in (n.get('package') or '') for n in t.iter('node')):sh('input','keyevent','4');time.sleep(.5)
 start_home(baseline,W,H,1.0)
 close_notes()
+# Allow real startup update check/modal; dismiss only the observed optional offer.
+for i in range(8):
+ t=observe('startup-online-offer-'+str(i))
+ later=find_node(t,'Later')
+ if later is not None and find_node(t,'Update available',True) is not None:
+  click_box(rect(later));break
+ if find_node(t,'Navigation menu') is not None and i>=3:break
+ time.sleep(.6)
+print('Emulator network:',sh('settings','get','global','airplane_mode_on').strip(),sh('settings','get','global','http_proxy').strip(),flush=True)
+print('Active network evidence', '\n'.join(x for x in sh('dumpsys','connectivity').splitlines() if 'Active default network' in x or 'VALIDATED' in x)[:1000],flush=True)
 assert 'versionName=0.2.11' in sh('dumpsys','package',pkg)
 assert re.search(r'versionCode=14\b',sh('dumpsys','package',pkg))
 # Create only synthetic data, inside the old public app, before real update.
@@ -81,8 +95,7 @@ for i in range(3):
  except AssertionError:
   if i==2:raise
   time.sleep(5)
-t=observe('actual-live-update-metadata');assert find_node(t,'0.2.12',True) is not None,'Expected live public version 0.2.12 offer'
-capture('actual-user-update-offer');tapv('Update now','click-real-update',scrollable=False)
+find('0.2.12','actual-live-update-metadata',partial=True,forward=False);capture('actual-user-update-offer');tapv('Update now','click-real-update')
 # No adb sideload, cache injection, permission grant or transport substitutes.
 # The only update bytes used by the installed app come from the public release.
 integrity="The APK could not be verified. Do not install it."
