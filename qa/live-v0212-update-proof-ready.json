@@ -2,5 +2,6 @@
   "versionName": "0.2.13",
   "versionCode": 16,
   "canonicalUrl": "https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.13-rn-preview.1/Ward-Planner-React-Native.apk",
-  "apkSha256": "f73d9a04e7271e3c0d45190fcd57ef775dea1a7be9eb6037193b6766dfb70909"
+  "apkSha256": "f73d9a04e7271e3c0d45190fcd57ef775dea1a7be9eb6037193b6766dfb70909",
+  "qaAttempt": 2
 }
