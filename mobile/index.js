@@ -2543,6 +2543,7 @@ function App() {
     [navigation,setNavigation]=useState(null),[keyboardVisible,setKeyboardVisible]=useState(false);
   const deviceScheme=typeof useColorScheme==="function"?useColorScheme():"light";
   const resolvedAppearance=resolveAppearance(appearance,deviceScheme);
+  const bootLoading=!error&&!fontError&&(!ready||!data);
   const tourStepRef=useRef(null);tourStepRef.current=tourStep;
   const tourOfferRef=useRef(false);tourOfferRef.current=tourOffer;
   const markTourSeen=()=>{
@@ -2594,10 +2595,10 @@ function App() {
   return (
     <SafeAreaProvider>
       <LiveLayout.Provider value={{mode:liveMode,setMode:setLiveMode}}>
-      <ThemeContext.Provider value={{preference:appearance,resolved:resolvedAppearance,paint:!tourOffer&&tourStep===null&&!liveMode&&resolvedAppearance==="dark",setPreference:setAppearance}}>
-      <SafeAreaView style={{flex:1,backgroundColor:tourOffer||(!ready&&!error&&!fontError)?navy:liveMode==="night"?"#102d44":paper}}>
+      <ThemeContext.Provider value={{preference:appearance,resolved:resolvedAppearance,paint:!bootLoading&&!tourOffer&&tourStep===null&&!liveMode&&resolvedAppearance==="dark",setPreference:setAppearance}}>
+      <SafeAreaView style={{flex:1,backgroundColor:tourOffer||bootLoading?navy:liveMode==="night"?"#102d44":paper}}>
         <HymnOverlayProvider>
-        <StatusBar barStyle={tourOffer||!ready||liveMode==="night"||(tourStep===null&&!liveMode&&resolvedAppearance==="dark")?"light-content":"dark-content"} />
+        <StatusBar backgroundColor={bootLoading||tourOffer?navy:liveMode==="night"?"#102d44":tourStep===null&&!liveMode&&resolvedAppearance==="dark"?appearancePalette.bg:"#ffffff"} barStyle={tourOffer||bootLoading||liveMode==="night"||(tourStep===null&&!liveMode&&resolvedAppearance==="dark")?"light-content":"dark-content"} />
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
@@ -2619,7 +2620,9 @@ function App() {
           </>}
           </UpdateProvider>
         ) : (
-          <ActivityIndicator />
+          <View testID="ward-boot-splash" accessible={false} importantForAccessibility="no-hide-descendants" style={{flex:1,justifyContent:"center",alignItems:"center",backgroundColor:navy}}>
+            <SvgXml xml={welcomeChapel} width={150} height={150}/>
+          </View>
         )}
         {prompt && (
           <Dialog close={() => resolve(null)}>
