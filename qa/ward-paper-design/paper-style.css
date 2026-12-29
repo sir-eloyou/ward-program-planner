@@ -72,3 +72,15 @@ article.ward-paper-modern,.ward-fullscreen-paper.ward-paper-modern{position:rela
  .ward-paper-modern .ward-paper-item{break-inside:avoid}
  .ward-paper-modern .folio{inset:2mm}
 }
+
+/* Prevent app-wide warning banners from leaking into the compact preview. */
+.ward-compact-picker .paper-live-choice strong{background:transparent!important;padding:0!important;margin:0!important;box-shadow:none!important;display:block!important}
+.ward-compact-picker{container-type:inline-size}
+@container (max-width:360px){.ward-compact-picker .paper-picker-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:260px){.ward-compact-picker .paper-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ward-compact-picker .paper-picker-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media screen and (min-width:900px) and (max-width:1049px){
+ #root .preview.preview-layout:has(.ward-compact-picker){grid-template-columns:minmax(250px,310px) minmax(0,1fr);align-items:start;gap:16px}
+ #root .preview.preview-layout:has(.ward-compact-picker) .preview-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #root .preview.preview-layout:has(.ward-compact-picker) .preview-toolbar>label.select,#root .preview.preview-layout:has(.ward-compact-picker) .preview-toolbar>.preview-design{grid-column:1/-1}
+}
+.ward-paper-modern .folio.frame-10:after{border:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 5'%3E%3Cpath d='M0 2.5Q12.5 .1 25 2.5T50 2.5' fill='none' stroke='%23b58a46' stroke-width='.8'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 5'%3E%3Cpath d='M0 2.5Q12.5 .1 25 2.5T50 2.5' fill='none' stroke='%23b58a46' stroke-width='.8'/%3E%3C/svg%3E");background-position:left top,left bottom;background-repeat:repeat-x;background-size:50px 5px}

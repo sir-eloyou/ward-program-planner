@@ -47,7 +47,7 @@ def pdfcheck(p,name,rows):
  return txt.count("\f")
 with sync_playwright() as pw:
  browser=pw.chromium.launch(headless=True,args=["--no-sandbox"])
- for w,h in [(390,844),(768,1024),(1366,900)]:
+ for w,h in [(390,844),(768,1024),(1024,768),(1366,900)]:
   c=context(browser,w,h);p=c.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)))
   initial(p);p.get_by_role("button",name="Sacrament Meeting",exact=True).first.click()
   p.get_by_label("Title",exact=True).fill("Synthetic paper preview")
@@ -59,6 +59,7 @@ with sync_playwright() as pw:
   paper=p.locator(".preview-layout article[data-ward-handout]")
   expect(paper).to_be_visible();expect(paper.locator(".paper-church-name")).to_have_text(church)
   expect(paper.locator(".paper-ward-name")).to_have_text("Sample Ward")
+  p.screenshot(path=str(OUT/f"default-A-{w}.png"),full_page=True)
   expect(paper.locator("a.ward-hymn-link").first).to_be_visible();bounds(p,paper)
   p.locator(".preview-layout .preview-design").click()
   picker=p.locator(".preview-layout .ward-compact-picker");expect(picker).to_be_visible()
@@ -67,6 +68,8 @@ with sync_playwright() as pw:
   expect(paper.locator(".paper-heading-2")).to_have_count(1)
   picker.get_by_role("tab",name="Border").click();expect(picker.locator(".paper-picker-grid button")).to_have_count(12)
   p.screenshot(path=str(OUT/f"picker-{w}.png"),full_page=True)
+  if w==1024:
+   p.evaluate("document.documentElement.setAttribute('data-ward-theme','dark')");p.screenshot(path=str(OUT/"picker-dark-tablet-landscape.png"),full_page=True);p.evaluate("document.documentElement.removeAttribute('data-ward-theme')")
   for frame in ["Heritage steps","Chapel arch","Gold ribbon","Living water","Woven corners"]:
    picker.get_by_role("button",name=frame,exact=False).click();bounds(p,paper)
   picker.get_by_role("tab",name="Icon").click();expect(picker.locator(".paper-picker-grid button")).to_have_count(12)
@@ -76,7 +79,14 @@ with sync_playwright() as pw:
   p.locator(".preview-layout .preview-design").click()
   p.screenshot(path=str(OUT/f"local-{w}.png"),full_page=True)
   # exact new payload from the real share action, never send publicly.
-  p.locator(".preview-layout .preview-share").click();p.get_by_role("button",name="Copy link",exact=True).click()
+  p.locator(".preview-layout .preview-share").click()
+  pdfbutton=p.locator("dialog.share").get_by_role("button",name="PDF",exact=True)
+  expect(pdfbutton).to_be_enabled(timeout=30000)
+  with p.expect_download() as dl:pdfbutton.click()
+  downloaded=dl.value;downloaded.save_as(str(OUT/f"share-download-{w}.pdf"))
+  pdftext=subprocess.run(["pdftotext",str(OUT/f"share-download-{w}.pdf"),"-"],check=True,capture_output=True,text=True).stdout
+  assert "Sample Ward" in pdftext and "The Church of Jesus Christ" in pdftext and "PRIVATE_NOTE_EXCLUDE" not in pdftext,pdftext
+  p.get_by_role("button",name="Copy link",exact=True).click()
   p.wait_for_function("async()=>((await navigator.clipboard.readText()).includes('#program-v1='))",timeout=30000)
   actual=p.evaluate("navigator.clipboard.readText()");data=json.loads(gzip.decompress(base64.urlsafe_b64decode(actual.split("#program-v1=")[1]+"===")))
   assert data["paperStyle"]=={"frame":11,"mark":11,"header":2,"columns":2},data["paperStyle"]
