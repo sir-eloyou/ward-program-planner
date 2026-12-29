@@ -51,7 +51,9 @@ def navigate(name):
   if target is not None:click_box(rect(target));break
   panel=matching(tree,'ward-native-menu-panel',resource=True)
   assert panel is not None,'Navigation menu panel not visible'
-  x,y,x2,y2=rect(panel);cx=(x+x2)//2;sh('input','swipe',str(cx),str(y2-20),str(cx),str(y+20),'350')
+  scroll_node=next((n for n in panel.iter('node') if n.get('scrollable')=='true' and visible(n)),None)
+  assert scroll_node is not None,'Actual navigation scroll view unavailable'
+  x,y,x2,y2=rect(scroll_node);cx=(x+x2)//2;inset=max(25,min(45,(y2-y)//8));sh('input','swipe',str(cx),str(y2-inset),str(cx),str(y+inset),'350')
  else:raise AssertionError('Cannot find destination '+name)
  time.sleep(.6)
 
@@ -116,11 +118,12 @@ choose_filter(1);check('0 programs','past-count');choose_filter(2);check('0 prog
 top_page();tree=hierarchy(capture('programs-without-members-shortcut-'+str(width)))
 assert matching(tree,'Members') is None,'Members shortcut must not be on Programs'
 navigate('Members');check('Member directory','members-page');check('Synthetic Member','saved-member');capture('members-dedicated-page-'+str(width))
+# Back navigation without active keyboard focus must go to Dashboard.
+top_page();sh('input','keyevent','4');time.sleep(.6);top_page();check('Ward Program Planner','back-dashboard-clean',scrollable=False)
+navigate('Members');check('Member directory','members-return')
 # Real directory add/search and cross-navigation: no program records changed.
 top_page();field=find('Search or add a name','add-member');click_box(rect(field));sh('input','text','QA%sNew%sMember');time.sleep(.5);sh('input','keyevent','4');time.sleep(.5);tapv('Save','save-member')
 check('QA New Member','member-saved');capture('members-added-'+str(width))
-top_page();sh('input','keyevent','4');time.sleep(.6)
-check('Ward Program Planner','back-dashboard',scrollable=False)
 navigate('Programs');check('24 programs','post-members-count')
 top_page();check('Attendance: 7','attendance-recorded',partial=True);check('Attendance: 0','attendance-zero',partial=True);check('Attendance: not recorded','attendance-unrecorded',partial=True);capture('attendance-strip-'+str(width))
 # Accessible card name includes title, date, status and attendance; the list
@@ -188,5 +191,6 @@ top_page();tapv('Today','today',scrollable=True);capture('calendar-today-'+str(w
 # Verify data persists after a normal app relaunch.
 sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(3)
 navigate('Members');check('QA New Member','persisted-member');check('Synthetic Member','persisted-existing-member');capture('persisted-members-'+str(width))
+top_page();sh('input','keyevent','4');time.sleep(.6);top_page();check('Ward Program Planner','back-dashboard-after-relaunch',scrollable=False)
 navigate('Programs');check('24 programs','persisted-count');capture('persisted-programs-'+str(width))
 print('PASS actual Android UI: imported 24 synthetic programs, all 4 pages, search across previous page, grid/list, action menu, full month agenda and relaunch persistence',width,scale,flush=True)
