@@ -1,0 +1,24 @@
+name: Inspect exact v0.2.14 signed review artifact metadata (read only)
+on:
+  push:
+    branches: [qa/v0214-signed-artifact-evidence]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-v0214-signed-review-candidate
+          path: exact
+          repository: sir-eloyou/ward-program-planner
+          run-id: 52582896164
+          github-token: ${{ github.token }}
+      - run: |
+          cd exact
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cat ward-planner-update.json
+          stat -c '%n %s bytes' *.apk *.aab ward-planner-update.json
