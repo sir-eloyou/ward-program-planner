@@ -72,12 +72,18 @@ route('Programs');updated_record=find('Attendance: 17','updated-record',partial=
 route('Members');find('Synthetic Retained Name','retained-member-after-upgrade');capture('upgrade-member-retained')
 route('Settings');find('App version 0.2.12','exact-version');find('Build 15','exact-build')
 capture('upgrade-version-settings')
-# New notification categories must remain off after upgrading real local data.
-for i in range(20):
+# New categories default off after upgrading. Restart the Settings route so
+# notification preferences above App updates are actually visible.
+route('Home');route('Settings')
+observed=set()
+for i in range(30):
  t=hierarchy(capture('upgrade-notification-preferences-'+str(i)))
- n=next((n for n in t.iter('node') if n.get('resource-id')=='ward-notification-upcoming' and visible(n)),None)
- if n is not None:
-  assert n.get('checked')=='false','New notifications must never opt-in existing users';capture('upgrade-notifications-off');break
+ for kind in ['upcoming','ongoing','suggestion','updates']:
+  n=next((n for n in t.iter('node') if n.get('resource-id')=='ward-notification-'+kind and visible(n)),None)
+  if n is not None:
+   assert n.get('checked')=='false','New notifications must never opt-in existing users'
+   observed.add(kind)
+ if len(observed)==4: capture('upgrade-notifications-off');break
  scroll()
-else:raise AssertionError('Notification category control not found in combined Settings')
+else:raise AssertionError('Actual combined notification preferences missing: '+str(observed))
 print('PASS real Android signed install -r 0.2.12→combined review preserved synthetic member and attendance; exact package version/build and app entry verified',W,H,flush=True)
