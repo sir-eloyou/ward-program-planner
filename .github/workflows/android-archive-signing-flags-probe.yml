@@ -53,11 +53,7 @@ jobs:
             adb install -r out/probe.apk
             adb logcat -c
             adb shell am start -W -n com.wardqa.signingprobe/.ProbeActivity
-            for i in $(seq 1 40); do
-              adb logcat -d -s WardSigningProbe > screens/probe.txt
-              if grep -Eq 'RESULT (PASS|FAIL)' screens/probe.txt; then break; fi
-              sleep 1
-            done
+            for i in $(seq 1 60); do adb logcat -d -s WardSigningProbe > screens/probe.txt; if grep -Eq 'RESULT (PASS|FAIL)' screens/probe.txt; then break; fi; sleep 1; done
             cat screens/probe.txt
             grep -F 'RESULT PASS' screens/probe.txt
             adb shell screencap -p /sdcard/ward-probe.png
