@@ -158,6 +158,11 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  if(tree.root.findAllByType("Pressable").some(x=>x.props.accessibilityLabel==="Offline QR (long)")){await tap("Offline QR (long)");assert.equal(tree.root.findByType("QRCode").props.value,offline);assert.equal(posts.length,2);}
  rejectUpload=false;await tap("Copy link");assert.match(clipboard,/#s[A-Za-z0-9_-]{22}$/);assert.notEqual(clipboard,first);assert.equal(posts.length,3);
  await tap("Close");
+ // New programs default to Reverent Classic; explicitly switch to the legacy layout for the existing legacy Conduct/night regression checks below.
+ await tap("Program design");
+ assert(tree.root.findAllByType("Pressable").some(x=>x.props.accessibilityLabel==="Reverent Classic"&&x.props.accessibilityState?.selected));
+ await tap("Original layout");await tap("Border");await tap("Original leaves");await tap("Icon");await tap("Original symbol");await tap("Columns");await tap("One column");
+ await tap("Program design");
  await tap("Back");await tap("Conduct");
  // Verify the toolbar's actual component grouping at common widths and
  // accessibility font scales; emulator evidence separately measures pixels.
@@ -239,4 +244,4 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  await act(async()=>tree.unmount());
  console.log("PASS native Copy link, Share link, QR uses cached secure URL, copy text, no silent long fallback, explicit offline copy, retry on new document; OS services mocked");
  }finally{global.fetch=originalFetch;}
-})().catch(e=>{console.error(e);process.exitCode=1;});
+})().catch(e=>{console.error(e);process.exit(1);});
