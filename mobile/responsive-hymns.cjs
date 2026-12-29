@@ -289,7 +289,7 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  tap("Paper size · Letter");tap("A4");
  const half=()=>tree.root.findAllByType("Switch").find(n=>n.props.testID==="ward-preview-half");
  assert.equal(half().props.value,false);act(()=>half().props.onValueChange(true));assert.equal(half().props.value,true);act(()=>half().props.onValueChange(false));
- tap("Program design");assert.ok(allText().includes("Border"));assert.ok(allText().includes("Decorative symbol"));tap("Program design");
+ tap("Program design");for(const tab of ["Header","Border","Icon","Columns"])assert.ok(allText().includes(tab));tap("Border");assert.ok(allText().includes("Woven corners"));tap("Icon");assert.ok(allText().includes("Peace dove"));tap("Program design");
 
  assert.equal(pickNode("ward-workspace-tabs").findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Preview").props.accessibilityState.selected,true);
  tap("Script");assert.equal(pickNode("ward-preview-format-tabs").findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Script").props.accessibilityState.selected,true);
