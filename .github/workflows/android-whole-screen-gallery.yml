@@ -1,0 +1,53 @@
+name: Ward Planner exact Android whole design gallery (no publish)
+on:
+  push:
+    branches: [qa/android-whole-screen-gallery]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gallery:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 390, height: 844, scale: 1.0, id: phone390}
+          - {width: 768, height: 1024, scale: 1.0, id: tablet768}
+          - {width: 1024, height: 768, scale: 1.0, id: tablet1024landscape}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+      QA_SCALE: ${{ matrix.scale }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-members-page-review-apk
+          path: out
+          github-token: ${{ github.token }}
+          run-id: 52462528021
+      - run: |
+          cd out && sha256sum -c SHA256SUMS.txt && cd ..
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0' 'opencv-python-headless==4.12.0.88'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            python qa/android-whole-screen-gallery.py || (adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-whole-gallery-${{ matrix.id }}
+          path: |
+            screens/gallery-*.png
+            screens/blocked-*.png
+            screens/android-crash-log.txt
+
