@@ -1,19 +1,15 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.13",
-  "versionCode": 16,
+  "versionName": "0.2.14",
+  "versionCode": 17,
   "notes": {
     "en": [
-      "Clean gold chapel on navy at launch, including older Android, without a white placeholder.",
-      "Optional Android notifications and notification center for programs and update alerts. Private details stay off the lock screen.",
-      "Saved template cards with Use, Rename and confirmed Delete.",
-      "Readable template-name inputs, spaced status filters and safer update retry. Existing local data stays on your device."
+      "Fixed secure in-app APK certificate verification on Android 9 and Android 10.",
+      "APK checksum, package, version and signing-certificate checks remain strict. Existing local data stays on your device."
     ],
     "tl": [
-      "Malinis na gold chapel sa navy sa pagbukas, pati lumang Android, walang white placeholder.",
-      "Opsyonal na Android notifications at notification center para sa programa at update. Walang pribadong detalye sa lock screen.",
-      "Saved template cards na may Use, Rename at kumpirmadong Delete.",
-      "Malinaw na template name, maayos na status filters at mas ligtas na update retry. Mananatili sa device ang naka-save na data."
+      "Naayos ang ligtas na APK certificate verification sa in-app update para sa Android 9 at Android 10.",
+      "Mahigpit pa rin ang checksum, package, version at signing-certificate checks. Mananatili sa device ang iyong naka-save na data."
     ]
   }
 }
