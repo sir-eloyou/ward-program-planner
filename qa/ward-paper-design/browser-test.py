@@ -70,7 +70,14 @@ with sync_playwright() as pw:
   picker.get_by_role("tab",name="Border").click();expect(picker.locator(".paper-picker-grid button")).to_have_count(12)
   p.screenshot(path=str(OUT/f"picker-{w}.png"),full_page=True)
   if w==1024:
-   p.evaluate("document.documentElement.setAttribute('data-ward-theme','dark')");p.screenshot(path=str(OUT/"picker-dark-tablet-landscape.png"),full_page=True);p.evaluate("document.documentElement.removeAttribute('data-ward-theme')")
+   p.evaluate("document.documentElement.setAttribute('data-ward-theme','dark')")
+   expect(paper.locator(".paper-heading")).to_have_css("background-color","rgb(255, 254, 250)")
+   expect(paper.locator(".paper-actual-title")).to_have_css("color","rgb(23, 54, 81)")
+   expect(picker.locator(".paper-picker-grid button").first).to_have_css("background-color","rgb(246, 250, 249)")
+   expect(picker.locator(".paper-picker-grid button").first).to_have_css("color","rgb(23, 54, 81)")
+   expect(picker.get_by_role("tab",name="Border")).to_have_css("color","rgb(23, 54, 81)")
+   p.screenshot(path=str(OUT/"picker-dark-tablet-landscape.png"),full_page=True)
+   p.evaluate("document.documentElement.removeAttribute('data-ward-theme')")
   for frame in ["Heritage steps","Chapel arch","Gold ribbon","Living water","Woven corners"]:
    picker.get_by_role("button",name=frame,exact=False).click();bounds(p,paper)
   picker.get_by_role("tab",name="Icon").click();expect(picker.locator(".paper-picker-grid button")).to_have_count(12)

@@ -88,3 +88,22 @@ article.ward-paper-modern,.ward-fullscreen-paper.ward-paper-modern{position:rela
 @media print{
  #root article.ward-paper-modern header.paper-heading,article.ward-paper-modern header.paper-heading{display:block!important;visibility:visible!important;position:relative!important;background:transparent!important;box-shadow:none!important}
 }
+
+/* The existing app-wide Dark rules intentionally style global headers/buttons.
+   Paper remains light, and the picker uses explicitly paired foreground/background colors. */
+html[data-ward-theme=dark] #root article.ward-paper-modern header.paper-heading,
+html[data-ward-theme=dark] #root article.ward-paper-modern header.paper-heading *{background:transparent!important;color:#173651!important}
+html[data-ward-theme=dark] #root article.ward-paper-modern header.paper-heading{background:#fffefa!important}
+html[data-ward-theme=dark] #root article.ward-paper-modern header.paper-heading :is(.paper-date-meta,.paper-stake-name,small){color:#52697a!important}
+html[data-ward-theme=dark] #root article.ward-paper-modern header.paper-heading .attendance-output{color:#173651!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-live-choice{background:#e6eff1!important;color:#173651!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-live-choice :is(b,strong){color:#173651!important;background:transparent!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-live-choice small{color:#52697a!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-picker-tabs button{background:#203549!important;color:#edf4f6!important;border-color:#698299!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-picker-tabs button[aria-selected=true]{background:#aed0c6!important;color:#173651!important;border-color:#aed0c6!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-picker-grid button{background:#f6faf9!important;color:#173651!important;border-color:#bdd1d3!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-picker-grid button span{color:#173651!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-picker-grid button[aria-pressed=true]{background:#cee6de!important;color:#173651!important;border-color:#75b8aa!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-picker-selected{color:#b5d8cf!important}
+html[data-ward-theme=dark] #root .ward-compact-picker .paper-selected-indicator{color:#286d74!important}
+@media print{html[data-ward-theme=dark] #root article.ward-paper-modern header.paper-heading{background:white!important;color:#173651!important}}
