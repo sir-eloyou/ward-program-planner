@@ -115,12 +115,12 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Skip for now"))await tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Got it"))await tap("Got it");
  const nav=()=>tree.root.findAllByType("Pressable").filter(x=>/^ward-bottom-(home|list|members|settings)$/.test(x.props.testID||""));
  const selectTab=async id=>{const button=nav().find(x=>x.props.testID==="ward-bottom-"+id);assert.ok(button);await act(async()=>button.props.onPress());};
- for(const [width,height,fontScale] of [[320,740,1],[390,844,1],[768,1024,1],[390,844,1.4]]){
+ for(const [width,height,fontScale] of [[320,740,1],[390,844,1],[768,1024,1],[1024,768,1],[768,1024,1.3],[390,844,1.4]]){
   dims={width,height,fontScale};await act(async()=>tree.update(React.createElement(App)));
   assert(tree.root.findByProps({testID:"ward-native-header-top"}));assert.equal(tree.root.findAllByProps({testID:"ward-menu-toggle"}).length,0);
   assert.deepEqual(nav().map(x=>x.props.accessibilityLabel),["Home","Programs","Members","Settings"]);
   assert.equal(nav().filter(x=>x.props.accessibilityState.selected).length,1);
-  for(const b of nav()){assert.equal(b.props.accessibilityRole,"tab");assert.ok(b.props.style({pressed:false}).minHeight>=48);}
+  for(const b of nav()){assert.equal(b.props.accessibilityRole,"tab");assert.ok(b.props.style({pressed:false}).minHeight>=(width>=700&&height>=560?66:60));}
   const head=tree.root.findByProps({testID:"ward-native-header-top"});
   const headerButtons=head.findAllByType("Pressable");assert.equal(headerButtons.length,2,"brand + globe only");
   assert.ok(headerButtons.some(x=>x.props.testID==="ward-header-language"));assert.ok(!headerButtons.some(x=>x.props.accessibilityLabel==="Settings"));

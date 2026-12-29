@@ -2050,7 +2050,7 @@ module.exports = function planner(runtime) {
                           `Prepare and conduct your meetings and activities.|Ihanda at pangasiwaan ang mga pulong at aktibidad.|Andama ug dumalaha ang mga miting ug kalihokan.`,
                         ),
                       }),
-                      !runtime.bottomNavigation&&n.jsxs(`button`, {
+                      n.jsxs(`button`, {
                         className: `primary`,
                         onClick: () => nt(`templates`),
                         children: [n.jsx(ni, {}), F(dt)],

@@ -148,7 +148,7 @@ function assertCentered(label){
 function assertChurchFocus(width,fontScale){
  const get=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);
  const hero=get("ward-home-hero"),copy=get("ward-hero-copy"),art=get("ward-hero-artwork"),text=get("ward-hero-text"),action=get("ward-hero-action");
- assert(hero&&copy&&art&&text&&!action,"Home welcome keeps full artwork without duplicate New program action");
+ assert(hero&&copy&&art&&text&&action,"Home welcome retains original Create Program CTA and full artwork");
  const stacked=width<680||fontScale>1.2||width>=1000||(width>=768&&width>viewport.height);
  assert.equal(hero.props.style.flexDirection,"column");
  assert.equal(hero.props.style.alignItems,"stretch");
@@ -172,6 +172,7 @@ function assertChurchFocus(width,fontScale){
  const titleStyle=flatStyle(title.props.style);
  assert.equal(titleStyle.includeFontPadding,true,"preserve Lora descenders");
  assert.ok(titleStyle.lineHeight>=titleStyle.fontSize*1.38,"safe title line height at accessibility text sizes");
+ assert.ok(action.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="New program"),"Home CTA preserved");
  assert.ok(!get("ward-compact-programs"),"Home must not contain My programs");
  assert.equal(tree.root.findAllByType("Pressable").filter(n=>n.props.accessibilityLabel==="View all templates").length,0);
 }
@@ -180,7 +181,7 @@ function assertChurchFocus(width,fontScale){
 viewport={width:320,height:740,fontScale:1.3};saved=undefined;
 act(()=>{tree=makeTree()});
 if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
-assertChurchFocus(320,1.3);
+assertChurchFocus(320,1.3);assertCentered("New program");
 tap("Language — English");tapModal("Bikol (Bicolano)");assertChurchFocus(320,1.3);assert.equal(JSON.parse(saved).ui,3);
 act(()=>tree.unmount());
 console.log("PASS edge-to-edge painted Church Focus at 320dp with large text and Bikol, exact crop dimensions");
@@ -215,7 +216,7 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  assert.deepEqual(footerLinkTargets,["mailto:angelobcaringal@gmail.com","https://github.com/sir-eloyou/ward-program-planner"]);
 
  tap("Home");
- assertChurchFocus(width,fontScale);
+ assertChurchFocus(width,fontScale);assertCentered("New program");
  for(const name of ["Sacrament Meeting","Fast & Testimony","Ward Activity","Devotional","Custom Program","Baptismal Service","Youth Activity","Relief Society","Elders Quorum","Primary","Fireside"])assert.ok(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel===name),name+" missing from Home");
  tap("Programs");
  assert.ok(!tree.root.findAllByType("View").some(n=>n.props.testID==="ward-attendance-summary"),"aggregate attendance panel must not render");

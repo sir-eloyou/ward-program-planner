@@ -74,9 +74,12 @@ def dismiss_notes():
 dismiss_notes()
 # Real Home has all eleven templates and no program browser or utility footer.
 top_page();tree=hierarchy(capture('home-primary-nav-'+str(width)))
-for dest in ['home','list','members','settings']:assert matching(tree,'ward-bottom-'+dest,resource=True) is not None,'Missing fixed bottom tab '+dest
+for dest in ['home','list','members','settings']:
+ tab=matching(tree,'ward-bottom-'+dest,resource=True);assert tab is not None,'Missing fixed bottom tab '+dest
+ x,y,x2,y2=rect(tab);assert x2-x>=96 and y2-y>=(132 if width>=700 and height>=560 else 120),('Bottom tab size',dest,rect(tab),width,height,scale)
 assert matching(tree,'Navigation menu') is None,'No hamburger on primary Home'
 assert matching(tree,'My programs') is None,'No program list on Home'
+cta=check('New program','home-create-cta');capture('home-create-cta-'+str(width));click_box(rect(cta));check('Quick start','home-cta-template-jump',forward=False)
 for name in ['Sacrament Meeting','Fast & Testimony','Ward Activity','Devotional','Custom Program','Baptismal Service','Youth Activity','Relief Society','Elders Quorum','Primary','Fireside']:
  top_page();check(name,'home-template-'+name)
 capture('home-all-templates-'+str(width))

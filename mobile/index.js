@@ -44,6 +44,7 @@ import { serializeDocument, offlineLink, secureProgramLink } from "./share-link"
 import { hourglassSvg } from "./countdown";
 import QR from "react-native-qrcode-svg";
 import { symbols, logo, original } from "./art";
+const {tabletScale,dp}=require("./responsive-scale.cjs");
 const {createAppearance,normalizeAppearance,resolveAppearance,color:appearanceColor,PALETTE:appearancePalette}=require("./appearance.cjs");
 const {ThemeContext,PaintScope,AppearancePanel,View,Text,Pressable,TextInput,ScrollView,SafeAreaView,Switch,ActivityIndicator}=createAppearance(React,{
   View:NativeView,Text:NativeText,Pressable:NativePressable,TextInput:NativeTextInput,ScrollView:NativeScrollView,
@@ -132,6 +133,7 @@ const askYes = (title) =>
     ]),
   );
 function Action({ label, onPress, disabled = false, outline = false, glyph, layout, selected }) {
+  const scale=tabletScale(usePlannerDimensions());
   return (
     <Pressable
       accessibilityRole="button"
@@ -141,7 +143,8 @@ function Action({ label, onPress, disabled = false, outline = false, glyph, layo
       onPress={onPress}
       style={({ pressed }) => [
         primary,
-        glyph && { flexDirection: "row", gap: 8 },
+        scale>1&&{minHeight:dp(48,scale),paddingHorizontal:dp(14,scale),paddingVertical:dp(10,scale)},
+        glyph && { flexDirection: "row", gap: dp(8,scale) },
         layout,
         pressed && { opacity: 0.82 },
         outline && {
@@ -152,9 +155,9 @@ function Action({ label, onPress, disabled = false, outline = false, glyph, layo
         disabled && { opacity: 0.45 },
       ]}
     >
-      {glyph && <View accessible={false} importantForAccessibility="no"><Glyph name={glyph} size={20} color={outline ? blue : "white"} /></View>}
+      {glyph && <View accessible={false} importantForAccessibility="no"><Glyph name={glyph} size={dp(20,scale)} color={outline ? blue : "white"} /></View>}
       <Text
-        style={[base, { color: outline ? ink : "white", fontFamily: "SourceSemibold", lineHeight:22, textAlign:"center", textAlignVertical:"center" }]}
+        style={[base, { color: outline ? ink : "white", fontFamily: "SourceSemibold", fontSize:dp(16,scale),lineHeight:dp(22,scale), textAlign:"center", textAlignVertical:"center" }]}
       >
         {label}
       </Text>
@@ -433,13 +436,14 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
  </UpdateContext.Provider>;
 }
 function Lang({ value, label, onSelect }) {
+  const scale=tabletScale(usePlannerDimensions());
   const [show, set] = useState(false),
     langs = ["English", "Tagalog", "Cebuano", "Bikol (Bicolano)"];
   return (
     <>
       <Pressable testID="ward-header-language" accessibilityLabel={label + " — " + langs[value]} accessibilityRole="button" accessibilityState={{expanded:show}} onPress={() => set(true)}
-        style={({pressed})=>({width:48,minHeight:48,flexShrink:0,alignItems:"center",justifyContent:"center",borderRadius:8,opacity:pressed ? .72 : 1})}>
-        <View accessible={false} importantForAccessibility="no-hide-descendants"><Glyph name="globe" size={24} color="white"/></View>
+        style={({pressed})=>({width:dp(48,scale),minHeight:dp(48,scale),flexShrink:0,alignItems:"center",justifyContent:"center",borderRadius:8,opacity:pressed ? .72 : 1})}>
+        <View accessible={false} importantForAccessibility="no-hide-descendants"><Glyph name="globe" size={dp(24,scale)} color="white"/></View>
       </Pressable>
       {show && (
         <Dialog close={() => set(false)} accessibilityLabel={label}>
@@ -476,6 +480,7 @@ const icon = (name) =>
   Object.assign((props) => <Glyph {...props} name={name} />, { glyph: name });
 function Input(p) { return p.list==='members'?<MemberNameInput {...p}/>:<BasicInput {...p}/>; }
 function BasicInput(p) {
+  const scale=tabletScale(usePlannerDimensions());
   const [, focus] = useState(false);
   const submitDirectory=useContext(Submit);
   const inputRef=useRef(null);
@@ -588,7 +593,8 @@ function BasicInput(p) {
           box,
           {
             padding: 10,
-            minHeight: area ? 104 : 48,
+            minHeight: dp(area ? 104 : 48,scale),
+            fontSize:dp(16,scale),
             textAlignVertical: area ? "top" : "center",
             borderRadius: 8,
           },
@@ -822,13 +828,13 @@ function Hero({ items }) {
   </View>;
 }
 function Tiles({ items }) {
-  const {width:w,fontScale} = usePlannerDimensions(),
+  const dims=usePlannerDimensions(),{width:w,fontScale}=dims,scale=tabletScale(dims),
     cols = fontScale > 1.45 && w < 450 ? 1 : w > 1000 ? 5 : w >= 720 ? 3 : 2;
   const [width, set] = useState(w - (w <= 360 ? 20 : 28));
   return (
     <View
       onLayout={(e) => set(e.nativeEvent.layout.width)}
-      style={[row, { gap: 12, alignItems: "stretch" }]}
+      style={[row, { gap: dp(12,scale), alignItems: "stretch" }]}
     >
       {items.map((x, i) => {
         const a = children(x.props.children),
@@ -845,17 +851,17 @@ function Tiles({ items }) {
               {
                 width: wide
                   ? "100%"
-                  : Math.floor((width - 12 * (cols - 1)) / cols),
-                minHeight: wide ? 92 : 104,
-                padding: w <= 360 ? 12 : 14,
+                  : Math.floor((width - dp(12,scale) * (cols - 1)) / cols),
+                minHeight: dp(wide ? 92 : 104,scale),
+                padding: dp(w <= 360 ? 12 : 14,scale),
                 flexDirection: wide ? "row" : "column",
                 alignItems: wide ? "center" : "flex-start",
-                gap: 13,
+                gap: dp(13,scale),
               },
             ]}
           >
-            {a[0]}
-            <Text style={[base, { fontFamily: "SourceSemibold", letterSpacing: -0.3 }]}>
+            <View style={scale>1?{transform:[{scale}]}:undefined}>{a[0]}</View>
+            <Text style={[base, { fontSize:dp(16,scale),fontFamily: "SourceSemibold", letterSpacing: -0.3 }]}>
               {textOf(a[1])}
             </Text>
             <View style={{ position: "absolute", top: 15, right: 12 }}>
@@ -1231,6 +1237,7 @@ function HymnOverlayProvider({children:content}){
 // The controlled text remains the authoritative program value; suggestions
 // never add records to the directory or change unrelated assignments.
 function MemberNameInput(p){
+  const scale=tabletScale(usePlannerDimensions());
   const overlay=useContext(HymnOverlay),night=useContext(Night);
   const anchor=useRef(null),input=useRef(null),id=useRef(Symbol("member-picker"));
   const blurTimer=useRef(null),revealTimer=useRef(null),[open,setOpen]=useState(false),latest=useRef(p);
@@ -1254,8 +1261,8 @@ function MemberNameInput(p){
   },[overlay]);
   const option=(name,selected=false)=> <Pressable key={name} testID={selected?"ward-member-selected":undefined}
     accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} onPress={()=>select(name)}
-    style={({pressed})=>({minHeight:48,paddingVertical:9,paddingHorizontal:8,borderBottomWidth:1,borderBottomColor:border,flexDirection:"row",alignItems:"center",gap:8,backgroundColor:pressed?"#edf3f7":selected?"#dceaf1":"white"})}>
-    <Text style={[base,{flex:1,minWidth:0,fontFamily:selected?"SourceSemibold":"Source"}]}>{name}</Text>
+    style={({pressed})=>({minHeight:dp(48,scale),paddingVertical:9,paddingHorizontal:8,borderBottomWidth:1,borderBottomColor:border,flexDirection:"row",alignItems:"center",gap:8,backgroundColor:pressed?"#edf3f7":selected?"#dceaf1":"white"})}>
+    <Text style={[base,{flex:1,minWidth:0,fontSize:dp(16,scale),fontFamily:selected?"SourceSemibold":"Source"}]}>{name}</Text>
     {selected&&<Glyph name="check" size={19} color={blue}/>}
   </Pressable>;
   useEffect(()=>{
@@ -1265,16 +1272,16 @@ function MemberNameInput(p){
       <Text style={[base,{fontSize:13,fontFamily:"SourceSemibold",color:"#526b7d",padding:7}]}>{labels.saved||"Saved members"}</Text>
       {matches.map(name=>option(name,name===value))}
       {matches.length===0&&<Text style={[base,{fontSize:14,color:"#526b7d",padding:8}]}>{labels.empty||"No matching saved names"}</Text>}
-      {value.trim()&&!matches.some(n=>n===value)&&<Pressable testID="ward-member-use-typed" accessibilityRole="button" accessibilityLabel={(labels.use||"Use as typed")+": "+value} onPress={()=>select(value)} style={{minHeight:48,padding:8,justifyContent:"center",borderTopWidth:1,borderTopColor:border}}>
+      {value.trim()&&!matches.some(n=>n===value)&&<Pressable testID="ward-member-use-typed" accessibilityRole="button" accessibilityLabel={(labels.use||"Use as typed")+": "+value} onPress={()=>select(value)} style={{minHeight:dp(48,scale),padding:8,justifyContent:"center",borderTopWidth:1,borderTopColor:border}}>
         <Text style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{(labels.use||"Use as typed")+": "+value}</Text>
       </Pressable>}
-      {value!==""&&<Pressable testID="ward-member-clear" accessibilityRole="button" accessibilityLabel={labels.clear||"Clear name"} onPress={()=>select("")} style={{minHeight:48,padding:8,justifyContent:"center",borderTopWidth:1,borderTopColor:border}}>
+      {value!==""&&<Pressable testID="ward-member-clear" accessibilityRole="button" accessibilityLabel={labels.clear||"Clear name"} onPress={()=>select("")} style={{minHeight:dp(48,scale),padding:8,justifyContent:"center",borderTopWidth:1,borderTopColor:border}}>
         <Text style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{labels.clear||"Clear name"}</Text>
       </Pressable>}
     </View>;
     overlay.show({id:id.current,anchor,content,night,dismiss:close,label:labels.suggestions||"Member suggestions",testID:"ward-member-suggestions"});
     return()=>overlay.clear(id.current)
-  },[overlay,open,value,night,people]);
+  },[overlay,open,value,night,people,scale]);
   const title=p["aria-label"]||p.caption||p.placeholder||labels.search||"Search or enter a name";
   return <View ref={anchor} collapsable={false} onLayout={()=>overlay?.refresh()} testID="ward-member-anchor"
     style={{flexGrow:1,flexShrink:1,minWidth:100,flexDirection:"row",alignItems:"center",borderRadius:8,borderWidth:1,borderColor:open?blue:border,backgroundColor:"white"}}>
@@ -1282,10 +1289,10 @@ function MemberNameInput(p){
       value={value} editable={!p.readOnly} maxLength={p.maxLength} autoCorrect={false}
       returnKeyType="done" onFocus={show} onBlur={()=>{clearTimeout(blurTimer.current);blurTimer.current=setTimeout(()=>{setOpen(false);overlay?.clear(id.current)},250);latest.current.onBlur?.()}}
       onChangeText={name=>{change(name);show()}} onSubmitEditing={()=>select(value)}
-      style={[base,{flex:1,minWidth:0,padding:10,minHeight:48,textAlignVertical:"center"}]}/>
+      style={[base,{flex:1,minWidth:0,padding:10,minHeight:dp(48,scale),fontSize:dp(16,scale),textAlignVertical:"center"}]}/>
     <Pressable testID="ward-member-toggle" accessibilityRole="button" accessibilityLabel={(labels.suggestions||"Member suggestions")+": "+title} accessibilityState={{expanded:open}}
-      disabled={!!p.readOnly} onPress={()=>{if(open)close();else{show();input.current?.focus?.()}}} style={{width:48,minHeight:48,alignItems:"center",justifyContent:"center",flexShrink:0}}>
-      <View style={{transform:[{rotate:open?"180deg":"0deg"}]}}><Glyph name="chevron-down" size={20} color={blue}/></View>
+      disabled={!!p.readOnly} onPress={()=>{if(open)close();else{show();input.current?.focus?.()}}} style={{width:dp(48,scale),minHeight:dp(48,scale),alignItems:"center",justifyContent:"center",flexShrink:0}}>
+      <View style={{transform:[{rotate:open?"180deg":"0deg"}]}}><Glyph name="chevron-down" size={dp(20,scale)} color={blue}/></View>
     </Pressable>
   </View>
 }
@@ -1317,7 +1324,7 @@ function HostContent(p) {
   const night = useContext(Night),
     {mode:liveMode}=useContext(LiveLayout),
     submit = useContext(Submit),
-    { width, fontScale = 1 } = usePlannerDimensions();
+    { width, height, fontScale = 1 } = usePlannerDimensions(),scale=tabletScale({width,height,fontScale});
   const items = children(raw),
     cls = c.split(" "),
     color = night ? "#f4f7fa" : ink,
@@ -1519,7 +1526,7 @@ function HostContent(p) {
           parent === "week" && { flexGrow:1,width:"100%",minWidth:0,minHeight:fontScale>1.25?100:84,alignSelf:"stretch",borderWidth:1,borderColor:p["aria-pressed"]?blue:border,backgroundColor:p["aria-pressed"]?"#e7f1fb":"white",paddingHorizontal:4 },
           parent === "desc" && {justifyContent:"flex-start",paddingHorizontal:0},
           c==="directory-name"&&{flexGrow:1,minWidth:0,justifyContent:"flex-start",borderWidth:0,paddingHorizontal:8},
-          c==="directory-name-action"&&{flexGrow:0,flexShrink:0,minWidth:48,minHeight:48,borderWidth:0,backgroundColor:"transparent",paddingHorizontal:10,paddingVertical:10},
+          c==="directory-name-action"&&{flexGrow:0,flexShrink:0,minWidth:dp(48,scale),minHeight:dp(48,scale),borderWidth:0,backgroundColor:"transparent",paddingHorizontal:10,paddingVertical:10},
           c==="directory-history-toggle"&&{width:"100%",justifyContent:"space-between",borderWidth:0,paddingHorizontal:6},
           c==="directory-history-entry"&&{width:"100%",justifyContent:"flex-start",borderWidth:1,borderColor:border},
           c === "hymnResult" && { flexDirection:"column",alignItems:"flex-start",borderWidth:1,borderColor:border,padding:12,marginVertical:2, width:"100%"},
@@ -1530,9 +1537,9 @@ function HostContent(p) {
             borderBottomWidth: 3,
             borderBottomColor: active ? gold : "transparent",
           },
-          solid && { paddingHorizontal: 12, minHeight: 48 },
+          solid && { paddingHorizontal: dp(12,scale), minHeight: dp(48,scale) },
           p["data-native-wide-cta"] && {minHeight:64,minWidth:192,paddingHorizontal:18,borderRadius:11},
-          ["compact-toolbar-action","workspace-tab","preview-format","preview-action"].includes(parent)&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:5},
+          ["compact-toolbar-action","workspace-tab","preview-format","preview-action"].includes(parent)&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:dp(fontScale>1.25?56:48,scale),paddingHorizontal:dp(5,scale)},
           parent==="workspace-back"&&{alignSelf:"flex-start",minHeight:48,paddingHorizontal:2,justifyContent:"flex-start"},
           parent==="workspace-conduct"&&{minHeight:48,minWidth:110,paddingHorizontal:10},
           parent==="workspace-tab"&&{backgroundColor:active?"#195176":"transparent",borderWidth:0},
@@ -1552,9 +1559,9 @@ function HostContent(p) {
           displayed,
           {
             ...txt,
-            fontSize: nav || linkStyle || parent === "tabs" ? 14 : 15,
+            fontSize: dp(nav || linkStyle || parent === "tabs" ? 14 : 15,scale),
             fontWeight: "600",
-            lineHeight:20,
+            lineHeight:dp(20,scale),
             textAlign: parent==="desc" || c==="hymnResult" || c==="event" ? "left":"center",
             textAlignVertical:"center",
             color: tone,
@@ -1643,10 +1650,10 @@ function HostContent(p) {
     c === "timer" && { justifyContent:"center",gap:6 },
     c === "attendance-overview" && { gap:6 },
     c === "results" && { gap:8 },
-    cls.includes("compact-directory")&&{minHeight:0,flexGrow:0,alignSelf:"stretch",gap:8,padding:12},
+    cls.includes("compact-directory")&&{minHeight:0,flexGrow:0,alignSelf:"stretch",gap:dp(8,scale),padding:dp(12,scale)},
     c==="directoryGrid"&&{flexDirection:"column",alignItems:"stretch",minHeight:0,flexGrow:0,gap:8},
     c==="directory-names"&&{minHeight:0,gap:4},
-    c==="directory-row"&&{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8,borderBottomColor:border,borderBottomWidth:1,minHeight:56,paddingVertical:4},
+    c==="directory-row"&&{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8,borderBottomColor:border,borderBottomWidth:1,minHeight:dp(56,scale),paddingVertical:dp(4,scale)},
     c==="directory-history"&&{minHeight:0,flexGrow:0,gap:4,paddingTop:4},
     c==="directory-history-list"&&{minHeight:0,gap:4},
     cls.includes("compact-hymn-picker")&&{overflow:"visible",zIndex:20,gap:8},
@@ -2499,17 +2506,17 @@ function TourScreen({locale,step,onNext,onBack,onFinish}){
 // editing and the guided-tour practice surface keep their own context controls.
 const bottomRoutes=["home","list","members","settings"];
 function BottomNavigation({entry}){
-  const {width,fontScale=1}=usePlannerDimensions();
+  const dims=usePlannerDimensions(),{width,fontScale=1}=dims,scale=tabletScale(dims);
   if(!entry||!bottomRoutes.includes(entry.route))return null;
-  return <View testID="ward-bottom-navigation" accessibilityRole="tablist" style={{flexDirection:"row",alignItems:"stretch",backgroundColor:"white",borderTopWidth:1,borderTopColor:border,paddingHorizontal:width<350?3:10,paddingVertical:4,gap:2}}>
+  return <View testID="ward-bottom-navigation" accessibilityRole="tablist" style={{flexDirection:"row",alignItems:"stretch",backgroundColor:"white",borderTopWidth:1,borderTopColor:border,paddingHorizontal:width<350?3:10,paddingVertical:dp(4,scale),gap:2}}>
     {bottomRoutes.map((route,i)=>{
       const selected=entry.route===route,label=entry.labels[i],name=["house","list","users","settings"][i];
       return <Pressable key={route} testID={"ward-bottom-"+route} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected}} onPress={()=>entry.select(route)}
-        style={({pressed})=>({flex:1,minWidth:0,minHeight:60,alignItems:"center",justifyContent:"center",gap:3,paddingVertical:3,paddingHorizontal:1,opacity:pressed ? .75 : 1})}>
-        <View style={{width:Math.min(52,width/4-8),minHeight:30,alignItems:"center",justifyContent:"center",backgroundColor:selected?"#dceaf1":"transparent",borderRadius:18}}>
-          <Glyph name={name} size={22} color={selected?blue:"#526b7d"}/>
+        style={({pressed})=>({flex:1,minWidth:0,minHeight:dp(60,scale),alignItems:"center",justifyContent:"center",gap:dp(3,scale),paddingVertical:3,paddingHorizontal:1,opacity:pressed ? .75 : 1})}>
+        <View style={{width:Math.min(dp(52,scale),width/4-8),minHeight:dp(30,scale),alignItems:"center",justifyContent:"center",backgroundColor:selected?"#dceaf1":"transparent",borderRadius:18}}>
+          <Glyph name={name} size={dp(22,scale)} color={selected?blue:"#526b7d"}/>
         </View>
-        <Text style={[base,{fontSize:fontScale>1.3?11:12,lineHeight:17,color:selected?blue:"#526b7d",fontFamily:selected?"SourceBold":"SourceSemibold",textAlign:"center",flexShrink:1}]}>{label}</Text>
+        <Text style={[base,{fontSize:dp(fontScale>1.3?11:12,scale),lineHeight:dp(17,scale),color:selected?blue:"#526b7d",fontFamily:selected?"SourceBold":"SourceSemibold",textAlign:"center",flexShrink:1}]}>{label}</Text>
       </Pressable>
     })}
   </View>

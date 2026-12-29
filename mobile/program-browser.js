@@ -15,6 +15,8 @@ module.exports = function createProgramBrowser(React, RN) {
     Glyph
   } = RN;
   const h=React.createElement;
+  const {tabletScale,dp}=require("./responsive-scale.cjs");
+  const useScale=()=>tabletScale(useWindowDimensions());
   const glyph=(name,size=18,color=blue)=>Glyph?h(Glyph,{name,size,color,accessible:false}):null;
   const {
     searchPrograms,
@@ -109,6 +111,7 @@ module.exports = function createProgramBrowser(React, RN) {
     style,
     accessibilityRole = "button"
   }) {
+    const scale=useScale();
     return /*#__PURE__*/React.createElement(Pressable, {
       testID: testID,
       accessibilityRole: accessibilityRole,
@@ -125,21 +128,21 @@ module.exports = function createProgramBrowser(React, RN) {
       style: ({
         pressed
       }) => [{
-        minHeight: 44,
-        minWidth: 44,
+        minHeight: dp(44,scale),
+        minWidth: dp(44,scale),
         borderRadius: 8,
         borderWidth: 1,
         borderColor: solid ? navy : edge,
         backgroundColor: disabled ? soft : solid ? navy : white,
-        paddingHorizontal: 8,
-        paddingVertical: 8,
+        paddingHorizontal: dp(8,scale),
+        paddingVertical: dp(8,scale),
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? .55 : pressed ? .72 : 1
       }, style]
     }, /*#__PURE__*/React.createElement(Text, {
       style: [strong, {
-        fontSize: 13,
+        fontSize: dp(13,scale),
         textAlign: "center",
         color: solid ? white : disabled ? muted : ink
       }]
@@ -200,37 +203,37 @@ module.exports = function createProgramBrowser(React, RN) {
     }, closeLabel))));
   }
   function ProgramCard({program,info,variant,locale,onOpen,onMenu,L}) {
-    const d=parseDay(program.day),grid=variant==="grid",agenda=variant==="agenda";
+    const scale=useScale(),d=parseDay(program.day),grid=variant==="grid",agenda=variant==="agenda";
     const month=d?monthName(d,locale).slice(0,3).toUpperCase():"—";
     const weekday=d?weekName(d,locale).slice(0,3).toUpperCase():"";
     // One date style across List and Grid; warm palette maps to deep-navy
     // amber accents using the existing native appearance mapper.
     const dateBadge=!agenda&&h(View,{testID:"ward-compact-date-badge",style:{
       backgroundColor:"#fff0d4",borderRadius:9,alignSelf:grid?"flex-start":"stretch",
-      minWidth:grid?58:56,paddingVertical:grid?5:8,paddingHorizontal:6,gap:grid?4:2,
+      minWidth:dp(grid?58:56,scale),paddingVertical:dp(grid?5:8,scale),paddingHorizontal:dp(6,scale),gap:grid?4:2,
       justifyContent:"center",alignItems:"center",flexDirection:grid?"row":"column",flexShrink:0}},
-      h(Text,{style:[strong,{fontSize:11,lineHeight:14,color:"#896523"}]},month),
-      h(Text,{testID:"ward-compact-date-day",style:[title,{fontSize:grid?17:25,lineHeight:grid?23:32,fontVariant:["tabular-nums"],color:ink,textAlign:"center"}]},d?.getDate()||"—"),
-      !grid&&!!weekday&&h(Text,{style:[strong,{fontSize:10,lineHeight:14,color:"#896523"}]},weekday));
+      h(Text,{style:[strong,{fontSize:dp(11,scale),lineHeight:dp(14,scale),color:"#896523"}]},month),
+      h(Text,{testID:"ward-compact-date-day",style:[title,{fontSize:dp(grid?17:25,scale),lineHeight:dp(grid?23:32,scale),fontVariant:["tabular-nums"],color:ink,textAlign:"center"}]},d?.getDate()||"—"),
+      !grid&&!!weekday&&h(Text,{style:[strong,{fontSize:dp(10,scale),lineHeight:dp(14,scale),color:"#896523"}]},weekday));
     const menuButton=h(Pressable,{testID:"ward-program-menu",accessibilityRole:"button",accessibilityLabel:L.menu+": "+info.title,onPress:onMenu,
-      style:({pressed})=>({minHeight:48,minWidth:48,borderRadius:8,backgroundColor:soft,alignItems:"center",justifyContent:"center",opacity:pressed ? .72 : 1})},
-      glyph("ellipsis-vertical",20,ink)||h(Text,{style:[strong,{fontSize:21,color:ink}]},"⋮"));
+      style:({pressed})=>({minHeight:dp(48,scale),minWidth:dp(48,scale),borderRadius:8,backgroundColor:soft,alignItems:"center",justifyContent:"center",opacity:pressed ? .72 : 1})},
+      glyph("ellipsis-vertical",dp(20,scale),ink)||h(Text,{style:[strong,{fontSize:21,color:ink}]},"⋮"));
     const timeLine=h(View,{style:{flexDirection:"row",alignItems:"center",gap:4,minWidth:0,flexShrink:1}},
-      glyph("clock",13,muted),h(Text,{style:[strong,{fontSize:12,color:muted}]},showTime(program.time)));
+      glyph("clock",dp(13,scale),muted),h(Text,{style:[strong,{fontSize:dp(12,scale),color:muted}]},showTime(program.time)));
     const attendance=h(View,{testID:"ward-program-attendance-strip",style:{
-      backgroundColor:soft,borderRadius:7,paddingHorizontal:7,paddingVertical:5,
+      backgroundColor:soft,borderRadius:7,paddingHorizontal:dp(7,scale),paddingVertical:dp(5,scale),
       flexDirection:"row",alignItems:"center",gap:5,minWidth:0,marginTop:grid?"auto":0}},
-      glyph("users",18,blue),
+      glyph("users",dp(18,scale),blue),
       h(Text,{style:[strong,{fontSize:12,color:muted,flex:1,minWidth:0}]},info.attendanceCount==null?(info.attendanceLabel||"Attendance")+" · "+(info.attendanceMissing||"Not recorded"):(info.attendanceLabel||"Attendance")),
-      h(Text,{testID:"ward-program-attendance-count",style:[strong,{fontSize:23,lineHeight:29,color:ink,textAlign:"right",fontVariant:["tabular-nums"],flexShrink:1}]},info.attendanceCount==null?"—":String(info.attendanceCount))
+      h(Text,{testID:"ward-program-attendance-count",style:[strong,{fontSize:dp(23,scale),lineHeight:dp(29,scale),color:ink,textAlign:"right",fontVariant:["tabular-nums"],flexShrink:1}]},info.attendanceCount==null?"—":String(info.attendanceCount))
     );
-    return h(View,{testID:"ward-compact-program-"+variant,style:[panel,{minWidth:0,minHeight:grid?164:98,padding:9,flex:1,
-      flexDirection:grid?"column":"row",alignItems:"stretch",gap:8}]},
+    return h(View,{testID:"ward-compact-program-"+variant,style:[panel,{minWidth:0,minHeight:dp(grid?164:98,scale),padding:dp(9,scale),flex:1,
+      flexDirection:grid?"column":"row",alignItems:"stretch",gap:dp(8,scale)}]},
       grid?h(View,{style:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:4}},dateBadge,menuButton):dateBadge,
       h(Pressable,{testID:"ward-program-open",accessibilityRole:"button",accessibilityLabel:[info.title,dateText(program.day,locale),showTime(program.time),info.status,info.attendance].join(". "),onPress:onOpen,
-        style:({pressed})=>({flex:1,minHeight:48,minWidth:0,gap:5,opacity:pressed ? .75 : 1,justifyContent:grid?"flex-start":"center"})},
+        style:({pressed})=>({flex:1,minHeight:dp(48,scale),minWidth:0,gap:dp(5,scale),opacity:pressed ? .75 : 1,justifyContent:grid?"flex-start":"center"})},
         agenda&&timeLine,
-        h(Text,{style:[strong,{fontSize:17,lineHeight:23}]},info.title),
+        h(Text,{style:[strong,{fontSize:dp(17,scale),lineHeight:dp(23,scale)}]},info.title),
         h(View,{style:{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5,minWidth:0}},
           h(Text,{style:[strong,{alignSelf:"flex-start",fontSize:12,color:info.draft?"#805018":"#22654b",backgroundColor:info.draft?"#fff0d4":"#dff0e7",paddingVertical:3,paddingHorizontal:7,borderRadius:10}]},info.status),
           !agenda&&timeLine),
@@ -263,11 +266,12 @@ module.exports = function createProgramBrowser(React, RN) {
     )));
   }
   function Segment({label,icon,selected,testID,onPress,expand,iconOnly=false,weight=1,compact=false}){
+    const scale=useScale();
     return h(Pressable,{testID,accessibilityRole:"button",accessibilityLabel:label,accessibilityState:{selected},onPress,
-      style:({pressed})=>({flex:expand?weight:undefined,flexShrink:iconOnly?0:1,minWidth:48,minHeight:48,borderRadius:7,paddingHorizontal:compact?4:7,paddingVertical:7,
+      style:({pressed})=>({flex:expand?weight:undefined,flexShrink:iconOnly?0:1,minWidth:dp(48,scale),minHeight:dp(48,scale),borderRadius:7,paddingHorizontal:dp(compact?4:7,scale),paddingVertical:dp(7,scale),
         borderWidth:1,borderColor:selected?edge:soft,
         backgroundColor:selected?white:soft,flexDirection:"row",flexWrap:"nowrap",alignContent:"center",alignItems:"center",justifyContent:"center",gap:4,opacity:pressed ? .72 : 1})},
-      icon&&glyph(icon,iconOnly?21:16,selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:compact?12:13,color:selected?blue:ink,textAlign:"center",flexShrink:1}]},label));
+      icon&&glyph(icon,dp(iconOnly?21:16,scale),selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:dp(compact?12:13,scale),color:selected?blue:ink,textAlign:"center",flexShrink:1}]},label));
   }
   function ProgramBrowser({
     programs,
@@ -280,7 +284,7 @@ module.exports = function createProgramBrowser(React, RN) {
     actions,
     filterLabels=[], onFilter, types=[], onAdd=()=>{}, membersPanel, headingLabel, membersLabel, membersOpen, onMembers, onNew, newLabel
   }) {
-    const L = labels(locale),
+    const scale=useScale(),L = labels(locale),
       {
         fontScale = 1, width: windowWidth
       } = useWindowDimensions(),
@@ -318,20 +322,20 @@ module.exports = function createProgramBrowser(React, RN) {
       }
     },h(View,{testID:"ward-program-list-toolbar",style:{width:"100%",flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}},
       h(View,{style:{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",gap:6}},
-        headingLabel&&h(Text,{accessibilityRole:"header",style:[title,{fontSize:22,lineHeight:29,flexShrink:1}]},headingLabel),
+        headingLabel&&h(Text,{accessibilityRole:"header",style:[title,{fontSize:dp(22,scale),lineHeight:dp(29,scale),flexShrink:1}]},headingLabel),
         !countInBar&&h(Text,{testID:"ward-program-count",accessibilityLabel:found.length+" "+(found.length===1?L.program:L.programs),accessibilityLiveRegion:"polite",
           style:[text,{fontSize:12,color:muted,flexShrink:0,backgroundColor:soft,borderRadius:6,paddingHorizontal:5,paddingVertical:3}]},countLong||!headingLabel?found.length+" "+(found.length===1?L.program:L.programs):String(found.length))
       ),
-      onNew&&h(Pressable,{testID:"ward-program-new",accessibilityRole:"button",accessibilityLabel:newLabel,onPress:onNew,style:({pressed})=>({minHeight:48,maxWidth:"48%",flexShrink:0,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,paddingHorizontal:9,paddingVertical:6,borderRadius:8,backgroundColor:blue,opacity:pressed ? .75 : 1})},glyph("plus",18,white),h(Text,{style:[strong,{color:white,fontSize:14,flexShrink:1,textAlign:"center"}]},newLabel)),
+      onNew&&h(Pressable,{testID:"ward-program-new",accessibilityRole:"button",accessibilityLabel:newLabel,onPress:onNew,style:({pressed})=>({minHeight:dp(48,scale),maxWidth:"48%",flexShrink:0,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,paddingHorizontal:9,paddingVertical:6,borderRadius:8,backgroundColor:blue,opacity:pressed ? .75 : 1})},glyph("plus",dp(18,scale),white),h(Text,{style:[strong,{color:white,fontSize:dp(14,scale),flexShrink:1,textAlign:"center"}]},newLabel)),
       onMembers&&h(View,{testID:"ward-program-list-actions",style:{flexShrink:0,maxWidth:"48%",minWidth:96}},
         h(Pressable,{accessibilityRole:"button",accessibilityLabel:membersLabel,accessibilityState:{selected:!!membersOpen},onPress:onMembers,
           style:({pressed})=>({minHeight:48,minWidth:96,borderWidth:1,borderColor:edge,borderRadius:8,backgroundColor:membersOpen?soft:white,paddingHorizontal:8,paddingVertical:6,flexDirection:"row",alignItems:"center",alignContent:"center",justifyContent:"center",flexWrap:"nowrap",gap:5,opacity:pressed ? .72 : 1})},
           glyph("users",19,blue),h(Text,{style:[strong,{fontSize:14,textAlign:"center",flexShrink:1}]},membersLabel))
       )
     ), h(View,{testID:"ward-program-toolbar",style:{gap:8}},
-      h(View,{style:[panel,{minWidth:0,minHeight:46,flexDirection:"row",alignItems:"center",paddingHorizontal:10,gap:6}]},
-        glyph("search",18,muted),
-        h(TextInput,{testID:"ward-program-search",accessibilityLabel:L.query,value:query,onChangeText:v=>{setQuery(v);setPage(1);},placeholder:L.query,placeholderTextColor:muted,autoCorrect:false,returnKeyType:"search",style:[text,{flex:1,minWidth:0,minHeight:46,paddingVertical:8}]}),
+      h(View,{style:[panel,{minWidth:0,minHeight:dp(46,scale),flexDirection:"row",alignItems:"center",paddingHorizontal:10,gap:6}]},
+        glyph("search",dp(18,scale),muted),
+        h(TextInput,{testID:"ward-program-search",accessibilityLabel:L.query,value:query,onChangeText:v=>{setQuery(v);setPage(1);},placeholder:L.query,placeholderTextColor:muted,autoCorrect:false,returnKeyType:"search",style:[text,{flex:1,minWidth:0,minHeight:dp(46,scale),paddingVertical:8,fontSize:dp(15,scale)}]}),
         !!query&&h(Action,{testID:"ward-program-search-clear",label:L.clear,onPress:()=>{setQuery("");setPage(1);},style:{borderWidth:0}},"×")
       ),
       h(View,{testID:"ward-program-one-bar",style:{width:"100%",flexDirection:"row",flexWrap:"nowrap",alignItems:"center",justifyContent:"flex-start",gap:5}},

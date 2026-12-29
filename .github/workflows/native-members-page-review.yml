@@ -41,6 +41,7 @@ jobs:
         run: |
           npm ci --legacy-peer-deps --include=dev --no-audit
           node prepare-assets.cjs
+          node responsive-scale.test.cjs
           node verify.cjs
           node web-scripts.cjs
           node update-check.test.cjs
@@ -99,6 +100,8 @@ jobs:
           - {width: 320, height: 740, scale: 1.3, id: large320}
           - {width: 390, height: 844, scale: 1.0, id: phone390}
           - {width: 768, height: 1024, scale: 1.0, id: tablet768}
+          - {width: 768, height: 1024, scale: 1.3, id: tablet768large}
+          - {width: 1024, height: 768, scale: 1.0, id: tablet1024landscape}
           - {width: 844, height: 390, scale: 1.0, id: landscape844}
           - {width: 1366, height: 900, scale: 1.0, id: landscape1366}
     env:
