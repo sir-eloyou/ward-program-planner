@@ -1,0 +1,63 @@
+name: Exact v0.2.14 Android retention retry — system launcher only (QA-only)
+on:
+  push:
+    branches: [qa/v0214-retention-launcher-retry-13]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 34, width: 390, height: 844, scale: 1.0, base: '0.2.13', id: api34-v0213-phone}
+          - {api: 35, width: 768, height: 1024, scale: 1.0, base: '0.2.13', id: api35-v0213-tablet}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+      QA_FONT: ${{ matrix.scale }}
+      QA_SCALE: ${{ matrix.scale }}
+      WARD_BASELINE_VERSION: ${{ matrix.base }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-v0214-signed-review-candidate
+          path: out
+          repository: sir-eloyou/ward-program-planner
+          run-id: 52582896164
+          github-token: ${{ github.token }}
+      - run: |
+          cd out && sha256sum -c SHA256SUMS.txt && cd ..
+          echo 'cbc2e81977776e287da7ef469d33a5d90ea7accc9588aa6166f68e998a4c9222  out/Ward-Planner-React-Native.apk' | sha256sum -c -
+          case "$WARD_BASELINE_VERSION" in
+            0.2.12) SHA=86a6fbbe1f80184643acf955b83cae311b0b42b516abe87fb198d679dac306d7 ;;
+            0.2.13) SHA=f73d9a04e7271e3c0d45190fcd57ef775dea1a7be9eb6037193b6766dfb70909 ;;
+            *) exit 1 ;;
+          esac
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/sir-eloyou/ward-program-planner/releases/download/v$WARD_BASELINE_VERSION-rn-preview.1/Ward-Planner-React-Native.apk" -o out/baseline.apk
+          echo "$SHA  out/baseline.apk" | sha256sum -c -
+          echo "WARD_LAUNCHER_BASELINE_SHA256=$SHA" >> "$GITHUB_ENV"
+          echo "WARD_LAUNCHER_CANDIDATE_SHA256=$(sha256sum out/Ward-Planner-React-Native.apk | cut -d ' ' -f1)" >> "$GITHUB_ENV"
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0' 'opencv-python-headless==4.12.0.88'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            python qa/v0214-upgrade-device.py || (adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-v0214-retention-${{ matrix.id }}
+          path: screens/
