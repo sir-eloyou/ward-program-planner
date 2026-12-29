@@ -2104,6 +2104,11 @@ module.exports = function planner(runtime) {
                     B===2&&mt(!0),
                     runtime.bottomNavigation&&n.jsx(`h2`,{children:F(`Saved templates|Mga naka-save na template|Mga gitipig nga template`)}),
                     t.templates.map((e, r) =>
+                      runtime.bottomNavigation&&runtime.SavedTemplateCard?n.jsx(runtime.SavedTemplateCard,{
+                        title:e.title,locale:t.ui,onUse:()=>ot(e),
+                        onRename:name=>{if(t.templates.includes(e)&&name.trim()){e.title=name.trim();P();}},
+                        onDelete:async()=>{if(await confirm(F(Ee[3])+`?`)){const i=t.templates.indexOf(e);if(i!==-1){t.templates.splice(i,1);P();}}},
+                      },r):
                       n.jsxs(
                         `div`,
                         {
