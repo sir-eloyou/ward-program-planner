@@ -1,0 +1,95 @@
+{
+  "checkedAt": "2026-12-29T07:47:13Z",
+  "assets": [
+    {
+      "id": 961945649,
+      "tag": "v0.2.11-rn-preview.1",
+      "name": "Ward-Planner-React-Native.apk",
+      "downloads": 12
+    },
+    {
+      "id": 961945650,
+      "tag": "v0.2.11-rn-preview.1",
+      "name": "Ward-Planner-v0.2.11.apk",
+      "downloads": 3
+    },
+    {
+      "id": 959814708,
+      "tag": "v0.2.10-rn-preview.1",
+      "name": "Ward-Planner-React-Native.apk",
+      "downloads": 5
+    },
+    {
+      "id": 959814715,
+      "tag": "v0.2.10-rn-preview.1",
+      "name": "Ward-Planner-v0.2.10.apk",
+      "downloads": 4
+    },
+    {
+      "id": 956229646,
+      "tag": "v0.2.9-rn-preview.1",
+      "name": "Ward-Planner-React-Native.apk",
+      "downloads": 46
+    },
+    {
+      "id": 956285042,
+      "tag": "v0.2.9-rn-preview.1",
+      "name": "Ward-Planner-v0.2.9.apk",
+      "downloads": 3
+    },
+    {
+      "id": 955652371,
+      "tag": "v0.2.8-rn-preview.1",
+      "name": "Ward-Planner-React-Native.apk",
+      "downloads": 26
+    },
+    {
+      "id": 955308973,
+      "tag": "v0.2.7-rn-preview.1",
+      "name": "Ward-Planner-React-Native.apk",
+      "downloads": 31
+    },
+    {
+      "id": 953097773,
+      "tag": "v0.2.6-rn-preview.1",
+      "name": "Ward-Planner-React-Native.apk",
+      "downloads": 12
+    },
+    {
+      "id": 952369459,
+      "tag": "v0.2.5-rn-preview.1",
+      "name": "Ward-Planner-React-Native.apk",
+      "downloads": 3
+    },
+    {
+      "id": 951486904,
+      "tag": "v0.2.4-rn-preview.1",
+      "name": "Ward-Planner-React-Native.apk",
+      "downloads": 5
+    },
+    {
+      "id": 950884588,
+      "tag": "v0.2.0-rn-preview.1",
+      "name": "Ward-Planner-React-Native.apk",
+      "downloads": 4
+    },
+    {
+      "id": 950522342,
+      "tag": "v0.1.1-preview.2",
+      "name": "app-arm64-v8a-release.apk",
+      "downloads": 8
+    },
+    {
+      "id": 950522350,
+      "tag": "v0.1.1-preview.2",
+      "name": "app-armeabi-v7a-release.apk",
+      "downloads": 2
+    },
+    {
+      "id": 950522343,
+      "tag": "v0.1.1-preview.2",
+      "name": "app-x86_64-release.apk",
+      "downloads": 2
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {extractAssets,createReader,extractCounts} from "./proof/api/apk-download-count.mjs";
+const root="https://github.com/sir-eloyou/ward-program-planner/releases/download/";
+const old="v0.2.11-rn-preview.1",next="v0.2.12-rn-preview.1",flutter="v0.1.1-preview.2";
+const digest="sha256:"+"a".repeat(64);
+const make=(tag,id,name,download_count,extra={})=>({id,name,download_count, browser_download_url:root+tag+"/"+name,state:"uploaded",size:500,digest,...extra});
+const release=(tag,assets,extra={})=>({tag_name:tag,published_at:"2026-12-29T00:00:00Z",draft:false,assets,...extra});
+const primary=(tag,id,downloads)=>make(tag,id,"Ward-Planner-React-Native.apk",downloads);
+const a=primary(old,101,50),alias=make(old,102,"Ward-Planner-v0.2.11.apk",7),nextApk=primary(next,201,2),f=make(flutter,301,"app-arm64-v8a-release.apk",6);
+const first=[release(old,[a,alias,make(old,112,"mirror.apk",100),make(old,113,"app-release.aab",999),make(old,114,"SHA256SUMS.txt",99)]),release("v0.1.0-preview.1",[make("v0.1.0-preview.1",115,"Ward-Program-Planner-test.apk",9)]),release(old,[primary(old,116,999)],{draft:true})];
+const second=[release(next,[nextApk]),release(flutter,[f]),first[0]];
+assert.deepEqual(extractCounts([...first,...second]),[{tag:old,downloads:57},{tag:next,downloads:2},{tag:flutter,downloads:6}]);
+assert.deepEqual(extractAssets([release(old,[a,{...alias,digest:"sha256:"+"b".repeat(64)}])]).map(x=>x.downloads),[50]);
+assert.equal(extractAssets([release(old,[{...a,download_count:-1},alias])]).length,0);
+assert.equal(extractAssets([release(old,[a,{...alias,id:a.id}])]).length,1);
+let clock=100_000,phase=0,calls=0;
+const seed={checkedAt:"2026-12-28T00:00:00Z",assets:[]};
+const response=(data,link="")=>({ok:true,headers:{get:()=>link},json:async()=>data});
+const fetcher=async url=>{
+ calls++;const page=Number(new URL(url).searchParams.get("page"));
+ if(phase===2||phase===5||phase===6&&page===2)return {ok:false};
+ if(phase===0)return response(first);
+ if(phase===4)return response([release(old,[primary(old,101,1)])]); // loss/reset
+ if(page===1)return response([...first],'<https://api.github.com/repositories/123/releases?per_page=100&page=2>; rel="next"');
+ if(phase===1)return response(second);
+ if(phase===3||phase===6)return response([release(next,[primary(next,201,11)]),release(flutter,[f])]);
+ throw Error("unexpected page");
+};
+const reader=createReader(fetcher,()=>clock,seed);
+const [x,y]=await Promise.all([reader(),reader()]);assert.equal(x.totalDownloads,57);assert.equal(y.totalDownloads,57);assert.equal(calls,1);
+phase=1;assert.equal((await reader()).totalDownloads,57);clock+=601_000;const paged=await reader();assert.equal(paged.totalDownloads,65);assert.equal(paged.counts.length,3);
+phase=2;clock+=601_000;const stale=await reader();assert.equal(stale.status,"stale");assert.equal(stale.totalDownloads,65);const c=calls;assert.equal((await reader()).totalDownloads,65);assert.equal(calls,c);
+phase=3;clock+=61_000;const updated=await reader();assert.equal(updated.totalDownloads,74);assert.equal(updated.status,"ok");
+phase=4;clock+=601_000;const lower=await reader();assert.equal(lower.totalDownloads,74);assert.equal(lower.status,"stale");assert.equal(lower.retainedAssets,4);
+phase=5;clock+=86_400_000;assert.equal((await reader()).totalDownloads,74);
+phase=6;clock+=61_000;const partial=await reader();assert.equal(partial.totalDownloads,74);assert.equal(partial.status,"stale");
+const cold=createReader(async()=>{throw Error("network")},()=>clock);
+assert.equal((await cold()).totalDownloads,166);assert.equal((await cold()).status,"stale");
+const malicious=createReader(async()=>response(first,'<https://evil.invalid/releases?per_page=100&page=2>; rel="next"'),()=>clock,seed);assert.equal((await malicious()).status,"unavailable");
+const raw=process.argv[2];if(raw){const releases=JSON.parse(fs.readFileSync(raw));const observed=extractAssets(releases);assert.equal(observed.reduce((n,a)=>n+a.downloads,0),166);assert.equal(observed.length,15);console.log("Verified production public snapshot",166,"downloads",observed.length,"official assets");}
+console.log("PASS cumulative increments, release paging, deduplication, official alias/ABI filtering, cold seed, failures, retained deleted assets, concurrency, cache and pagination trust");

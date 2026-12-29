@@ -1,0 +1,47 @@
+name: Ward Planner cumulative public APK count review (no publish)
+on:
+  push:
+    branches: ['review/web-member-name-picker-20261229']
+    paths:
+      - 'qa/ward-cumulative-downloads/**'
+      - '.github/workflows/ward-cumulative-downloads-review.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore the exact verified combined proposal and build cumulative overlay
+        working-directory: qa/ward-cumulative-downloads
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18119169908/zip" -o picker.zip
+          echo "975176eb33775ccde05771d838cf798ddf234be9ef1c8134b638b4c22b023d1a  picker.zip" | sha256sum -c
+          unzip -q picker.zip 'picker/*'
+          python patch.py picker proof
+          node --check proof/api/apk-download-count.mjs
+          node --check "picker/assets/$(grep -o 'apk-download-counter-[a-f0-9]*.js' picker/index.html)"
+          node --check picker/sw.js
+          node api-test.mjs
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Actual review app browser and offline transitions
+        working-directory: qa/ward-cumulative-downloads
+        run: python browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-web-cumulative-downloads-review
+          path: |
+            qa/ward-cumulative-downloads/proof/
+            qa/ward-cumulative-downloads/picker/
+          if-no-files-found: error
