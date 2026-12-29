@@ -107,6 +107,8 @@ for i in range(170):
  if find_node(t,"Couldn't check",True) is not None or find_node(t,"Download failed",True) is not None:
   print('Observed network status (continuing to verify)',flush=True)
  n=find_node(t,'Allow installation')
+ if n is None and not allowed and find_node(t,'Android requires permission to install updates',True) is not None:
+  move(t,True);continue
  if n is not None and not allowed:
   capture('verified-download-allow-installation');print('Native verified APK reached standard install-permission flow',flush=True)
   click_box(rect(n));time.sleep(1);allowed=True
@@ -119,7 +121,8 @@ for i in range(170):
    time.sleep(.5)
   else:raise AssertionError('Could not observe actual Android installation permission toggle')
   sh('input','keyevent','4');time.sleep(2);continue
- install=find_node(t,'Update') or find_node(t,'Install')
+ install=find_node(t,'Update')
+ if install is None:install=find_node(t,'Install')
  if install is not None and any('packageinstaller' in (n.get('package') or '') or 'permissioncontroller' in (n.get('package') or '') for n in t.iter('node')):
   capture('actual-system-package-installer-confirmation');print('PASS actual system Package Installer confirmation after native public download verification',flush=True)
   click_box(rect(install));break
