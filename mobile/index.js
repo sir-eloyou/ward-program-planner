@@ -2140,7 +2140,7 @@ function Paper({ children, program, modern=false }) {
           borderRightWidth: frame === 6 || frame===9 ? 0 : 1,
           paddingHorizontal: modern?Math.max(19,frame>6?24:19):14,
           paddingVertical: modern?28:22,
-          backgroundColor: modern?"#fffefa":night ? "#192c3d" : "white",
+          backgroundColor: modern?"white":night ? "#192c3d" : "white",
         },
       ]}
     >
