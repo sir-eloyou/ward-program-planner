@@ -199,157 +199,45 @@ module.exports = function createProgramBrowser(React, RN) {
       onPress: onClose
     }, closeLabel))));
   }
-  function ProgramCard({
-    program,
-    info,
-    variant,
-    locale,
-    onOpen,
-    onMenu,
-    L
-  }) {
-    const d = parseDay(program.day),
-      grid = variant === "grid",
-      agenda = variant === "agenda";
-    const date = d ? monthName(d, locale).slice(0, 3).toUpperCase() : "—",
-      weekday = d ? weekName(d, locale).slice(0, 3).toUpperCase() : "";
-    const dateBadge = !agenda && /*#__PURE__*/React.createElement(View, {
-      testID: "ward-compact-date-badge",
-      style: {
-        backgroundColor: soft,
-        borderRadius: 8,
-        alignSelf: grid ? "flex-start" : "stretch",
-        minWidth: grid ? 55 : 52,
-        paddingVertical: 6,
-        paddingHorizontal: 7,
-        gap: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        flexDirection: grid ? "row" : "column",
-        flexShrink: 0
-      }
-    }, /*#__PURE__*/React.createElement(Text, {
-      style: [strong, {
-        fontSize: 11,
-        color: blue
-      }]
-    }, date), /*#__PURE__*/React.createElement(Text, {
-      style: [strong, {
-        fontSize: grid ? 12 : 22,
-        color: ink
-      }]
-    }, d?.getDate() || "—"), !grid && !!weekday && /*#__PURE__*/React.createElement(Text, {
-      style: [strong, {
-        fontSize: 10,
-        color: blue
-      }]
-    }, weekday));
-    return /*#__PURE__*/React.createElement(View, {
-      testID: "ward-compact-program-" + variant,
-      style: [panel, {
-        minWidth: 0,
-        minHeight: grid ? 170 : 94,
-        padding: 9,
-        flex: 1,
-        flexDirection: grid ? "column" : "row",
-        alignItems: "stretch",
-        gap: 8
-      }]
-    }, grid ? /*#__PURE__*/React.createElement(View, {
-      style: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 4
-      }
-    }, dateBadge, /*#__PURE__*/React.createElement(Action, {
-      testID: "ward-program-menu",
-      label: L.menu + ": " + info.title,
-      onPress: onMenu,
-      style: {
-        backgroundColor: soft,
-        borderWidth: 0,
-        paddingHorizontal: 8,
-        minHeight: 44,
-        minWidth: 44
-      }
-    }, "\u22EE")) : dateBadge, /*#__PURE__*/React.createElement(Pressable, {
-      testID: "ward-program-open",
-      accessibilityRole: "button",
-      accessibilityLabel: [info.title, dateText(program.day, locale), showTime(program.time), info.status, info.attendance].join(". "),
-      onPress: onOpen,
-      style: ({
-        pressed
-      }) => ({
-        flex: 1,
-        minHeight: 48,
-        minWidth: 0,
-        gap: 5,
-        opacity: pressed ? .75 : 1,
-        justifyContent: grid ? "space-between" : "center"
-      })
-    }, agenda && /*#__PURE__*/React.createElement(Text, {
-      style: [strong, {
-        color: blue,
-        fontSize: 13
-      }]
-    }, showTime(program.time)), /*#__PURE__*/React.createElement(Text, {
-      style: [strong, {
-        fontSize: 16,
-        lineHeight: 21
-      }]
-    }, info.title), /*#__PURE__*/React.createElement(View, {
-      style: {
-        flexDirection: grid ? "column" : "row",
-        alignItems: grid ? "flex-start" : "center",
-        flexWrap: "wrap",
-        gap: 5,
-        minWidth: 0
-      }
-    }, /*#__PURE__*/React.createElement(Text, {
-      style: [strong, {
-        alignSelf: "flex-start",
-        fontSize: 12,
-        color: info.draft ? "#805018" : "#22654b",
-        backgroundColor: info.draft ? "#fff0d4" : "#dff0e7",
-        paddingVertical: 3,
-        paddingHorizontal: 7,
-        borderRadius: 10
-      }]
-    }, info.status), !agenda && /*#__PURE__*/React.createElement(Text, {
-      style: [strong, {
-        fontSize: 12,
-        color: muted
-      }]
-    }, showTime(program.time))), !!program.ward && /*#__PURE__*/React.createElement(Text, {
-      style: [text, {
-        fontSize: 12,
-        color: muted
-      }]
-    }, program.ward), h(View,{testID:"ward-program-attendance-strip",style:{backgroundColor:soft,borderRadius:7,paddingHorizontal:7,paddingVertical:5,flexDirection:"row",alignItems:"center",gap:5,minWidth:0}},
+  function ProgramCard({program,info,variant,locale,onOpen,onMenu,L}) {
+    const d=parseDay(program.day),grid=variant==="grid",agenda=variant==="agenda";
+    const month=d?monthName(d,locale).slice(0,3).toUpperCase():"—";
+    const weekday=d?weekName(d,locale).slice(0,3).toUpperCase():"";
+    // One date style across List and Grid; warm palette maps to deep-navy
+    // amber accents using the existing native appearance mapper.
+    const dateBadge=!agenda&&h(View,{testID:"ward-compact-date-badge",style:{
+      backgroundColor:"#fff0d4",borderRadius:9,alignSelf:grid?"flex-start":"stretch",
+      minWidth:grid?58:56,paddingVertical:grid?5:8,paddingHorizontal:6,gap:grid?4:2,
+      justifyContent:"center",alignItems:"center",flexDirection:grid?"row":"column",flexShrink:0}},
+      h(Text,{style:[strong,{fontSize:11,lineHeight:14,color:"#896523"}]},month),
+      h(Text,{testID:"ward-compact-date-day",style:[title,{fontSize:grid?17:25,lineHeight:grid?23:32,fontVariant:["tabular-nums"],color:ink,textAlign:"center"}]},d?.getDate()||"—"),
+      !grid&&!!weekday&&h(Text,{style:[strong,{fontSize:10,lineHeight:14,color:"#896523"}]},weekday));
+    const menuButton=h(Pressable,{testID:"ward-program-menu",accessibilityRole:"button",accessibilityLabel:L.menu+": "+info.title,onPress:onMenu,
+      style:({pressed})=>({minHeight:48,minWidth:48,borderRadius:8,backgroundColor:soft,alignItems:"center",justifyContent:"center",opacity:pressed ? .72 : 1})},
+      glyph("ellipsis-vertical",20,ink)||h(Text,{style:[strong,{fontSize:21,color:ink}]},"⋮"));
+    const timeLine=h(View,{style:{flexDirection:"row",alignItems:"center",gap:4,minWidth:0,flexShrink:1}},
+      glyph("clock",13,muted),h(Text,{style:[strong,{fontSize:12,color:muted}]},showTime(program.time)));
+    const attendance=h(View,{testID:"ward-program-attendance-strip",style:{
+      backgroundColor:soft,borderRadius:7,paddingHorizontal:7,paddingVertical:5,
+      flexDirection:"row",alignItems:"center",gap:5,minWidth:0,marginTop:grid?"auto":0}},
       glyph("users",18,blue),
       h(Text,{style:[strong,{fontSize:12,color:muted,flex:1,minWidth:0}]},info.attendanceCount==null?(info.attendanceLabel||"Attendance")+" · "+(info.attendanceMissing||"Not recorded"):(info.attendanceLabel||"Attendance")),
       h(Text,{testID:"ward-program-attendance-count",style:[strong,{fontSize:23,lineHeight:29,color:ink,textAlign:"right",fontVariant:["tabular-nums"],flexShrink:1}]},info.attendanceCount==null?"—":String(info.attendanceCount))
-    )), !grid && /*#__PURE__*/React.createElement(View, {
-      style: {
-        alignItems: "center",
-        justifyContent: "space-between"
-      }
-    }, /*#__PURE__*/React.createElement(Action, {
-      testID: "ward-program-menu",
-      label: L.menu + ": " + info.title,
-      onPress: onMenu,
-      style: {
-        backgroundColor: soft,
-        borderWidth: 0
-      }
-    }, "\u22EE"), /*#__PURE__*/React.createElement(Text, {
-      accessible: false,
-      style: [strong, {
-        color: muted,
-        fontSize: 18
-      }]
-    }, "\u203A")));
+    );
+    return h(View,{testID:"ward-compact-program-"+variant,style:[panel,{minWidth:0,minHeight:grid?164:98,padding:9,flex:1,
+      flexDirection:grid?"column":"row",alignItems:"stretch",gap:8}]},
+      grid?h(View,{style:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:4}},dateBadge,menuButton):dateBadge,
+      h(Pressable,{testID:"ward-program-open",accessibilityRole:"button",accessibilityLabel:[info.title,dateText(program.day,locale),showTime(program.time),info.status,info.attendance].join(". "),onPress:onOpen,
+        style:({pressed})=>({flex:1,minHeight:48,minWidth:0,gap:5,opacity:pressed ? .75 : 1,justifyContent:grid?"flex-start":"center"})},
+        agenda&&timeLine,
+        h(Text,{style:[strong,{fontSize:17,lineHeight:23}]},info.title),
+        h(View,{style:{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5,minWidth:0}},
+          h(Text,{style:[strong,{alignSelf:"flex-start",fontSize:12,color:info.draft?"#805018":"#22654b",backgroundColor:info.draft?"#fff0d4":"#dff0e7",paddingVertical:3,paddingHorizontal:7,borderRadius:10}]},info.status),
+          !agenda&&timeLine),
+        !!program.ward&&h(Text,{style:[text,{fontSize:12,color:muted}]},program.ward),
+        attendance),
+      !grid&&h(View,{style:{alignItems:"center",justifyContent:"flex-start",flexShrink:0}},menuButton)
+    );
   }
   function MenuSheet({
     program,
