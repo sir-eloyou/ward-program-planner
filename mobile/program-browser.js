@@ -12,7 +12,8 @@ module.exports = function createProgramBrowser(React, RN) {
     Modal,
     ScrollView,
     useWindowDimensions,
-    Glyph
+    Glyph,
+    Keyboard
   } = RN;
   const h=React.createElement;
   const {tabletScale,dp}=require("./responsive-scale.cjs");
@@ -335,8 +336,8 @@ module.exports = function createProgramBrowser(React, RN) {
     ), h(View,{testID:"ward-program-toolbar",style:{gap:8}},
       h(View,{style:[panel,{minWidth:0,minHeight:dp(46,scale),flexDirection:"row",alignItems:"center",paddingHorizontal:10,gap:6}]},
         glyph("search",dp(18,scale),muted),
-        h(TextInput,{testID:"ward-program-search",accessibilityLabel:L.query,value:query,onChangeText:v=>{setQuery(v);setPage(1);},placeholder:L.query,placeholderTextColor:muted,autoCorrect:false,returnKeyType:"search",style:[text,{flex:1,minWidth:0,minHeight:dp(46,scale),paddingVertical:8,fontSize:dp(15,scale)}]}),
-        !!query&&h(Action,{testID:"ward-program-search-clear",label:L.clear,onPress:()=>{setQuery("");setPage(1);},style:{borderWidth:0}},"×")
+        h(TextInput,{testID:"ward-program-search",accessibilityLabel:L.query,value:query,onChangeText:v=>{setQuery(v);setPage(1);},placeholder:L.query,placeholderTextColor:muted,autoCorrect:false,disableFullscreenUI:true,returnKeyType:"search",style:[text,{flex:1,minWidth:0,minHeight:dp(46,scale),paddingVertical:8,fontSize:dp(15,scale)}]}),
+        !!query&&h(Action,{testID:"ward-program-search-clear",label:L.clear,onPress:()=>{setQuery("");setPage(1);Keyboard?.dismiss?.();},style:{borderWidth:0}},"×")
       ),
       h(View,{testID:"ward-program-one-bar",style:{width:"100%",flexDirection:"row",flexWrap:"nowrap",alignItems:"center",justifyContent:"flex-start",gap:5}},
         h(View,{testID:"ward-program-view-segment",style:{flexShrink:0,flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,borderRadius:10,padding:3,gap:2}},

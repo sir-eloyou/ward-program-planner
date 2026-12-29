@@ -149,7 +149,7 @@ function assertChurchFocus(width,fontScale){
  const get=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);
  const hero=get("ward-home-hero"),copy=get("ward-hero-copy"),art=get("ward-hero-artwork"),text=get("ward-hero-text"),action=get("ward-hero-action");
  assert(hero&&copy&&art&&text&&action,"Home welcome retains original Create Program CTA and full artwork");
- const stacked=width<680||fontScale>1.2||width>=1000||(width>=768&&width>viewport.height);
+ const stacked=true; // Home CTA remains directly under its introduction on tablet as well.
  assert.equal(hero.props.style.flexDirection,"column");
  assert.equal(hero.props.style.alignItems,"stretch");
  assert.equal(hero.props.style.overflow,"hidden");
@@ -262,7 +262,7 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  tap("Sacrament Meeting");
  for(const label of ["Edit","Preview","Conduct"])assertCentered(label);
  const nameInputs=()=>tree.root.findAllByType("TextInput").filter(n=>n.props.testID==="ward-member-input");
- assert.ok(nameInputs().length>0,"program name picker missing");
+ assert.ok(nameInputs().length>0,"program name picker missing");assert.ok(nameInputs().every(n=>n.props.disableFullscreenUI===true),"Name picker must prevent Android fullscreen IME extract editor");
  const anchorsBefore=tree.root.findAllByType("View").filter(n=>n.props.testID==="ward-member-anchor").length;
  act(()=>nameInputs()[0].props.onFocus());await flushOverlay();
  assert.ok(pickNode("ward-member-suggestions"),"anchored member popup must open");

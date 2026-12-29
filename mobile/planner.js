@@ -1575,7 +1575,7 @@ module.exports = function planner(runtime) {
         else if (h) _(!1);
         else if (ae) oe("");
         else if (E === "home") return false;
-        else nt(E === "live" || E === "preview" ? "edit" : "home");
+        else nt(E === "live" || E === "preview" ? "edit" : E==="edit"&&runtime.bottomNavigation ? "list" : "home");
         return true;
       });
       let F = (e) => a(e, t.ui),
@@ -2451,7 +2451,7 @@ ht.length === 0 &&
                 }),
               (_t || ye) && n.jsxs(`div`,{className:`workspace-toolbar`,children:[
                 n.jsxs(`div`,{children:[
-                  n.jsxs(`button`,{onClick:()=>nt(ye?`edit`:`home`),children:[n.jsx(et,{}),F(z)]}),
+                  n.jsxs(`button`,{onClick:()=>nt(ye?`edit`:runtime.bottomNavigation?`list`:`home`),children:[n.jsx(et,{}),F(z)]}),
                   n.jsxs(`button`,{className:`primary`,onClick:()=>{ce(0);ue(0);nt(`live`)},children:[n.jsx(Er,{}),F(pt)]})
                 ]}),
                 n.jsxs(`div`,{children:[

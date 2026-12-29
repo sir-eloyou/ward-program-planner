@@ -135,6 +135,7 @@ tap("Teleprompter");
 tap("Sections");
 tap("Edit");
 tap("Back");
+assert.ok(tree.root.findAllByType("Pressable").some(n=>n.props.testID==="ward-bottom-list"&&n.props.accessibilityState.selected),"Editor Back returns to Programs");
 tap("Programs");
 tap("Calendar");
 tap("Members");

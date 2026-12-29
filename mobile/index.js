@@ -50,7 +50,7 @@ const {ThemeContext,PaintScope,AppearancePanel,View,Text,Pressable,TextInput,Scr
   View:NativeView,Text:NativeText,Pressable:NativePressable,TextInput:NativeTextInput,ScrollView:NativeScrollView,
   SafeAreaView:NativeSafeAreaView,Switch:NativeSwitch,ActivityIndicator:NativeActivityIndicator,
 });
-const {ProgramBrowser,MonthBrowser}=require("./program-browser")(React,{View,Text,TextInput,Pressable,Modal,ScrollView,useWindowDimensions,Glyph});
+const {ProgramBrowser,MonthBrowser}=require("./program-browser")(React,{View,Text,TextInput,Pressable,Modal,ScrollView,useWindowDimensions,Glyph,Keyboard});
 const UpdateCheck=require("./update-check.cjs");
 const GuidedTour=require("./guided-tour.cjs");
 const TourContext=React.createContext(null);
@@ -580,6 +580,7 @@ function BasicInput(p) {
         value={String(p.value ?? "")}
         maxLength={p.maxLength}
         multiline={area}
+        disableFullscreenUI={true}
         editable={!p.readOnly}
         onFocus={revealSearch}
         onBlur={() => {setTimeout(() => focus(false), 180);p.onBlur?.()}}
@@ -768,7 +769,7 @@ const HERO_FOCUS_WIDTH=1372,HERO_SOURCE_HEIGHT=778;
 function Hero({ items }) {
   const {width,height,fontScale=1}=usePlannerDimensions(),
     wideCta=width>=1000||(width>=768&&width>height),
-    stacked=width<680||fontScale>1.2||wideCta;
+    stacked=true; // Keep Create Program directly under the intro on every orientation.
   const cta=wideCta&&React.isValidElement(items[3])?React.cloneElement(items[3],{"data-native-wide-cta":true}):items[3];
   const theme=useContext(ThemeContext);
   if(theme.paint)return <View testID="ward-home-hero" style={{width:"100%",borderRadius:18,overflow:"hidden",backgroundColor:appearancePalette.hero}}>
@@ -1191,7 +1192,8 @@ function HymnOverlayProvider({children:content}){
         if(active.current!==entry)return;
         anchor.measureInWindow((x,y,w,h)=>{
           if(active.current!==entry)return;
-          const position=hymnPlacement({x:rx,y:ry,width:rw,height:rh},{x,y,width:w,height:h},keyboardTop.current);
+          const metrics=Keyboard?.isVisible?.()===false?undefined:Keyboard?.metrics?.();const top=Number.isFinite(metrics?.screenY)?(Number.isFinite(keyboardTop.current)?Math.min(metrics.screenY,keyboardTop.current):metrics.screenY):keyboardTop.current;
+          const position=hymnPlacement({x:rx,y:ry,width:rw,height:rh},{x,y,width:w,height:h},top);
           if(!position){setShown(null);return}
           setShown({...entry,position,anchorRect:{left:x-rx,top:y-ry,width:w,height:h},rootRect:{width:rw,height:rh}});
         });
@@ -1240,24 +1242,24 @@ function MemberNameInput(p){
   const scale=tabletScale(usePlannerDimensions());
   const overlay=useContext(HymnOverlay),night=useContext(Night);
   const anchor=useRef(null),input=useRef(null),id=useRef(Symbol("member-picker"));
-  const blurTimer=useRef(null),revealTimer=useRef(null),[open,setOpen]=useState(false),latest=useRef(p);
+  const blurTimer=useRef(null),revealTimer=useRef(null),wantsPopup=useRef(false),[open,setOpen]=useState(false),latest=useRef(p);
   latest.current=p;
   const value=String(p.value??""),q=value.trim().toLocaleLowerCase();
   const labels=p["data-member-labels"]||{};
   const matches=people.filter(name=>String(name).toLocaleLowerCase().includes(q)).slice(0,40);
   const change=name=>latest.current.onChange?.({target:{value:name,setCustomValidity(){},reportValidity(){}}});
   const close=()=>{
-    clearTimeout(blurTimer.current);clearTimeout(revealTimer.current);setOpen(false);overlay?.clear(id.current);
+    wantsPopup.current=false;clearTimeout(blurTimer.current);clearTimeout(revealTimer.current);setOpen(false);overlay?.clear(id.current);
     input.current?.blur?.();
     Keyboard?.dismiss?.();
   };
   const select=name=>{change(name);close()};
-  const show=()=>{clearTimeout(blurTimer.current);setOpen(true);overlay?.refresh()};
+  const show=()=>{wantsPopup.current=true;clearTimeout(blurTimer.current);setOpen(true);overlay?.refresh()};
   const reveal=()=>{clearTimeout(revealTimer.current);revealTimer.current=setTimeout(()=>{if(!input.current?.isFocused?.())return;const inner=root?.getInnerViewNode?.();if(inner!=null)input.current?.measureLayout?.(inner,(_x,y)=>root?.scrollTo({y:Math.max(0,y-64),animated:true}),()=>{});overlay?.refresh()},180)};
   useEffect(()=>{
     const showKeyboard=Keyboard?.addListener?.("keyboardDidShow",()=>{if(input.current?.isFocused?.()){show();reveal();}});
-    const hideKeyboard=Keyboard?.addListener?.("keyboardDidHide",()=>{setOpen(false);overlay?.clear(id.current);});
-    return()=>{showKeyboard?.remove();hideKeyboard?.remove();clearTimeout(blurTimer.current);clearTimeout(revealTimer.current);overlay?.clear(id.current);}
+    const hideKeyboard=Keyboard?.addListener?.("keyboardDidHide",()=>{if(wantsPopup.current){setOpen(true);overlay?.refresh()}else overlay?.clear(id.current);});
+    return()=>{wantsPopup.current=false;showKeyboard?.remove();hideKeyboard?.remove();clearTimeout(blurTimer.current);clearTimeout(revealTimer.current);overlay?.clear(id.current);}
   },[overlay]);
   const option=(name,selected=false)=> <Pressable key={name} testID={selected?"ward-member-selected":undefined}
     accessibilityRole="button" accessibilityLabel={name} accessibilityState={{selected}} onPress={()=>select(name)}
@@ -1286,12 +1288,12 @@ function MemberNameInput(p){
   return <View ref={anchor} collapsable={false} onLayout={()=>overlay?.refresh()} testID="ward-member-anchor"
     style={{flexGrow:1,flexShrink:1,minWidth:100,flexDirection:"row",alignItems:"center",borderRadius:8,borderWidth:1,borderColor:open?blue:border,backgroundColor:"white"}}>
     <TextInput ref={input} testID="ward-member-input" accessibilityLabel={title} placeholder={p.placeholder||labels.search||"Search or enter a name"} placeholderTextColor="#526b7c"
-      value={value} editable={!p.readOnly} maxLength={p.maxLength} autoCorrect={false}
-      returnKeyType="done" onFocus={show} onBlur={()=>{clearTimeout(blurTimer.current);blurTimer.current=setTimeout(()=>{setOpen(false);overlay?.clear(id.current)},250);latest.current.onBlur?.()}}
+      value={value} editable={!p.readOnly} maxLength={p.maxLength} autoCorrect={false} disableFullscreenUI={true}
+      returnKeyType="done" onFocus={show} onBlur={()=>{clearTimeout(blurTimer.current);blurTimer.current=setTimeout(()=>{wantsPopup.current=false;setOpen(false);overlay?.clear(id.current)},250);latest.current.onBlur?.()}}
       onChangeText={name=>{change(name);show()}} onSubmitEditing={()=>select(value)}
       style={[base,{flex:1,minWidth:0,padding:10,minHeight:dp(48,scale),fontSize:dp(16,scale),textAlignVertical:"center"}]}/>
     <Pressable testID="ward-member-toggle" accessibilityRole="button" accessibilityLabel={(labels.suggestions||"Member suggestions")+": "+title} accessibilityState={{expanded:open}}
-      disabled={!!p.readOnly} onPress={()=>{if(open)close();else{show();input.current?.focus?.()}}} style={{width:dp(48,scale),minHeight:dp(48,scale),alignItems:"center",justifyContent:"center",flexShrink:0}}>
+      disabled={!!p.readOnly} onPress={()=>{if(open)close();else{show();Keyboard?.dismiss?.()}}} style={{width:dp(48,scale),minHeight:dp(48,scale),alignItems:"center",justifyContent:"center",flexShrink:0}}>
       <View style={{transform:[{rotate:open?"180deg":"0deg"}]}}><Glyph name="chevron-down" size={dp(20,scale)} color={blue}/></View>
     </Pressable>
   </View>

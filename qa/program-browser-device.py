@@ -7,6 +7,29 @@ width=int(os.environ['QA_WIDTH']);height=int(os.environ['QA_HEIGHT']);scale=floa
 meta=json.loads(Path('out/ward-program-fixture-meta.json').read_text())
 start_home('out/Ward-Planner-React-Native.apk',width,height,scale)
 
+# Use actual accessibility bounds of the main scrollable content; a fixed tab
+# bar may occupy much more of a short landscape display than a phone.
+raw_hierarchy=hierarchy
+content_bounds=None
+def hierarchy(p):
+ global content_bounds
+ t=raw_hierarchy(p)
+ # Android tablet emulator may show a one-time launcher tutorial covering tabs.
+ # Dismiss only the observed educational overlay on the disposable emulator.
+ tutorial=any(n.get('text')=='Do more with the Taskbar' for n in t.iter('node'))
+ if tutorial:
+  done=next((n for n in t.iter('node') if n.get('resource-id')=='com.android.launcher3:id/done_button' and n.get('clickable')=='true'),None)
+  assert done is not None,'Tablet taskbar tutorial has no visible Done action'
+  click_box(rect(done));time.sleep(.6);t=raw_hierarchy(capture('taskbar-tutorial-dismissed'))
+ views=[]
+ for n in t.iter('node'):
+  if n.get('scrollable')!='true':continue
+  try:
+   x,y,x2,y2=rect(n)
+   if x2-x>=W and y2-y>=100:views.append(((x2-x)*(y2-y),(x,y,x2,y2)))
+  except (ValueError,TypeError):pass
+ if views:content_bounds=max(views)[1]
+ return t
 def visible(n):
  try:
   x,y,x2,y2=rect(n)
@@ -46,16 +69,22 @@ def find(value,tag,*,partial=False,resource=False,scrollable=True,forward=True,r
 
 def tapv(value,tag,**kw):click_box(rect(find(value,tag,**kw)))
 def scroll(forward=True):
- a,b=min(int(H*1.55),H*2-190),int(H*.54)
+ if content_bounds:
+  x,y,x2,y2=content_bounds;cx=x+min(24,max(12,(x2-x)//40));inset=max(25,min(55,(y2-y)//6));a,b=y2-inset,y+inset
+ else:
+  cx=W;a,b=min(int(H*1.42),H*2-270),int(H*.52)
  if not forward:a,b=b,a
- sh('input','swipe',str(W),str(a),str(W),str(b),'350')
+ sh('input','swipe',str(cx),str(a),str(cx),str(b),'350')
 def top_page():
  for _ in range(8):scroll(False)
 
 def navigate(name):
  ids={'Home':'home','Programs':'list','Members':'members','Settings':'settings'}
  key='ward-bottom-'+ids[name]
- for attempt in range(4):
+ ime=sh('dumpsys','input_method')
+ if re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.6)
+ top_page()
+ for attempt in range(6):
   tree=hierarchy(capture('navigation-'+name+'-'+str(attempt)));target=matching(tree,key,resource=True)
   if target is not None:click_box(rect(target));time.sleep(.7);top_page();return
   back=matching(tree,'Back')
@@ -81,14 +110,14 @@ assert matching(tree,'Navigation menu') is None,'No hamburger on primary Home'
 assert matching(tree,'My programs') is None,'No program list on Home'
 cta=check('New program','home-create-cta');capture('home-create-cta-'+str(width));click_box(rect(cta));check('Quick start','home-cta-template-jump',forward=False)
 for name in ['Sacrament Meeting','Fast & Testimony','Ward Activity','Devotional','Custom Program','Baptismal Service','Youth Activity','Relief Society','Elders Quorum','Primary','Fireside']:
- top_page();check(name,'home-template-'+name)
+ check(name,'home-template-'+name)
 capture('home-all-templates-'+str(width))
 # Import synthetic JSON through the real Settings restore action. This never
 # touches user data: start_home clears a disposable emulator first.
 adb('push','out/ward-program-fixture.json','/sdcard/Download/ward-program-fixture.json')
 navigate('Settings')
 # A text label may be visible while the actual restore button is below viewport.
-for attempt in range(12):
+for attempt in range(20):
  tree=hierarchy(capture('restore-actual-button-'+str(attempt)))
  restore=next((n for n in tree.iter('node') if visible(n) and n.get('content-desc')=='Restore backup' and n.get('clickable')=='true'),None)
  if restore is not None:click_box(rect(restore));break
@@ -148,17 +177,29 @@ top_page();check('Attendance: 7','attendance-recorded',partial=True);check('Atte
 top_page();tapv('QA Program 01','editor-open-member-picker',partial=True)
 field=find('ward-member-input','editor-member-input',resource=True);click_box(rect(field))
 sh('input','text','Syn');time.sleep(.7)
+# Short landscape needs more room for touch selection after typing. Android
+# Back dismisses only the IME, preserving the actual filtered picker.
+if width>height and height<560:
+ ime=sh('dumpsys','input_method')
+ if re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.7)
+ tree=hierarchy(capture('landscape-ime-dismissed'));popup=matching(tree,'ward-member-suggestions',resource=True)
+ if popup is None:tapv('ward-member-toggle','landscape-open-filtered-suggestions',resource=True)
 check('ward-member-suggestions','member-popup',resource=True,scrollable=False)
 check('Synthetic Member','member-suggestion',scrollable=False);capture('member-picker-open-'+str(width))
 tapv('Synthetic Member','select-member',scrollable=False)
 check('Synthetic Member','selected-member-value',scrollable=True);capture('member-picker-selected-'+str(width))
-field=find('ward-member-input','reopen-member',resource=True);click_box(rect(field))
+field=find('ward-member-toggle','reopen-member',resource=True);click_box(rect(field))
 check('ward-member-selected','member-selected-check',resource=True,scrollable=False)
 tapv('Clear name','member-clear',scrollable=True)
 field=find('ward-member-input','manual-member-input',resource=True);click_box(rect(field));sh('input','text','QA%sTyped%sName');time.sleep(.6)
+if width>height and height<560:
+ ime=sh('dumpsys','input_method')
+ if re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.7)
+ tree=hierarchy(capture('landscape-manual-ime-dismissed'))
+ if matching(tree,'ward-member-suggestions',resource=True) is None:tapv('ward-member-toggle','landscape-manual-filtered-suggestions',resource=True)
 tapv('Use as typed: QA Typed Name','manual-member-use',scrollable=True)
 check('QA Typed Name','manual-name-saved',scrollable=True);capture('member-picker-manual-'+str(width))
-navigate('Members');check('QA New Member','existing-new-directory-name');check('Synthetic Member','original-directory-name')
+top_page();tapv('Back','editor-context-back',forward=False);tree=hierarchy(capture('editor-back-programs-tab'));tab=matching(tree,'ward-bottom-list',resource=True);assert tab is not None and tab.get('selected')=='true','Editor Back must return to Programs';check('24 programs','editor-back-program-count');navigate('Members');check('QA New Member','existing-new-directory-name');check('Synthetic Member','original-directory-name')
 # No manual names are silently added to saved directory. Assignment history
 # can display the manual name, but Save-name action identifies it as unsaved.
 check('Save name: QA Typed Name','manual-name-remains-unsaved')
@@ -174,9 +215,8 @@ tapv('ward-program-next','page3',resource=True);tapv('ward-program-next','page4'
 top_page();field=find('ward-program-search','search',resource=True);click_box(rect(field));sh('input','text','QA%sProgram%s01');time.sleep(.5);sh('input','keyevent','4');time.sleep(.5)
 check('1 program','search-count');check('QA Program 01','search-one',partial=True);capture('search-one-'+str(width))
 top_page();tapv('ward-program-search-clear','clear-search',resource=True)
-# Clear can focus the text field and reopen IME; explicitly hide it before scrolling.
-ime=sh('dumpsys','input_method')
-if re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.5)
+# Clear explicitly dismisses IME; never inject Android Back here because stale
+# IME flags on tablets can instead navigate away from Programs.
 check('24 programs','search-restored');check('1–6 of 24','page-reset')
 top_page();tapv('Program actions: QA Program 01','list-menu')
 for action in ['Share','Edit','Conduct','Duplicate','Archive','Delete']:check(action,'list-action-'+action,scrollable=True)
