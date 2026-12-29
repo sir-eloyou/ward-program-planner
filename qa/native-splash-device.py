@@ -39,13 +39,14 @@ def dismiss_onboarding():
   time.sleep(.4)
  raise AssertionError("Home not reached after genuine welcome/notes")
 def record(tag,cold):
- if cold:shell("am","force-stop",PKG)
+ if cold:
+  shell("am","force-stop",PKG);shell("input","keyevent","3");time.sleep(.6)
  else:shell("input","keyevent","3");time.sleep(.7)
  shell("rm","-f","/sdcard/ward-splash.mp4")
  # Record at 1 pixel/dp to make actual physical sizing objectively measurable.
  rec=subprocess.Popen(["adb","shell","screenrecord","--size",f"{W}x{H}","--bit-rate","6000000","--time-limit","7","/sdcard/ward-splash.mp4"],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
- time.sleep(.8)
- shell("am","start","-W","-n",ACT)
+ time.sleep(1.5)
+ shell("am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","-n",ACT)
  _,err=rec.communicate(timeout=18)
  assert rec.returncode==0,err.decode(errors="replace")
  target=OUT/(tag+".mp4");adb("pull","/sdcard/ward-splash.mp4",target)
@@ -95,7 +96,7 @@ def analyze(tag,video,cold):
 adb("install","-r",APK)
 shell("pm","clear",PKG)
 shell("wm","size",f"{W*2}x{H*2}");shell("wm","density","320");shell("settings","put","system","font_scale","1.0")
-shell("input","keyevent","82")
+shell("input","keyevent","4",check=False);shell("input","keyevent","3");time.sleep(.8)
 shell("cmd","uimode","night","no")
 proof=[]
 # First-ever fresh start explicitly exercises existing welcome/tour offer.

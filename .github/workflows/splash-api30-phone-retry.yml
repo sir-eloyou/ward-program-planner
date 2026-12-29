@@ -1,0 +1,44 @@
+name: Ward Planner API30 clean launcher same-binary retry
+on:
+  push:
+    branches: [qa/splash-api30-phone-clean-retry]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SPLASH_WIDTH: 390
+      SPLASH_HEIGHT: 844
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-splash-signed-review
+          run-id: 52528200959
+          github-token: ${{ github.token }}
+          path: out
+      - run: |
+          cd out
+          sha256sum -c SHA256SUMS.txt
+          echo '993bbe2427ab7cdec3de761b45cf7baa86898b7f484c33017e4b6242fee33978  Ward-Planner-React-Native.apk' | sha256sum -c -
+          cd ..
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0' 'numpy==2.2.6'
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            python qa/native-splash-device.py || (adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-splash-api30-phone-clean-retry
+          path: screens/
