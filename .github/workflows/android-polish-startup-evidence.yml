@@ -1,7 +1,7 @@
-name: Android polish exact phone template artifact evidence
+name: Inspect long editor QA scroll evidence
 on:
   push:
-    branches: [qa/android-polish-evidence-52527396183]
+    branches: [qa/android-polish-long-editor-evidence]
 permissions:
   contents: read
   actions: read
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          run-id: 52527396183
+          run-id: 52534060710
           github-token: ${{ github.token }}
           name: ward-ui-polish-device-large390
           path: proof
@@ -21,7 +21,10 @@ jobs:
           from pathlib import Path
           from PIL import Image
           import base64,io
-          for p in sorted(Path('proof').rglob('verified-*.png')) + sorted(Path('proof').rglob('save-template-dark*.png'))[-3:]:
+          for n in ['0','14','30','50','71']:
+            files=list(Path('proof').rglob('save-template-light-390-'+n+'.png'))
+            if not files:continue
+            p=files[0]
             print('FILE',p)
             im=Image.open(p).convert('RGB');im.thumbnail((1500,800))
             buf=io.BytesIO();im.save(buf,format='JPEG',quality=82)
