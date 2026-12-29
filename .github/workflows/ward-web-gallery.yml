@@ -1,0 +1,120 @@
+name: Ward Planner verified combined web gallery
+on:
+  push:
+    branches: ['qa/web-picker-gallery-20261229']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gallery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 390, height: 844}
+          - {width: 768, height: 1024}
+          - {width: 1366, height: 900}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Restore exact verified combined web candidate (read only)
+        working-directory: qa/ward-web-members
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl -fLsS --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18119169908/zip" -o pinned.zip
+          echo '975176eb33775ccde05771d838cf798ddf234be9ef1c8134b638b4c22b023d1a  pinned.zip' | sha256sum -c
+          unzip -q pinned.zip 'picker/*' 'proof/picker-proof.json'
+          python - <<'PY'
+          import pathlib,json,hashlib
+          for f in json.load(open('proof/picker-proof.json'))['files']:
+              path=pathlib.Path('picker')/f['path'].removeprefix('public/')
+              assert hashlib.sha1(path.read_bytes()).hexdigest()==f['sha1'],path
+          PY
+      - name: Capture actual browser screens with synthetic programs and names
+        working-directory: qa/ward-web-members
+        env:
+          WIDTH: ${{ matrix.width }}
+          HEIGHT: ${{ matrix.height }}
+        run: |
+          python - <<'PY'
+          import os,json,pathlib,threading,re,datetime
+          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+          from playwright.sync_api import sync_playwright,expect
+          P=pathlib.Path('picker').resolve();OUT=pathlib.Path('gallery');OUT.mkdir(exist_ok=True)
+          W=int(os.environ['WIDTH']);H=int(os.environ['HEIGHT']);names=[]
+          class Handler(SimpleHTTPRequestHandler):
+              def __init__(self,*a,**kw):super().__init__(*a,directory=str(P),**kw)
+              def log_message(self,*a):pass
+              def end_headers(self):self.send_header('Cache-Control','no-cache');super().end_headers()
+              def do_GET(self):
+                  if self.path.startswith('/api/apk-download-count'):
+                      b=b'{"status":"unavailable","counts":[]}';self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b);return
+                  return super().do_GET()
+          server=ThreadingHTTPServer(('127.0.0.1',8890),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();O='http://127.0.0.1:8890'
+          def btn(p,name):return p.get_by_role('button',name=name,exact=True).first
+          def nav(p,name):
+              b=p.locator('.desktop-ward-nav').get_by_role('button',name=name,exact=True)
+              if b.count() and b.first.is_visible():b.first.click()
+              elif name=='Settings' and p.locator('.desktop-ward-settings').is_visible():p.locator('.desktop-ward-settings').click()
+              else:p.locator('.ward-mobile-nav-toggle').click();p.locator('.ward-mobile-nav-panel').get_by_role('menuitem',name=name,exact=True).click()
+          def snap(p,name,full=False):
+              p.wait_for_timeout(250);p.screenshot(path=str(OUT/f'{W}-{name}.png'),full_page=full,animations='disabled');names.append(name);print('CAPTURED',name,flush=True)
+          with sync_playwright() as pw:
+              b=pw.chromium.launch(args=['--no-sandbox']);c=b.new_context(viewport={'width':W,'height':H},service_workers='block',color_scheme='light')
+              c.route('**/*',lambda r:r.continue_() if r.request.url.startswith((O,'data:','blob:')) else r.abort())
+              p=c.new_page();p.set_default_timeout(11000);p.goto(O);expect(p.locator('#root .hero')).to_be_visible(timeout=30000)
+              if p.evaluate("sessionStorage.getItem('ward-planner-advisory-v1')")!='accepted':btn(p,'Got it').click()
+              expect(p.locator('meta[name=ward-release]')).to_have_attribute('content','ward-refresh-20261229-member-picker-1')
+              nav(p,'Members')
+              for name in ['Demo Alice Santos','Demo Ben Rivera','Demo Clara Reyes','Demo Dylan Castro','Demo Eva Cruz','Demo Francis Law']:
+                  p.locator('[data-directory-input]').fill(name);p.locator('.directory-search').get_by_role('button',name='Save',exact=True).click()
+              nav(p,'Dashboard')
+              ds=datetime.date.today()
+              for typ,title,delta,attendance in [('Sacrament Meeting','DEMO Sacrament meeting',0,42),('Ward Activity','DEMO Ward activity',1,24),('Devotional','DEMO Devotional',2,17)]:
+                  btn(p,typ).click()
+                  p.get_by_label('Title',exact=True).fill(title)
+                  p.get_by_label('Ward / Branch',exact=True).fill('Sample Ward')
+                  p.get_by_label('Date',exact=True).fill((ds+datetime.timedelta(days=delta)).isoformat())
+                  p.get_by_label(re.compile('Attendance \\(actual headcount\\)')).fill(str(attendance))
+                  field=p.get_by_role('combobox',name='Presiding',exact=True)
+                  field.fill('Demo Alice Santos');field.press('Escape')
+                  field=p.get_by_role('combobox',name='Conducting',exact=True)
+                  field.fill('Demo Ben Rivera');field.press('Escape')
+                  btn(p,'Back').click()
+              expect(p.locator('#root footer')).to_have_count(0)
+              snap(p,'01-home-no-footer',True)
+              if p.locator('.ward-mobile-nav-toggle').is_visible():
+                  p.evaluate('window.scrollTo(0,0)');p.locator('.ward-mobile-nav-toggle').click();snap(p,'02-navigation');p.locator('.ward-mobile-nav-toggle').click()
+              nav(p,'Templates');snap(p,'03-templates',True)
+              nav(p,'Programs');p.locator('.wp-toggle').get_by_role('button',name='List',exact=True).click();snap(p,'04-programs-list',True)
+              p.locator('.wp-toggle').get_by_role('button',name='Grid',exact=True).click();snap(p,'05-programs-grid',True)
+              p.locator('.wp-toggle').get_by_role('button',name='Calendar',exact=True).click();snap(p,'06-programs-calendar',True)
+              p.locator('.wp-toggle').get_by_role('button',name='List',exact=True).click()
+              nav(p,'Members');p.locator('.directory-name').filter(has_text='Demo Alice Santos').click();snap(p,'07-members',True)
+              nav(p,'Settings');snap(p,'08-settings',True)
+              nav(p,'Programs')
+              p.locator('.wp-entry').filter(has_text='DEMO Sacrament meeting').get_by_role('button',name='DEMO Sacrament meeting Draft',exact=True).click()
+              snap(p,'09-editor',False)
+              presiding=p.get_by_role('combobox',name='Presiding',exact=True);presiding.scroll_into_view_if_needed();presiding.click();expect(p.locator('.wp-member-results')).to_be_visible();snap(p,'10-member-picker');presiding.press('Escape')
+              hymn=p.locator('details.programItem').filter(has_text='Opening hymn').first;hymn.locator(':scope > summary').click()
+              search=hymn.locator('[data-hymn-search]');search.scroll_into_view_if_needed();search.fill('1');expect(hymn.locator('.hymn-floating-results')).to_be_visible();snap(p,'11-hymn-picker');search.press('Escape');hymn.locator(':scope > summary').click()
+              btn(p,'Preview & print').click()
+              design=p.locator('.preview-design');design.scroll_into_view_if_needed();design.click()
+              chooser=p.locator('#preview-design-options');expect(chooser).to_be_visible();chooser.get_by_role('button',name='Olive branch',exact=True).click();chooser.get_by_role('button',name='Open book',exact=True).click();chooser.scroll_into_view_if_needed();snap(p,'12-preview-design-options')
+              design.click();p.evaluate('window.scrollTo(0,0)');snap(p,'13-preview-print',True)
+              btn(p,'Conduct').click();snap(p,'14-conduct')
+              c.close();b.close()
+          server.shutdown();(OUT/'screens.json').write_text(json.dumps({'width':W,'height':H,'candidate':'ward-refresh-20261229-member-picker-1','records':'synthetic demo only','screens':names},indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-web-gallery-${{ matrix.width }}
+          path: qa/ward-web-members/gallery/
+          if-no-files-found: error
