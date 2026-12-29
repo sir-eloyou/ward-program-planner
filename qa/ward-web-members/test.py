@@ -37,7 +37,7 @@ def add(p,name):
 def controlled(p,version):
  p.wait_for_function("(async()=>{const r=await navigator.serviceWorker.getRegistration(); return r?.active?.state==='activated'&&!r.installing&&!r.waiting&&navigator.serviceWorker.controller===r.active&&(await caches.keys()).includes("+json.dumps(version)+")})()",timeout=30000)
 def heading(p,name):
- expect(p.locator('main h1').get_by_text(name,exact=True)).to_be_visible()
+ expect(p.locator('main h1')).to_have_text(name)
 def assert_no_directory(p):
  expect(p.locator('main .compact-directory')).to_have_count(0)
  expect(p.locator('main').get_by_role('button',name='Members',exact=True)).to_have_count(0)
@@ -45,13 +45,13 @@ def bounds(p):assert p.evaluate('document.documentElement.scrollWidth<=innerWidt
 def pick_type(p,label):
  p.get_by_role('button',name=label,exact=True).first.click()
 
-sizes=[(int(sys.argv[1]),844)] if len(sys.argv)>1 else [(320,740),(390,844),(768,1024),(844,390),(1024,768),(1366,900)]
+sizes=[(int(sys.argv[1]),int(sys.argv[2]))] if len(sys.argv)>2 else [(320,740),(390,844),(768,1024),(844,390),(1024,768),(1366,900)]
 results=[]
 with sync_playwright() as pw:
  exe=os.getenv('CHROMIUM_EXECUTABLE')
  browser=pw.chromium.launch(executable_path=exe,args=['--no-sandbox'])
  for w,h in sizes:
-  for mode in (['light'] if len(sys.argv)>1 else ['light','dark']):
+  for mode in ['light','dark']:
    state['new']=False
    context=browser.new_context(viewport={'width':w,'height':h},color_scheme=mode)
    context.route('**/*',lambda r:r.continue_() if r.request.url.startswith((ORIGIN,'data:','blob:')) else r.abort())
