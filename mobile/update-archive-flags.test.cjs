@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
+const s=fs.readFileSync(path.join(__dirname,'native/WardUpdateInstaller.kt'),'utf8');
+assert.match(s,/private fun archiveFlags\(\): Int = if \(Build.VERSION.SDK_INT >= 28\)\s*PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES\s*else PackageManager.GET_SIGNATURES/);
+assert.match(s,/getPackageArchiveInfo\(file.absolutePath, archiveFlags\(\)\)/);
+assert.match(s,/getPackageInfo\(PACKAGE_ID, packageFlags\(\)\)/);
+assert.match(s,/if \(Build.VERSION.SDK_INT >= 28\) \{\s*\(info.signingInfo\?\.apkContentsSigners \?: emptyArray\(\)\)\.map \{ sha\(it.toByteArray\(\)\) \}\s*\} else \{\s*\(info.signatures \?: emptyArray\(\)\)\.map \{ sha\(it.toByteArray\(\)\) \}/);
+assert.match(s,/if \(info.packageName != PACKAGE_ID \|\| code\(info\) != offer.versionCode \|\|\s*info.versionName != offer.versionName \|\| signers\(info\) != listOf\(SIGNER\)\)\s*reject\("E_INTEGRITY"/);
+assert.match(s,/if \(received != offer.size \|\| hex\(digest.digest\(\)\) != offer.sha\) reject\("E_INTEGRITY"/);
+assert.match(s,/verifyArchive\(ready.file, ready.offer, true\)/);
+assert.match(s,/getPackageArchiveInfo\(file.absolutePath, archiveFlags\(\)\)\s*\?: reject\("E_INTEGRITY"/);
+console.log('PASS API29 archive collection flags, modern signer only, fail-closed checksum, package/version/signer and installer rehash invariants');

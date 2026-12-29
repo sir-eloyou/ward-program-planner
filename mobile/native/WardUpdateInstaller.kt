@@ -85,6 +85,13 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
         }
     @Suppress("DEPRECATION")
     private fun packageFlags(): Int = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+    // Android 9/10 archive parsing triggers cryptographic certificate collection only
+    // with GET_SIGNATURES. Request both flags on API 28+ so the framework also returns
+    // current SigningInfo; never accept the deprecated signer array on modern APIs.
+    @Suppress("DEPRECATION")
+    private fun archiveFlags(): Int = if (Build.VERSION.SDK_INT >= 28)
+        PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+    else PackageManager.GET_SIGNATURES
     @Suppress("DEPRECATION")
     private fun installedInfo(): PackageInfo {
         if (context.packageName != PACKAGE_ID) reject("E_INTEGRITY", "Unexpected installed package")
@@ -191,7 +198,7 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
             }
             if (hex(digest.digest()) != offer.sha) reject("E_INTEGRITY", "APK checksum mismatch")
         }
-        val info = context.packageManager.getPackageArchiveInfo(file.absolutePath, packageFlags())
+        val info = context.packageManager.getPackageArchiveInfo(file.absolutePath, archiveFlags())
             ?: reject("E_INTEGRITY", "APK package could not be verified")
         if (info.packageName != PACKAGE_ID || code(info) != offer.versionCode ||
             info.versionName != offer.versionName || signers(info) != listOf(SIGNER))
