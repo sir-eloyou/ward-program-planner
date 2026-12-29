@@ -12,6 +12,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.security.MessageDigest;
 import java.util.Locale;
 
@@ -50,6 +51,68 @@ public class ProbeActivity extends Activity {
       " currentSha256="+(count==0?"NONE":digests.toString())+" legacySignerCount="+legacy+" strictMatch="+(identity&&signer));
     return identity&&signer;
   }
+  private File copyAsset(String name) throws Exception {
+    File file=new File(getCacheDir(),name);
+    try(InputStream in=getAssets().open(name);FileOutputStream out=new FileOutputStream(file)){
+      byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)if(n>0)out.write(b,0,n);out.getFD().sync();
+    }return file;
+  }
+  private File copyFile(File source,String name) throws Exception {
+    File file=new File(getCacheDir(),name);
+    try(InputStream in=new FileInputStream(source);FileOutputStream out=new FileOutputStream(file)){
+      byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)if(n>0)out.write(b,0,n);out.getFD().sync();
+    }return file;
+  }
+  private void mutate(File file) throws Exception {
+    try(RandomAccessFile rw=new RandomAccessFile(file,"rw")){long offset=4096;rw.seek(offset);int b=rw.read();if(b<0)throw new IllegalStateException("Mutation position outside APK");rw.seek(offset);rw.write(b^1);rw.getFD().sync();}
+  }
+  // Standalone reproduction of the production verification policy, never an
+  // installer or acceptance fallback. Deliberately pass each negative's own
+  // digest only where exercising a later identity/signer gate (a hypothetical
+  // malformed manifest), not to trust any unverified APK.
+  @SuppressWarnings("deprecation")
+  private String strictReason(File file,long size,String expectedSha,int combined) throws Exception {
+    if(!getCacheDir().getCanonicalFile().equals(file.getParentFile().getCanonicalFile())||!file.isFile()||file.length()!=size)return "LOCATION_OR_LENGTH";
+    if(!expectedSha.equals(fileSha(file)))return "SHA_MISMATCH";
+    PackageInfo p=getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),combined);
+    if(p==null)return "ARCHIVE_NULL";
+    if(!PACKAGE.equals(p.packageName))return "PACKAGE_MISMATCH";
+    if(p.getLongVersionCode()!=16L||!"0.2.13".equals(p.versionName))return "VERSION_MISMATCH";
+    Signature[] certs=p.signingInfo==null?null:p.signingInfo.getApkContentsSigners();
+    if(certs==null||certs.length!=1||!SIGNER.equals(sha(certs[0].toByteArray())))return "SIGNER_MISMATCH";
+    return "VALID";
+  }
+  private void reject(String name,String actual,String expected) {
+    if("VALID".equals(actual)||!(actual.equals(expected)||("ARCHIVE_OR_SIGNER".equals(expected)&&("ARCHIVE_NULL".equals(actual)||"SIGNER_MISMATCH".equals(actual)))))throw new IllegalStateException(name+" expected "+expected+" observed "+actual);
+    Log.i(TAG,"NEGATIVE "+name+" rejected="+actual);
+  }
+  private void negatives(File target,int combined) throws Exception {
+    if(!"VALID".equals(strictReason(target,TARGET_SIZE,TARGET_SHA,combined)))throw new IllegalStateException("Positive strict validation failed");
+    File corrupted=copyFile(target,"corrupted.apk");mutate(corrupted);
+    reject("corrupted_signed_apk",strictReason(corrupted,TARGET_SIZE,TARGET_SHA,combined),"SHA_MISMATCH");
+    // Independent real Android package probe confirms the mutated signed APK
+    // cannot produce the exact verified current signer and target identity.
+    boolean corruptArchive=inspect("corrupt_combined_archive",getPackageManager().getPackageArchiveInfo(corrupted.getAbsolutePath(),combined),16,"0.2.13");
+    if(corruptArchive)throw new IllegalStateException("Corrupt APK unexpectedly produced strict archive match");
+    Log.i(TAG,"NEGATIVE corrupted_archive_parse_or_signer rejected");
+    File wrongPackage=copyAsset("wrong-package-signed.apk");
+    reject("wrong_package",strictReason(wrongPackage,wrongPackage.length(),fileSha(wrongPackage),combined),"PACKAGE_MISMATCH");
+    File unsigned=copyAsset("wrong-unsigned.apk");
+    reject("unsigned_exact_identity",strictReason(unsigned,unsigned.length(),fileSha(unsigned),combined),"ARCHIVE_OR_SIGNER");
+    File wrongSigner=copyAsset("wrong-signer.apk");
+    reject("wrong_signer_exact_identity",strictReason(wrongSigner,wrongSigner.length(),fileSha(wrongSigner),combined),"SIGNER_MISMATCH");
+    File old=copyAsset("ward-public-v0212.apk");
+    String oldSha="86a6fbbe1f80184643acf955b83cae311b0b42b516abe87fb198d679dac306d7";
+    if(!oldSha.equals(fileSha(old)))throw new IllegalStateException("Old fixture not exact public APK");
+    reject("wrong_version_exact_old",strictReason(old,old.length(),oldSha,combined),"VERSION_MISMATCH");
+    reject("wrong_length",strictReason(target,TARGET_SIZE+1,TARGET_SHA,combined),"LOCATION_OR_LENGTH");
+    reject("wrong_pinned_sha",strictReason(target,TARGET_SIZE,"0000000000000000000000000000000000000000000000000000000000000000",combined),"SHA_MISMATCH");
+    File staged=copyFile(target,"staged-before-install.apk");
+    if(!"VALID".equals(strictReason(staged,TARGET_SIZE,TARGET_SHA,combined)))throw new IllegalStateException("Pre-mutation staging not valid");
+    mutate(staged);
+    reject("mutated_staged_rehash_before_install",strictReason(staged,TARGET_SIZE,TARGET_SHA,combined),"SHA_MISMATCH");
+    Log.i(TAG,"NEGATIVE SUMMARY all rejected; no installer requested; verified-current-cert only");
+  }
   private void runProbe(TextView text) {
     try {
       File target=new File(getCacheDir(),"ward-public-v0213.apk");
@@ -67,6 +130,7 @@ public class ProbeActivity extends Activity {
       boolean both=inspect("archive_both_flags",pm.getPackageArchiveInfo(target.getAbsolutePath(),combined),16,"0.2.13");
       Log.i(TAG,"SUMMARY api="+Build.VERSION.SDK_INT+" installedOldStrict="+old+" installedOldBothStrict="+oldBoth+" modernOnlyStrict="+only+" bothFlagsStrict="+both);
       if(!old||!oldBoth||!both)throw new IllegalStateException("Strict expected current signer/identity missing");
+      negatives(target,combined);
       Log.i(TAG,"RESULT PASS");
       runOnUiThread(new Runnable(){public void run(){text.setText("Platform certificate probe passed");}});
     } catch(Exception e) {
