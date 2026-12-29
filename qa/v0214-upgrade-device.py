@@ -3,6 +3,7 @@ from pathlib import Path
 import os,time,re,hashlib
 src=Path('qa/release-v026-consolidated.py').read_text().split('def cy(rect):')[0]
 src=src.replace('timeout=45)','timeout=180)')
+src=src.replace('if any("Quickstep isn\'t responding" in x for x in ls):','if any("Quickstep isn\'t responding" in x or "Pixel Launcher isn\'t responding" in x for x in ls):')
 exec(compile(src,'qa/release-v026-consolidated.py','exec'))
 W=int(os.environ['QA_WIDTH']);H=int(os.environ['QA_HEIGHT']);scale=float(os.getenv('QA_SCALE','1'))
 base_version=os.environ['WARD_BASELINE_VERSION'];base_code={'0.2.12':15,'0.2.13':16}[base_version]
