@@ -1,0 +1,39 @@
+name: Verify actual public APK cryptographic compatibility at Android 10 (read only)
+on:
+  push:
+    branches: [qa/v0213-api29-crypto-proof]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-v0213-signed-candidate
+          path: exact
+          repository: sir-eloyou/ward-program-planner
+          run-id: 52567838325
+          github-token: ${{ github.token }}
+      - name: Verify exact public and retained APK cryptography for Android 10 and newer
+        run: |
+          set -euo pipefail
+          cd exact
+          sha256sum -c SHA256SUMS.txt
+          base="https://github.com/sir-eloyou/ward-program-planner/releases/download"
+          curl -fLsS --retry 4 --retry-all-errors "$base/v0.2.12-rn-preview.1/Ward-Planner-React-Native.apk" -o old.apk
+          curl -fLsS --retry 4 --retry-all-errors "$base/v0.2.13-rn-preview.1/Ward-Planner-React-Native.apk" -o fresh.apk
+          echo "86a6fbbe1f80184643acf955b83cae311b0b42b516abe87fb198d679dac306d7  old.apk" | sha256sum -c -
+          echo "f73d9a04e7271e3c0d45190fcd57ef775dea1a7be9eb6037193b6766dfb70909  fresh.apk" | sha256sum -c -
+          cmp fresh.apk Ward-Planner-React-Native.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for file in old.apk fresh.apk; do
+            "$tools/aapt" dump badging "$file" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:|^native-code:"
+            for api in 24 28 29 30 34 35; do
+              echo "APK $file Android API $api"
+              "$tools/apksigner" verify --min-sdk-version "$api" --max-sdk-version "$api" --verbose --print-certs "$file" | tee "signer-$file-$api.txt"
+              grep -F 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' "signer-$file-$api.txt"
+            done
+          done
+          echo "PASS exact public APKs both verify on Android API29 cryptographic signing rules"
