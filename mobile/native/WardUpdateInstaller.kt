@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.Arguments
@@ -198,7 +199,11 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
     }
     private fun fail(promise: Promise, error: Throwable) {
         if (cancelled.get() || error is UpdateFailure && error.code == "E_CANCELLED") promise.reject("E_CANCELLED", "Download cancelled")
-        else if (error is UpdateFailure) promise.reject(error.code, error.message)
+        else if (error is UpdateFailure) {
+            // Log only our fixed integrity rejection message; never raw URLs, paths or credentials.
+            if (error.code == "E_INTEGRITY") Log.w("WardUpdateIntegrity", error.message ?: "Integrity check failed")
+            promise.reject(error.code, error.message)
+        }
         else if (error.message?.contains("ENOSPC",ignoreCase=true)==true || error.message?.contains("No space left",ignoreCase=true)==true) promise.reject("E_STORAGE","Not enough private cache space")
         else promise.reject("E_NETWORK", "Update download or installer failed")
     }

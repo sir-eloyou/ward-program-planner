@@ -52,6 +52,7 @@ const {ThemeContext,PaintScope,AppearancePanel,View,Text,Pressable,TextInput,Scr
 });
 const {ProgramBrowser,MonthBrowser}=require("./program-browser")(React,{View,Text,TextInput,Pressable,Modal,ScrollView,useWindowDimensions,Glyph,Keyboard});
 const UpdateCheck=require("./update-check.cjs");
+const UpdateDiagnostics=require("./update-diagnostics.cjs");
 const GuidedTour=require("./guided-tour.cjs");
 const TourContext=React.createContext(null);
 function usePlannerDimensions(){
@@ -237,6 +238,15 @@ const updateStrings={
  install:["Install update","I-install ang update","I-install ang update","I-install an update"],
  installer:["Android installer opened. Confirm installation on your device.","Bukas na ang Android installer. Kumpirmahin ang installation sa device.","Naablihan ang Android installer. Kumpirmaha ang pag-install sa device.","Bukas na an Android installer. Kumpirmahon an pag-install sa device."],
  network:["Couldn't download the update. Try again or use the official browser download.","Hindi ma-download ang update. Subukan muli o gamitin ang opisyal na browser download.","Wala ma-download ang update. Sulayi pag-usab o gamita ang opisyal nga browser download.","Dai na-download an update. Probaron giraray o gamiton an opisyal na browser download."],
+ integrityI0:["Verification failed (reference I0).","Hindi na-verify (reference I0).","Wala ma-verify (reference I0).","Dai na-verify (reference I0)."],
+ integrityI1:["Installed app identity could not be confirmed (I1).","Hindi nakumpirma ang identity ng naka-install na app (I1).","Wala makumpirma ang identity sa app (I1).","Dai nakumpirma an identity kan app (I1)."],
+ integrityI2:["Update metadata could not be confirmed (I2).","Hindi nakumpirma ang update metadata (I2).","Wala makumpirma ang update metadata (I2).","Dai nakumpirma an update metadata (I2)."],
+ integrityI3:["The update version does not match the installed app (I3).","Hindi tugma ang bersyon ng update (I3).","Dili motakdo ang bersyon sa update (I3).","Dai magkapareho an bersyon kan update (I3)."],
+ integrityI4:["The download destination could not be verified (I4).","Hindi na-verify ang download destination (I4).","Wala ma-verify ang download destination (I4).","Dai na-verify an download destination (I4)."],
+ integrityI5:["Downloaded data did not match the verified release (I5).","Hindi tumugma ang download sa verified release (I5).","Dili motakdo ang download sa verified release (I5).","Dai magkapareho an download asin verified release (I5)."],
+ integrityI6:["APK package or signature could not be confirmed (I6).","Hindi nakumpirma ang APK package o signature (I6).","Wala makumpirma ang APK package o signature (I6).","Dai nakumpirma an APK package o signature (I6)."],
+ integrityI7:["The verified update file is missing or changed (I7).","Nawala o nagbago ang verified update file (I7).","Nawala o nausab ang verified update file (I7).","Nawala o nagbago an verified update file (I7)."],
+ retryIntegrity:["Check again","Suriin muli","Susihon pag-usab","Suriin giraray"],
  integrity:["The APK could not be verified. Do not install it.","Hindi ma-verify ang APK. Huwag itong i-install.","Wala ma-verify ang APK. Ayaw kini i-install.","Dai napatunayan an APK. Dai ini i-install."],
  storage:["Not enough space for the verified update. Free some storage and try again.","Kulang ang storage para sa update. Magbakante at subukan muli.","Kulang ang storage para sa update. Pagbakante ug sulayi pag-usab.","Kulang an storage para sa update. Magbakante asin probaron giraray."],
  installerError:["Android installer unavailable. Use the official browser download.","Hindi available ang Android installer. Gamitin ang opisyal na browser download.","Dili magamit ang Android installer. Gamita ang opisyal nga browser download.","Dai magamit an Android installer. Gamiton an opisyal na browser download."],
@@ -300,7 +310,7 @@ function UpdateOffer({offer,locale,download,insideModal=false,cached=false}){
     <Action outline label={ulabel("cancel",locale)} disabled={transfer.stage==="cancelling"} onPress={controller.cancelDownload}/>
   </View>:transfer?.stage==="permission"?<View style={{gap:8}}><Text style={base}>{ulabel("permissionHelp",locale)}</Text><Action label={ulabel("permission",locale)} onPress={controller.allowInstallation}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
   transfer&&["ready","installer"].includes(transfer.stage)?<View style={{gap:8}}><Text accessibilityLiveRegion="polite" style={base}>{ulabel(transfer.stage,locale)}</Text><Action label={ulabel("install",locale)} onPress={controller.installReady}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
-  transfer?.stage==="integrity"?<Text accessibilityLiveRegion="polite" style={[base,{color:"#9c2c2c",fontFamily:"SourceBold"}]}>{ulabel("integrity",locale)}</Text>:
+  transfer?.stage==="integrity"?<View testID="ward-update-integrity" style={{gap:8}}><Text accessibilityLiveRegion="polite" style={[base,{color:"#9c2c2c",fontFamily:"SourceBold"}]}>{ulabel("integrity",locale)}</Text><Text style={base}>{ulabel("integrity"+(transfer.integrityReason||"I0"),locale)}</Text><Action outline label={ulabel("retryIntegrity",locale)} disabled={controller.checking} onPress={controller.retryIntegrity}/></View>:
   <View style={{gap:8}}>{transfer&&<Text accessibilityLiveRegion="polite" style={base}>{ulabel(transfer.stage,locale)}</Text>}
    <Action label={ulabel("download",locale)} glyph="download" onPress={()=>download(offer,locale)}/>
    {transfer&&["network","installerError"].includes(transfer.stage)&&<Action outline label={ulabel("browser",locale)} onPress={()=>controller.browserDownload(offer,locale)}/>}
@@ -373,7 +383,7 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
    if(result==="permission-required")updateTransfer({...previous,stage:"permission"});
    else if(result==="installer-opened"){updateTransfer({...previous,stage:"installer"});setShowOffer(false);}
    else updateTransfer({...previous,stage:"installerError"});
-  }catch(e){updateTransfer({...previous,stage:errorStage(e)});}
+  }catch(e){updateTransfer({...previous,stage:errorStage(e),integrityReason:UpdateDiagnostics.reason(e)});}
  };
  const download=async(offer,language)=>{
   const valid=UpdateCheck.validManifest(offer,current);
@@ -384,7 +394,7 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
   updateTransfer(next);
   try{await installer.download(valid);if(transferRef.current?.stage==="cancelling"){await installer.discard();updateTransfer({...next,stage:"cancelled"});return;}
    updateTransfer({...next,received:next.total,stage:"ready"});await installReady();
-  }catch(e){updateTransfer({...next,stage:errorStage(e)});}
+  }catch(e){updateTransfer({...next,stage:errorStage(e),integrityReason:UpdateDiagnostics.reason(e)});}
  };
  const cancelDownload=async()=>{
   const p=transferRef.current;if(!p||!installer)return;
@@ -395,6 +405,15 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
   permissionReturn.current=false;
   if(installer)try{await installer.discard();}catch{}
   updateTransfer(null);setShowOffer(false);
+ };
+ const retryIntegrity=async()=>{
+  if(transferRef.current?.stage!=="integrity"||inFlight.current)return;
+  // Never reuse a rejected cache or offer. The user must explicitly choose
+  // Update again only after an entirely fresh metadata verification.
+  await discardDownload();
+  writePrefs({...prefsRef.current,offer:null,cachedAt:0});
+  setStatus("idle");
+  await check(false);
  };
  const allowInstallation=async()=>{
   const p=transferRef.current;if(!p||p.stage!=="permission"||!installer)return;
@@ -420,7 +439,7 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
   });
   return ()=>{sub.remove();appSub?.remove();};
  },[]);
- const ctx={current,prefs,status,checking,check,showNotes:()=>setShowInstalled(true),download,installedNotes,transfer,cancelDownload,discardDownload,allowInstallation,installReady,browserDownload};
+ const ctx={current,prefs,status,checking,check,showNotes:()=>setShowInstalled(true),download,installedNotes,transfer,cancelDownload,discardDownload,allowInstallation,installReady,browserDownload,retryIntegrity};
  return <UpdateContext.Provider value={ctx}>
   {children}
   {allowNotice&&showInstalled&&installedNotes&&<Dialog testID="ward-whats-new-dialog" accessibilityLabel={ulabel("notes",locale)} close={dismissInstalled}>
@@ -2624,7 +2643,7 @@ function App() {
         {prompt && (
           <Dialog close={() => resolve(null)}>
             <Text style={heading}>{prompt.title}</Text>
-            <TextInput style={box} value={input} onChangeText={change} />
+            <TextInput testID="ward-prompt-input" disableFullscreenUI={true} accessibilityLabel={prompt.title} placeholder={prompt.title} placeholderTextColor="#526b7d" cursorColor={resolvedAppearance==="dark"?appearancePalette.link:blue} selectionColor={resolvedAppearance==="dark"?appearancePalette.active:"#dceaf1"} style={[base,box,{color:ink,backgroundColor:"white",minHeight:48,fontFamily:"Source",fontSize:16}]} value={input} onChangeText={change} />
             <Action label="Save" onPress={() => resolve(input.trim())} />
             <Action outline label="Cancel" onPress={() => resolve(null)} />
           </Dialog>

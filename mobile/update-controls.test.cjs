@@ -87,7 +87,8 @@ const sha=v=>createHash("sha256").update(v).digest("hex");
 const release={schemaVersion:1,repository:u.REPO,package:u.PACKAGE,signerSha256:u.SIGNER,versionName:"0.3.0",versionCode:u.CURRENT.versionCode+1,tag:"v0.3.0-rn-preview.1",releaseUrl:u.releaseUrl("v0.3.0-rn-preview.1"),notes:{en:["Synthetic future update."]},apk:{fileName:u.APK_NAME,size:66933393,sha256:"a".repeat(64),url:u.urlFor("v0.3.0-rn-preview.1",u.APK_NAME)}};
 const raw=JSON.stringify(release),manifestUrl=u.urlFor(release.tag,u.MANIFEST_NAME);
 const metadata=[{tag_name:release.tag,html_url:release.releaseUrl,draft:false,prerelease:true,assets:[{name:u.APK_NAME,state:"uploaded",browser_download_url:release.apk.url,size:release.apk.size,digest:"sha256:"+release.apk.sha256},{name:u.MANIFEST_NAME,state:"uploaded",browser_download_url:manifestUrl,size:raw.length,digest:"sha256:"+sha(raw)}]}];
-global.fetch=async(url,opts)=>{assert.equal(opts.method,"GET");assert([u.API,manifestUrl].includes(url));return {ok:true,status:200,headers:{get:()=>null},text:async()=>url===u.API?JSON.stringify(metadata):raw};};
+let metadataCalls=0;global.fetch=async(url,opts)=>{metadataCalls++;return fetchFixture(url,opts)};
+const fetchFixture=async(url,opts)=>{assert.equal(opts.method,"GET");assert([u.API,manifestUrl].includes(url));return {ok:true,status:200,headers:{get:()=>null},text:async()=>url===u.API?JSON.stringify(metadata):raw};};
 mock["expo-application"]={applicationId:u.PACKAGE,nativeApplicationVersion:u.CURRENT.versionName,nativeBuildVersion:String(u.CURRENT.versionCode)};
 mock["expo-crypto"].CryptoDigestAlgorithm={SHA256:"SHA-256"};
 mock["expo-crypto"].digestStringAsync=async(_,s)=>sha(s);
@@ -95,7 +96,7 @@ let transferMode="pending",resolveDL,rejectDL,progressListener,appStateListener,
 const installer={
  download:offer=>{downloadCount++;assert.equal(offer.apk.url,release.apk.url);assert.equal(offer.signerSha256,u.SIGNER);
    if(transferMode==="network")return Promise.reject({code:"E_NETWORK"});
-   if(transferMode==="integrity")return Promise.reject({code:"E_INTEGRITY"});
+   if(transferMode==="integrity")return Promise.reject({code:"E_INTEGRITY",message:"Unexpected download encoding"});
    return new Promise((resolve,reject)=>{resolveDL=resolve;rejectDL=reject;});},
  cancel:async()=>{rejectDL?.({code:"E_CANCELLED"});},
  discard:async()=>{},
@@ -163,7 +164,7 @@ const modal=id=>tree.root.findAllByType("Modal").some(x=>x.props.testID===id);
  tap("Later");await settle();
  // Integrity errors never expose browser fallback.
  transferMode="integrity";tap("Update now");await settle();assert(texts().includes("The APK could not be verified. Do not install it."));assert(!button("Open official download"));
- assert.equal(downloadCount,4);
+ assert(texts().some(t=>t.includes("(I5)")));assert(button("Check again"));const callsBefore=metadataCalls;tap("Check again");await settle();assert.equal(metadataCalls,callsBefore+2,"retry must perform fresh metadata validation");assert(button("Update now"));assert.equal(downloadCount,4);assert(!button("Open official download"));
  act(()=>tree.unmount());
  console.log("PASS native Settings runtime version, installed What's New reopen, validated update notes, progress/cancel, network official fallback, user-only permission, installer request and integrity failure blocks fallback");
 })().catch(e=>{console.error(e);process.exitCode=1});

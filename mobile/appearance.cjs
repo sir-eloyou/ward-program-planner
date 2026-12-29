@@ -53,7 +53,13 @@ function createAppearance(React,Native){
  function wrap(Component,kind){
   return React.forwardRef(function ThemeNative(props,ref){
    const theme=React.useContext(ThemeContext),{paint}=theme;
-   if(!paint)return h(Component,{...props,ref});
+   if(!paint){
+    // Android may inherit a system-dark default text colour even when the
+    // in-app theme is explicitly Light. Supply a readable default; authored
+    // field colours remain authoritative.
+    if(kind==="input")return h(Component,{...props,ref,style:Array.isArray(props.style)?[{color:"#173651"},...props.style]:{color:"#173651",...(props.style||{})},placeholderTextColor:props.placeholderTextColor||"#526b7d",cursorColor:props.cursorColor||"#195176",selectionColor:props.selectionColor||"#dceaf1"});
+    return h(Component,{...props,ref});
+   }
    const next={...props,ref,style:mapStyle(props.style,true,kind)};
    if(kind==="text")next.style=[{color:theme.dateAccent?P.dateText:P.text},next.style,theme.dateAccent&&{color:P.dateText}];
    if(kind==="view"&&props.testID==="ward-attendance-total-tile")next.style=[next.style,{backgroundColor:P.attendance}];
@@ -61,6 +67,7 @@ function createAppearance(React,Native){
    if(kind==="input"){
     next.placeholderTextColor=color(props.placeholderTextColor||P.muted);
     next.selectionColor=color(props.selectionColor||P.link);
+    next.cursorColor=color(props.cursorColor||P.link);
     // Fields with no explicit text style still need a legible foreground.
     next.style=[{color:P.text},next.style];
    }else if(kind==="switch"){
