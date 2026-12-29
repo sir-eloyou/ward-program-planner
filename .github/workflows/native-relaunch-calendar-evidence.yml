@@ -11,21 +11,21 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          run-id: 52467349563
+          run-id: 52472496882
           github-token: ${{ github.token }}
-          pattern: ward-members-page-device-*
+          name: ward-members-anchor-retry-tablet768
           path: evidence
       - name: Inspect failing capture XML
         run: |
           python - <<'PY'
           import glob,os,xml.etree.ElementTree as E,re
-          for device in ['phone320','phone390','landscape1366','large320']:
-            root='evidence/ward-members-page-device-'+device
+          for device in ['tablet768']:
+            root='evidence'
             files=glob.glob(root+'/**/*.xml',recursive=True)
             print('DEVICE',device,'FILES',len(files))
-            selected=[p for p in files if re.search('navigation-Members|return-day|back-month|persisted|relaunch',os.path.basename(p),re.I)]
+            selected=[p for p in files if re.search('restore-actual-button|navigation-Settings',os.path.basename(p),re.I)]
             if not selected: selected=sorted(files,key=os.path.getmtime)[-5:]
-            for p in sorted(selected,key=lambda p:('navigation-Members' in p,p))[-12:]:
+            for p in sorted(selected)[-16:]:
               print('EVIDENCE',p)
               tree=E.parse(p)
               for n in tree.iter('node'):
