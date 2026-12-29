@@ -1,0 +1,68 @@
+name: Ward Planner v0.2.12 coordinated web release proof
+on:
+  push:
+    branches: ['release/web-v0.2.12-20261229']
+    paths: ['qa/ward-web-v0212-release/**','.github/workflows/ward-coordinated-web-release.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore exactly reviewed web source; verify official public release and patch link metadata
+        working-directory: qa/ward-web-v0212-release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18125478536/zip" -o reviewed.zip
+          echo "eb9901995c7351ad0b8d5d9ed005fb90f4c310e8b2b9a0fbba0c009a3bdb29a8  reviewed.zip" | sha256sum -c
+          unzip -q reviewed.zip -d reviewed
+          status="$(curl --silent --show-error --max-time 30 -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v0.2.12-rn-preview.1" -o official.json)"
+          if [ "$status" = "200" ]; then
+          python - <<'PY'
+          import json
+          m=json.load(open('release-info.json'));r=json.load(open('official.json'));assert r['draft']==False and r['published_at'] and r['tag_name']==m['tag']
+          for n in [m['aliasName'],m['canonicalName']]:
+              a=next(i for i in r['assets'] if i['name']==n)
+              assert a['size']==m['size'] and a['digest']=='sha256:'+m['sha256'] and a['state']=='uploaded'
+          up=next(i for i in r['assets'] if i['name']=='ward-planner-update.json')
+          assert up['digest']=='sha256:'+m['manifestSha256']
+          print('Official release metadata and updater asset digest verified')
+          PY
+          elif [ "$status" = "404" ]; then
+            echo "Preview proof only: signed CI artifact bound; public publication still pending and must be verified separately before production deployment."
+          else
+            echo "Unexpected release metadata status: $status"; exit 1
+          fi
+          python publish-link.py reviewed release-info.json release
+          node --check release/api/apk-download-count.mjs
+          node --check "release/public/assets/$(grep -o 'apk-download-counter-[a-f0-9]*.js' release/public/index.html)"
+          node --check release/public/sw.js
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          import {createReader} from './release/api/apk-download-count.mjs';
+          const m=JSON.parse(fs.readFileSync('release-info.json'));const floor=m.snapshot.assets.reduce((n,a)=>n+a.downloads,0);
+          const v=await createReader(async()=>{throw Error('offline')})();
+          assert.equal(v.totalDownloads,floor);assert.equal(v.status,'stale');console.log('PASS fresh server cold fallback',floor);
+          JS
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Verify exact new link and cumulative/offline UX
+        working-directory: qa/ward-web-v0212-release
+        run: python release-browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-web-v0212-verified-release
+          path: |
+            qa/ward-web-v0212-release/release/
+            qa/ward-web-v0212-release/proof/
+          if-no-files-found: error

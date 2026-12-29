@@ -1,0 +1,108 @@
+{
+  "tag": "v0.2.12-rn-preview.1",
+  "versionName": "0.2.12",
+  "versionCode": 15,
+  "size": 67047711,
+  "sha256": "86a6fbbe1f80184643acf955b83cae311b0b42b516abe87fb198d679dac306d7",
+  "aliasName": "Ward-Planner-v0.2.12.apk",
+  "canonicalName": "Ward-Planner-React-Native.apk",
+  "manifestSha256": "0848da3ad0fc9e1a80ea6e2737f891d925df6426d0b5a71d23c47ea9874d23af",
+  "signedCiRun": 52511230654,
+  "signedArtifactId": 18141161442,
+  "signedArtifactSha256": "9a3ad07e6fd3f03ddc00577f991500a40ebb8a6dda481ffc45709819c6947986",
+  "snapshot": {
+    "checkedAt": "2026-12-29T11:43:25.000Z",
+    "assets": [
+      {
+        "id": 961945649,
+        "tag": "v0.2.11-rn-preview.1",
+        "name": "Ward-Planner-React-Native.apk",
+        "downloads": 12
+      },
+      {
+        "id": 961945650,
+        "tag": "v0.2.11-rn-preview.1",
+        "name": "Ward-Planner-v0.2.11.apk",
+        "downloads": 10
+      },
+      {
+        "id": 959814708,
+        "tag": "v0.2.10-rn-preview.1",
+        "name": "Ward-Planner-React-Native.apk",
+        "downloads": 5
+      },
+      {
+        "id": 959814715,
+        "tag": "v0.2.10-rn-preview.1",
+        "name": "Ward-Planner-v0.2.10.apk",
+        "downloads": 4
+      },
+      {
+        "id": 956229646,
+        "tag": "v0.2.9-rn-preview.1",
+        "name": "Ward-Planner-React-Native.apk",
+        "downloads": 47
+      },
+      {
+        "id": 956285042,
+        "tag": "v0.2.9-rn-preview.1",
+        "name": "Ward-Planner-v0.2.9.apk",
+        "downloads": 3
+      },
+      {
+        "id": 955652371,
+        "tag": "v0.2.8-rn-preview.1",
+        "name": "Ward-Planner-React-Native.apk",
+        "downloads": 26
+      },
+      {
+        "id": 955308973,
+        "tag": "v0.2.7-rn-preview.1",
+        "name": "Ward-Planner-React-Native.apk",
+        "downloads": 31
+      },
+      {
+        "id": 953097773,
+        "tag": "v0.2.6-rn-preview.1",
+        "name": "Ward-Planner-React-Native.apk",
+        "downloads": 12
+      },
+      {
+        "id": 952369459,
+        "tag": "v0.2.5-rn-preview.1",
+        "name": "Ward-Planner-React-Native.apk",
+        "downloads": 3
+      },
+      {
+        "id": 951486904,
+        "tag": "v0.2.4-rn-preview.1",
+        "name": "Ward-Planner-React-Native.apk",
+        "downloads": 5
+      },
+      {
+        "id": 950884588,
+        "tag": "v0.2.0-rn-preview.1",
+        "name": "Ward-Planner-React-Native.apk",
+        "downloads": 4
+      },
+      {
+        "id": 950522342,
+        "tag": "v0.1.1-preview.2",
+        "name": "app-arm64-v8a-release.apk",
+        "downloads": 8
+      },
+      {
+        "id": 950522350,
+        "tag": "v0.1.1-preview.2",
+        "name": "app-armeabi-v7a-release.apk",
+        "downloads": 2
+      },
+      {
+        "id": 950522343,
+        "tag": "v0.1.1-preview.2",
+        "name": "app-x86_64-release.apk",
+        "downloads": 2
+      }
+    ]
+  }
+}
