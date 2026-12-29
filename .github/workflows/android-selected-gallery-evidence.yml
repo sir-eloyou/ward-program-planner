@@ -11,9 +11,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          run-id: 52475297037
+          run-id: 52476783618
           github-token: ${{ github.token }}
-          pattern: ward-fresh-gallery-*
+          pattern: ward-fresh-gallery-*-preview
           path: evidence
       - run: |
           pip install pillow
@@ -35,8 +35,6 @@ jobs:
             out=io.BytesIO();canvas.save(out,'JPEG',quality=84,optimize=True)
             b=base64.b64encode(out.getvalue()).decode()
             for i in range(0,len(b),12000):print('SCREENSHOT',key,i//12000,b[i:i+12000])
-          sheet('hymns','Actual Android hymn picker • Phone & tablet',[('Phone',get('phone390','hymn','hymn-popup')),('Tablet',get('tablet768','hymn','hymn-popup'))],1200,1100)
           for dev in ['phone390','tablet768']:
             sheet('preview-'+dev,'Actual Android program preview & print • '+dev,[(label,get(dev,'preview','preview-'+name)) for label,name in [('Script','script'),('Agenda','agenda'),('Handout','handout'),('Print / PDF','print-controls')]],1800,1100)
-            sheet('dark-'+dev,'Actual Android Deep Navy • '+dev+' (fresh app)',[(name.title(),get(dev,'dark','dark-'+name)) for name in ['home','programs','members','settings']],1800,1100)
           PY
