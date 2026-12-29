@@ -65,9 +65,9 @@ def main():
     target=rename[name];(out/'assets'/target).write_text(retarget(blob.decode()));newchunks.append('assets/'+target)
  css=(ROOT/'paper-style.css').read_bytes();cssnew='ward-paper-review-'+hashlib.sha256(css).hexdigest()[:12]+'.css';(out/'assets'/cssnew).write_bytes(css)
  idx=(base/'index.html').read_text();idx=retarget(once(idx,oldrev,newrev))
- link=re.search(r'<link rel="stylesheet" href="/assets/ward-handout-[0-9a-f]+\\.css">',idx)
+ link=re.search(r'<link rel="stylesheet" href="/assets/ward-handout-[0-9a-f]+\.css">',idx)
  assert link,"exact handout stylesheet missing"
- idx=once(idx,link.group(0),link.group(0)+'\\n<link rel="stylesheet" href="/assets/'+cssnew+'">')
+ idx=once(idx,link.group(0),link.group(0)+'\n<link rel="stylesheet" href="/assets/'+cssnew+'">')
  (out/'index.html').write_text(idx)
  sw=(base/'sw.js').read_text();sw=once(sw,oldrev,newrev)
  for old,new in rename.items():sw=sw.replace(old,new)
@@ -75,7 +75,7 @@ def main():
  for asset in [cssnew,*[x.split('/')[-1] for x in newchunks]]:
     if '"/assets/'+asset+'"' not in sw:
        sw=once(sw,'"/assets/'+appnew+'"','"/assets/'+appnew+'","/assets/'+asset+'"')
- (out/'sw.js').write_text(sw);(out/'ward-release.json').write_text(json.dumps({'revision':newrev})+'\\n')
+ (out/'sw.js').write_text(sw);(out/'ward-release.json').write_text(json.dumps({'revision':newrev})+'\n')
  changed=['index.html','sw.js','ward-release.json','assets/'+appnew,'assets/'+cssnew]+newchunks
  for f in base.rglob('*'):
     if f.is_file() and str(f.relative_to(base)) not in changed:assert (out/f.relative_to(base)).read_bytes()==f.read_bytes(),f
