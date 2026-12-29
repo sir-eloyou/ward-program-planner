@@ -1,0 +1,34 @@
+name: Ward Planner relaunch and calendar evidence (read only)
+on:
+  push:
+    branches: [qa/android-relaunch-calendar-evidence]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52467349563
+          github-token: ${{ github.token }}
+          pattern: ward-members-page-device-*
+          path: evidence
+      - name: Inspect failing capture XML
+        run: |
+          python - <<'PY'
+          import glob,os,xml.etree.ElementTree as E,re
+          for device in ['phone320','phone390','landscape1366','large320']:
+            root='evidence/ward-members-page-device-'+device
+            files=glob.glob(root+'/**/*.xml',recursive=True)
+            print('DEVICE',device,'FILES',len(files))
+            selected=[p for p in files if re.search('navigate-Members|return-day|back-month|persisted|relaunch',os.path.basename(p),re.I)]
+            if not selected: selected=sorted(files,key=os.path.getmtime)[-5:]
+            for p in selected[-12:]:
+              print('EVIDENCE',p)
+              tree=E.parse(p)
+              for n in tree.iter('node'):
+                t=n.get('text') or n.get('content-desc') or n.get('resource-id') or ''
+                if t: print(t,n.get('bounds'),n.get('selected'))
+          PY
