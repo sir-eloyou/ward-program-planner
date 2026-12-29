@@ -23,6 +23,8 @@ import {
   AppState,
   NativeModules,
   NativeEventEmitter,
+  PermissionsAndroid,
+  Platform,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView as NativeSafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -52,6 +54,7 @@ const {ThemeContext,PaintScope,AppearancePanel,View,Text,Pressable,TextInput,Scr
 });
 const {ProgramBrowser,MonthBrowser}=require("./program-browser")(React,{View,Text,TextInput,Pressable,Modal,ScrollView,useWindowDimensions,Glyph,Keyboard});
 const UpdateCheck=require("./update-check.cjs");
+const UpdateDiagnostics=require("./update-diagnostics.cjs");
 const GuidedTour=require("./guided-tour.cjs");
 const TourContext=React.createContext(null);
 function usePlannerDimensions(){
@@ -94,6 +97,14 @@ const heading = {
   fontSize: 22,
   letterSpacing: -0.6,
 };
+const {NotificationProvider,NotificationBell,NotificationPanel,notifyProgramSaved}=require("./notifications-ui")(React,{
+  View,Text,Pressable,Switch,Dialog,Action,Glyph,NativeModules,NativeEventEmitter,
+  AppState,PermissionsAndroid,Platform,Linking,Alert,base,box,heading,blue,border,ink
+});
+function NotificationLayer({children,data,navigation,blocked}){
+  const updates=useContext(UpdateContext);
+  return <NotificationProvider data={data} navigation={navigation} blocked={blocked} checkUpdate={()=>updates?.check(false)}>{children}</NotificationProvider>;
+}
 const buttonCenter={ flexWrap:"nowrap", alignItems:"center", alignContent:"center", justifyContent:"center" };
 const primary = {
   ...buttonCenter,
@@ -164,11 +175,24 @@ function Action({ label, onPress, disabled = false, outline = false, glyph, layo
     </Pressable>
   );
 }
-function Dialog({ children, close, accessibilityLabel, testID }) {
+function Dialog({ children, close, accessibilityLabel, testID, keyboardAware=false, keyboardExpected=false }) {
   const {height}=useWindowDimensions();
+  const [keyboardTop,setKeyboardTop]=useState(null);
+  useEffect(()=>{
+    if(!keyboardAware)return;
+    const show=Keyboard?.addListener?.('keyboardDidShow',e=>setKeyboardTop(e.endCoordinates?.screenY??null));
+    const hide=Keyboard?.addListener?.('keyboardDidHide',()=>setKeyboardTop(null));
+    const current=Keyboard?.metrics?.();if(current?.screenY!=null)setKeyboardTop(current.screenY);
+    return()=>{show?.remove?.();hide?.remove?.()};
+  },[keyboardAware]);
+  // Prompt-only: a full-height transparent Android Modal may stay behind IME
+  // even when the root window reports its original height. Keep input visible
+  // above the measured keyboard, and leave other dialogs exactly unchanged.
+  const measured=Number.isFinite(keyboardTop), avoiding=keyboardAware&&(measured||keyboardExpected&&height<500), available=avoiding?Math.max(64,Math.min(height,measured?keyboardTop-24:Math.round(height*.31))):height;
+  const compact=avoiding&&available<220;
   // Percent maxHeight alone does not bound a Yoga ScrollView inside a
   // transparent Modal. Long pickers previously extended under system bars.
-  const safeHeight=Math.max(140,height-64);
+  const safeHeight=avoiding?Math.max(60,available-12):Math.max(140,height-64);
   return (
     <Modal
       visible
@@ -184,7 +208,8 @@ function Dialog({ children, close, accessibilityLabel, testID }) {
           backgroundColor: "#102c45aa",
           justifyContent: "center",
           alignItems: "center",
-          padding: 16,
+          padding: avoiding?6:16,
+          ...(avoiding?{flex:0,height:available,justifyContent:compact?"flex-start":"center"}:{})
         }}
       >
         <View
@@ -192,15 +217,15 @@ function Dialog({ children, close, accessibilityLabel, testID }) {
           accessibilityViewIsModal={!!accessibilityLabel}
           style={[
             box,
-            { width: "100%", maxWidth: 540, maxHeight: safeHeight, flexShrink: 1, padding: 18 },
+            { width: "100%", maxWidth: 540, maxHeight: safeHeight, flexShrink: 1, padding: compact?8:18 },
           ]}
         >
           <ScrollView
             testID="ward-dialog-scroll"
-            style={{flexGrow:0,flexShrink:1,maxHeight:Math.max(100,safeHeight-36)}}
+            style={{flexGrow:0,flexShrink:1,maxHeight:Math.max(compact?44:100,safeHeight-(compact?16:36))}}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator
-            contentContainerStyle={{ gap: 12, paddingBottom:4 }}
+            contentContainerStyle={{ gap: compact?5:12, paddingBottom:4 }}
           >
             {children}
           </ScrollView>
@@ -237,6 +262,15 @@ const updateStrings={
  install:["Install update","I-install ang update","I-install ang update","I-install an update"],
  installer:["Android installer opened. Confirm installation on your device.","Bukas na ang Android installer. Kumpirmahin ang installation sa device.","Naablihan ang Android installer. Kumpirmaha ang pag-install sa device.","Bukas na an Android installer. Kumpirmahon an pag-install sa device."],
  network:["Couldn't download the update. Try again or use the official browser download.","Hindi ma-download ang update. Subukan muli o gamitin ang opisyal na browser download.","Wala ma-download ang update. Sulayi pag-usab o gamita ang opisyal nga browser download.","Dai na-download an update. Probaron giraray o gamiton an opisyal na browser download."],
+ integrityI0:["Verification failed (reference I0).","Hindi na-verify (reference I0).","Wala ma-verify (reference I0).","Dai na-verify (reference I0)."],
+ integrityI1:["Installed app identity could not be confirmed (I1).","Hindi nakumpirma ang identity ng naka-install na app (I1).","Wala makumpirma ang identity sa app (I1).","Dai nakumpirma an identity kan app (I1)."],
+ integrityI2:["Update metadata could not be confirmed (I2).","Hindi nakumpirma ang update metadata (I2).","Wala makumpirma ang update metadata (I2).","Dai nakumpirma an update metadata (I2)."],
+ integrityI3:["The update version does not match the installed app (I3).","Hindi tugma ang bersyon ng update (I3).","Dili motakdo ang bersyon sa update (I3).","Dai magkapareho an bersyon kan update (I3)."],
+ integrityI4:["The download destination could not be verified (I4).","Hindi na-verify ang download destination (I4).","Wala ma-verify ang download destination (I4).","Dai na-verify an download destination (I4)."],
+ integrityI5:["Downloaded data did not match the verified release (I5).","Hindi tumugma ang download sa verified release (I5).","Dili motakdo ang download sa verified release (I5).","Dai magkapareho an download asin verified release (I5)."],
+ integrityI6:["APK package or signature could not be confirmed (I6).","Hindi nakumpirma ang APK package o signature (I6).","Wala makumpirma ang APK package o signature (I6).","Dai nakumpirma an APK package o signature (I6)."],
+ integrityI7:["The verified update file is missing or changed (I7).","Nawala o nagbago ang verified update file (I7).","Nawala o nausab ang verified update file (I7).","Nawala o nagbago an verified update file (I7)."],
+ retryIntegrity:["Check again","Suriin muli","Susihon pag-usab","Suriin giraray"],
  integrity:["The APK could not be verified. Do not install it.","Hindi ma-verify ang APK. Huwag itong i-install.","Wala ma-verify ang APK. Ayaw kini i-install.","Dai napatunayan an APK. Dai ini i-install."],
  storage:["Not enough space for the verified update. Free some storage and try again.","Kulang ang storage para sa update. Magbakante at subukan muli.","Kulang ang storage para sa update. Pagbakante ug sulayi pag-usab.","Kulang an storage para sa update. Magbakante asin probaron giraray."],
  installerError:["Android installer unavailable. Use the official browser download.","Hindi available ang Android installer. Gamitin ang opisyal na browser download.","Dili magamit ang Android installer. Gamita ang opisyal nga browser download.","Dai magamit an Android installer. Gamiton an opisyal na browser download."],
@@ -300,7 +334,7 @@ function UpdateOffer({offer,locale,download,insideModal=false,cached=false}){
     <Action outline label={ulabel("cancel",locale)} disabled={transfer.stage==="cancelling"} onPress={controller.cancelDownload}/>
   </View>:transfer?.stage==="permission"?<View style={{gap:8}}><Text style={base}>{ulabel("permissionHelp",locale)}</Text><Action label={ulabel("permission",locale)} onPress={controller.allowInstallation}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
   transfer&&["ready","installer"].includes(transfer.stage)?<View style={{gap:8}}><Text accessibilityLiveRegion="polite" style={base}>{ulabel(transfer.stage,locale)}</Text><Action label={ulabel("install",locale)} onPress={controller.installReady}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
-  transfer?.stage==="integrity"?<Text accessibilityLiveRegion="polite" style={[base,{color:"#9c2c2c",fontFamily:"SourceBold"}]}>{ulabel("integrity",locale)}</Text>:
+  transfer?.stage==="integrity"?<View testID="ward-update-integrity" style={{gap:8}}><Text accessibilityLiveRegion="polite" style={[base,{color:"#9c2c2c",fontFamily:"SourceBold"}]}>{ulabel("integrity",locale)}</Text><Text style={base}>{ulabel("integrity"+(transfer.integrityReason||"I0"),locale)}</Text><Action outline label={ulabel("retryIntegrity",locale)} disabled={controller.checking} onPress={controller.retryIntegrity}/></View>:
   <View style={{gap:8}}>{transfer&&<Text accessibilityLiveRegion="polite" style={base}>{ulabel(transfer.stage,locale)}</Text>}
    <Action label={ulabel("download",locale)} glyph="download" onPress={()=>download(offer,locale)}/>
    {transfer&&["network","installerError"].includes(transfer.stage)&&<Action outline label={ulabel("browser",locale)} onPress={()=>controller.browserDownload(offer,locale)}/>}
@@ -348,6 +382,8 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
   if(!active.current){inFlight.current=false;return;}
   const applied=UpdateCheck.applyCheck(prefsRef.current,result,{automatic:false});
   writePrefs(applied.prefs);setStatus(result.status);setChecking(false);inFlight.current=false;
+  // Only the existing verified updater result can request an OS update alert.
+  if(result.status==="update")NativeModules?.WardNotifications?.notifyUpdate?.(result.offer.versionName,result.offer.versionCode)?.catch?.(()=>{});
   if(automatic&&result.status==="update"&&result.offer.versionCode>prefsRef.current.lastPromptedCode)setOfferPending(result.offer);
  };
  useEffect(()=>{
@@ -373,7 +409,7 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
    if(result==="permission-required")updateTransfer({...previous,stage:"permission"});
    else if(result==="installer-opened"){updateTransfer({...previous,stage:"installer"});setShowOffer(false);}
    else updateTransfer({...previous,stage:"installerError"});
-  }catch(e){updateTransfer({...previous,stage:errorStage(e)});}
+  }catch(e){updateTransfer({...previous,stage:errorStage(e),integrityReason:UpdateDiagnostics.reason(e)});}
  };
  const download=async(offer,language)=>{
   const valid=UpdateCheck.validManifest(offer,current);
@@ -384,7 +420,7 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
   updateTransfer(next);
   try{await installer.download(valid);if(transferRef.current?.stage==="cancelling"){await installer.discard();updateTransfer({...next,stage:"cancelled"});return;}
    updateTransfer({...next,received:next.total,stage:"ready"});await installReady();
-  }catch(e){updateTransfer({...next,stage:errorStage(e)});}
+  }catch(e){updateTransfer({...next,stage:errorStage(e),integrityReason:UpdateDiagnostics.reason(e)});}
  };
  const cancelDownload=async()=>{
   const p=transferRef.current;if(!p||!installer)return;
@@ -395,6 +431,15 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
   permissionReturn.current=false;
   if(installer)try{await installer.discard();}catch{}
   updateTransfer(null);setShowOffer(false);
+ };
+ const retryIntegrity=async()=>{
+  if(transferRef.current?.stage!=="integrity"||inFlight.current)return;
+  // Never reuse a rejected cache or offer. The user must explicitly choose
+  // Update again only after an entirely fresh metadata verification.
+  await discardDownload();
+  writePrefs({...prefsRef.current,offer:null,cachedAt:0});
+  setStatus("idle");
+  await check(false);
  };
  const allowInstallation=async()=>{
   const p=transferRef.current;if(!p||p.stage!=="permission"||!installer)return;
@@ -420,7 +465,7 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
   });
   return ()=>{sub.remove();appSub?.remove();};
  },[]);
- const ctx={current,prefs,status,checking,check,showNotes:()=>setShowInstalled(true),download,installedNotes,transfer,cancelDownload,discardDownload,allowInstallation,installReady,browserDownload};
+ const ctx={current,prefs,status,checking,check,showNotes:()=>setShowInstalled(true),download,installedNotes,transfer,cancelDownload,discardDownload,allowInstallation,installReady,browserDownload,retryIntegrity};
  return <UpdateContext.Provider value={ctx}>
   {children}
   {allowNotice&&showInstalled&&installedNotes&&<Dialog testID="ward-whats-new-dialog" accessibilityLabel={ulabel("notes",locale)} close={dismissInstalled}>
@@ -705,6 +750,7 @@ function Header({items,activeIndex,bottomNav=false,menuLabel="Navigation menu",n
   return <View testID="ward-native-header" onLayout={({nativeEvent:{layout}})=>setHeaderHeight(old=>Math.abs(old-layout.height)>1?layout.height:old)} style={{backgroundColor:navy,paddingHorizontal:width<360?8:12,paddingVertical:4,gap:2}}>
     <View testID="ward-native-header-top" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:4,minHeight:48}}>
       <View style={{flex:1,minWidth:0,flexShrink:1}}>{brand}</View>
+      {bottomNav&&<NotificationBell/>}
       {languageControl}
       {!bottomNav&&hamburger}
     </View>
@@ -2312,6 +2358,7 @@ const runtime = {
   TourReplay,
   LiveCountdown:props=><TourTarget target="timer"><LiveCountdown {...props}/></TourTarget>,
   UpdatePanel,
+  NotificationPanel,
   Design,
   PreviewTools:props=><TourTarget target="share"><PreviewTools {...props}/></TourTarget>,
   AttendanceSummary,
@@ -2349,6 +2396,7 @@ const runtime = {
             JSON.stringify(data),
           );
         });
+        notifyProgramSaved(data);
       },
     }),
   },
@@ -2383,7 +2431,7 @@ function TourReplay({locale}){
 }
 const noop=()=>{};
 const {Planner:PracticePlanner}=require("./planner")({
-  ...runtime,TourReplay:()=>null,UpdatePanel:()=>null,bottomNavigation:false,registerNavigation:undefined,
+  ...runtime,TourReplay:()=>null,UpdatePanel:()=>null,NotificationPanel:()=>null,bottomNavigation:false,registerNavigation:undefined,
   S:{table:()=>({put:async()=>{}})},back:noop,navigate:noop,top:noop,
   editScript:noop,location:{reload:noop},document:{documentElement:{requestFullscreen:noop},exitFullscreen:noop},
   navigator:{clipboard:{writeText:async()=>{}},share:async()=>{},wakeLock:{request:async()=>({release:noop})}},
@@ -2540,9 +2588,11 @@ function App() {
     [tourOffer,setTourOffer]=useState(false),
     [tourStep,setTourStep]=useState(null),
     [advisoryAccepted,setAdvisoryAccepted]=useState(session["ward-planner-advisory-v1"]==="accepted"),
-    [navigation,setNavigation]=useState(null),[keyboardVisible,setKeyboardVisible]=useState(false);
+    [navigation,setNavigation]=useState(null),[keyboardVisible,setKeyboardVisible]=useState(false),[promptFocused,setPromptFocused]=useState(false);
+  const promptViewport=useWindowDimensions();
   const deviceScheme=typeof useColorScheme==="function"?useColorScheme():"light";
   const resolvedAppearance=resolveAppearance(appearance,deviceScheme);
+  const bootLoading=!error&&!fontError&&(!ready||!data);
   const tourStepRef=useRef(null);tourStepRef.current=tourStep;
   const tourOfferRef=useRef(false);tourOfferRef.current=tourOffer;
   const markTourSeen=()=>{
@@ -2583,7 +2633,7 @@ function App() {
       "hardwareBackPress",
       () => {if(tourOfferRef.current)return false;if(tourStepRef.current!==null){if(tourStepRef.current>0)setTourStep(v=>GuidedTour.back(v));else setTourStep(null);return true;}return !!goBack?.();},
     );
-    const show=Keyboard?.addListener?.('keyboardDidShow',()=>setKeyboardVisible(true)),hide=Keyboard?.addListener?.('keyboardDidHide',()=>setKeyboardVisible(false));
+    const show=Keyboard?.addListener?.('keyboardDidShow',()=>setKeyboardVisible(true)),hide=Keyboard?.addListener?.('keyboardDidHide',()=>{setKeyboardVisible(false);setPromptFocused(false)});
     return () => {listener.remove();show?.remove();hide?.remove();clearTimeout(quickStartTimer);notifyNavigation=undefined;};
   }, []);
   const resolve = (v) => {
@@ -2594,14 +2644,15 @@ function App() {
   return (
     <SafeAreaProvider>
       <LiveLayout.Provider value={{mode:liveMode,setMode:setLiveMode}}>
-      <ThemeContext.Provider value={{preference:appearance,resolved:resolvedAppearance,paint:!tourOffer&&tourStep===null&&!liveMode&&resolvedAppearance==="dark",setPreference:setAppearance}}>
-      <SafeAreaView style={{flex:1,backgroundColor:tourOffer||(!ready&&!error&&!fontError)?navy:liveMode==="night"?"#102d44":paper}}>
+      <ThemeContext.Provider value={{preference:appearance,resolved:resolvedAppearance,paint:!bootLoading&&!tourOffer&&tourStep===null&&!liveMode&&resolvedAppearance==="dark",setPreference:setAppearance}}>
+      <SafeAreaView style={{flex:1,backgroundColor:tourOffer||bootLoading?navy:liveMode==="night"?"#102d44":paper}}>
         <HymnOverlayProvider>
-        <StatusBar barStyle={tourOffer||!ready||liveMode==="night"||(tourStep===null&&!liveMode&&resolvedAppearance==="dark")?"light-content":"dark-content"} />
+        <StatusBar backgroundColor={bootLoading||tourOffer?navy:liveMode==="night"?"#102d44":tourStep===null&&!liveMode&&resolvedAppearance==="dark"?appearancePalette.bg:"#ffffff"} barStyle={tourOffer||bootLoading||liveMode==="night"||(tourStep===null&&!liveMode&&resolvedAppearance==="dark")?"light-content":"dark-content"} />
         {error || fontError ? (
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
           <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt||tourOffer||tourStep!==null}>
+          <NotificationLayer data={data} navigation={navigation} blocked={!advisoryAccepted||!!prompt||tourOffer||tourStep!==null||!!liveMode}>
           {tourOffer?<TourOffer locale={data.ui} begin={startTour} skip={markTourSeen}/>:<>
           <TourReplayContext.Provider value={startTour}>
           <PlannerScrollView
@@ -2617,16 +2668,19 @@ function App() {
           </TourReplayContext.Provider>
           {tourStep!==null&&<TourScreen locale={data.ui} step={tourStep} onBack={()=>setTourStep(v=>GuidedTour.back(v))} onNext={()=>{if(tourStep===GuidedTour.steps.length-1)finishTour();else setTourStep(v=>GuidedTour.next(v));}} onFinish={finishTour}/>}
           </>}
+          </NotificationLayer>
           </UpdateProvider>
         ) : (
-          <ActivityIndicator />
+          <View testID="ward-boot-splash" accessible={false} importantForAccessibility="no-hide-descendants" style={{flex:1,justifyContent:"center",alignItems:"center",backgroundColor:navy}}>
+            <SvgXml xml={welcomeChapel} width={150} height={150}/>
+          </View>
         )}
         {prompt && (
-          <Dialog close={() => resolve(null)}>
-            <Text style={heading}>{prompt.title}</Text>
-            <TextInput style={box} value={input} onChangeText={change} />
-            <Action label="Save" onPress={() => resolve(input.trim())} />
-            <Action outline label="Cancel" onPress={() => resolve(null)} />
+          <Dialog keyboardAware keyboardExpected={promptFocused} testID="ward-prompt-dialog" close={() => {setPromptFocused(false);resolve(null)}}>
+            <Text style={[heading,(keyboardVisible||promptFocused)&&promptViewport.height<500?{fontSize:16,lineHeight:20}:{}]}>{prompt.title}</Text>
+            <TextInput testID="ward-prompt-input" disableFullscreenUI={true} returnKeyType="done" onFocus={()=>setPromptFocused(true)} onBlur={()=>setPromptFocused(false)} onSubmitEditing={()=>{setPromptFocused(false);resolve(input.trim())}} accessibilityLabel={prompt.title} placeholder={prompt.title} placeholderTextColor="#526b7d" cursorColor={resolvedAppearance==="dark"?appearancePalette.link:blue} selectionColor={resolvedAppearance==="dark"?appearancePalette.active:"#dceaf1"} style={[base,box,{color:ink,backgroundColor:"white",minHeight:48,fontFamily:"Source",fontSize:16}]} value={input} onChangeText={change} />
+            <Action label="Save" onPress={() => {setPromptFocused(false);resolve(input.trim())}} />
+            <Action outline label="Cancel" onPress={() => {setPromptFocused(false);resolve(null)}} />
           </Dialog>
         )}
       </HymnOverlayProvider>

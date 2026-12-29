@@ -155,7 +155,7 @@ module.exports = function createProgramBrowser(React, RN) {
     onClose,
     children,
     closeLabel,
-    menuStyle=false
+    menuStyle=false,statusMenu=false
   }) {
     const {width,height}=useWindowDimensions();
     // Landscape Android navigation bars may overlay a transparent Modal. Reserve
@@ -176,7 +176,7 @@ module.exports = function createProgramBrowser(React, RN) {
         padding: 20
       }
     }, /*#__PURE__*/React.createElement(View, {
-      testID: "ward-program-action-sheet",
+      testID: statusMenu ? "ward-program-status-sheet" : "ward-program-action-sheet",
       style: [panel, {
         width: "100%",
         maxWidth: menuStyle ? 300 : 420,
@@ -195,7 +195,7 @@ module.exports = function createProgramBrowser(React, RN) {
         minHeight: 0
       },
       contentContainerStyle: {
-        gap: menuStyle ? 0 : 7
+        gap: statusMenu ? 10 : menuStyle ? 0 : 7
       }
     }, children), /*#__PURE__*/React.createElement(Action, {
       testID: "ward-program-sheet-close",
@@ -266,13 +266,13 @@ module.exports = function createProgramBrowser(React, RN) {
       h(Text,{style:[strong,{fontSize:15,flex:1,color:danger?"#b34d4d":ink}]},label)
     )));
   }
-  function Segment({label,icon,selected,testID,onPress,expand,iconOnly=false,weight=1,compact=false}){
+  function Segment({label,icon,selected,testID,onPress,expand,iconOnly=false,weight=1,compact=false,menuOption=false}){
     const scale=useScale();
     return h(Pressable,{testID,accessibilityRole:"button",accessibilityLabel:label,accessibilityState:{selected},onPress,
-      style:({pressed})=>({flex:expand?weight:undefined,flexShrink:iconOnly?0:1,minWidth:dp(48,scale),minHeight:dp(48,scale),borderRadius:7,paddingHorizontal:dp(compact?4:7,scale),paddingVertical:dp(7,scale),
-        borderWidth:1,borderColor:selected?edge:soft,
-        backgroundColor:selected?white:soft,flexDirection:"row",flexWrap:"nowrap",alignContent:"center",alignItems:"center",justifyContent:"center",gap:4,opacity:pressed ? .72 : 1})},
-      icon&&glyph(icon,dp(iconOnly?21:16,scale),selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:dp(compact?12:13,scale),color:selected?blue:ink,textAlign:"center",flexShrink:1}]},label));
+      style:({pressed})=>({flex:expand?weight:undefined,flexShrink:iconOnly||menuOption?0:1,minWidth:dp(48,scale),minHeight:dp(48,scale),borderRadius:7,paddingHorizontal:dp(menuOption?12:compact?4:7,scale),paddingVertical:dp(7,scale),
+        borderWidth:1,borderColor:menuOption?(selected?blue:edge):selected?edge:soft,
+        backgroundColor:menuOption?(selected?blue:white):selected?white:soft,flexDirection:"row",flexWrap:"nowrap",alignContent:"center",alignItems:"center",justifyContent:menuOption?"space-between":"center",gap:menuOption?8:4,opacity:pressed ? .72 : 1})},
+      icon&&glyph(icon,dp(iconOnly?21:16,scale),selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:dp(compact?12:13,scale),color:menuOption&&selected?white:selected?blue:ink,textAlign:menuOption?"left":"center",flexShrink:1,flex:menuOption?1:undefined}]},label),menuOption&&selected&&glyph("check",dp(18,scale),white));
   }
   function ProgramBrowser({
     programs,
@@ -349,8 +349,8 @@ module.exports = function createProgramBrowser(React, RN) {
           filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>onFilter(i),expand:available<500,weight:[1.2,.75,1.05][i],compact:available<500}))
         ),countInBar&&h(Text,{testID:"ward-program-count",accessibilityLiveRegion:"polite",style:[text,{fontSize:13,color:muted,marginLeft:"auto",flexShrink:0}]},found.length+" "+(found.length===1?L.program:L.programs))
       ),
-      filterMenu&&h(Sheet,{menuStyle:true,label:L.filters,visible:true,closeLabel:L.close,onClose:()=>setFilterMenu(false)},
-        filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>{setFilterMenu(false);onFilter(i);},expand:false})))
+      filterMenu&&h(Sheet,{menuStyle:true,statusMenu:true,label:L.filters,visible:true,closeLabel:L.close,onClose:()=>setFilterMenu(false)},
+        filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>{setFilterMenu(false);onFilter(i);},expand:false,menuOption:true})))
     ),membersPanel,view==="calendar" ? h(MonthBrowser,{programs:found,locale,types,describe,onOpen,actions,onAdd}) : h(React.Fragment,null,
     view === "grid" && !effectiveGrid && width > 0 && h(Text,{style:[text,{fontSize:13,color:muted}]},L.largeText),
     !result.count && /*#__PURE__*/React.createElement(View, {

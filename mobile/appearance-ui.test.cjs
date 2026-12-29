@@ -3,11 +3,11 @@ const babel = require("@babel/core"),
   React = require("react"),
   test = require("react-test-renderer");
 global.IS_REACT_ACT_ENVIRONMENT = true;
-let App, saved, seen=0, scheme='light';
+let App, saved, seen=0, scheme='light',viewport={width:390,height:844};
 const mock = {
   react: React,
   "react-native": {
-    useWindowDimensions: () => ({ width: 390, height: 844 }),
+    useWindowDimensions: () => viewport,
     useColorScheme:()=>scheme,
     View: "View",
     Text: "Text",
@@ -130,5 +130,27 @@ tap("Settings");tap("System");assert.equal(JSON.parse(saved).appearance,"system"
 scheme="dark";act(()=>tree.update(React.createElement(App)));assert.equal(rootBg(),p.bg);
 scheme="light";act(()=>tree.update(React.createElement(App)));assert.equal(rootBg(),"#f7f9fa");
 scheme="dark";act(()=>tree.update(React.createElement(App)));tap("Light");assert.equal(rootBg(),"#f7f9fa");assert.equal(JSON.parse(saved).appearance,"light");
-act(()=>tree.unmount());
+(async()=>{
+ async function saveTemplate(mode,name,fg,bg){
+  tap("Home");tap("Sacrament Meeting");tap("Save as template");
+  const field=tree.root.findAllByType("TextInput").find(x=>x.props.testID==="ward-prompt-input");
+  assert(field,"actual template name prompt missing");
+  assert.equal(flatten(field.props.style).color,fg);
+  assert.equal(flatten(field.props.style).backgroundColor,bg);
+  assert.ok(field.props.placeholderTextColor&&field.props.cursorColor&&field.props.selectionColor);
+  act(()=>field.props.onChangeText(name));
+  await act(async()=>{tap("Save");await Promise.resolve()});
+  assert(JSON.parse(saved).templates.some(t=>t.title===name),"template must be saved under the exact typed name");
+ }
+ await saveTemplate("light","QA Light Template","#173651","white");
+ tap("Settings");tap("Dark");
+ await saveTemplate("dark","QA Dark Template",p.text,p.field);
+ viewport={width:844,height:390};act(()=>tree.update(React.createElement(App)));tap("Home");tap("Sacrament Meeting");tap("Save as template");
+ let field=tree.root.findAllByType("TextInput").find(x=>x.props.testID==="ward-prompt-input");assert(field);act(()=>field.props.onFocus());
+ const dialog=tree.root.findAllByType("View").find(x=>x.props.testID==="ward-dialog-box");assert(flatten(dialog.props.style).maxHeight<=125,"Short landscape prompt should fit above estimated keyboard");
+ field=tree.root.findAllByType("TextInput").find(x=>x.props.testID==="ward-prompt-input");assert.equal(field.props.returnKeyType,"done");act(()=>field.props.onChangeText("QA Done Template"));
+ field=tree.root.findAllByType("TextInput").find(x=>x.props.testID==="ward-prompt-input");await act(async()=>{field.props.onSubmitEditing();await Promise.resolve()});assert(JSON.parse(saved).templates.some(t=>t.title==="QA Done Template"),"Native Done must save exact typed template name");
+ act(()=>tree.unmount());
+ console.log("PASS actual template prompt Light and Dark text contrast, saved names, cursor and placeholder");
+})().catch(e=>{console.error(e);process.exitCode=1});
 console.log("PASS actual native Appearance component: local preference persistence, System device-color updates, exact dark SVG/light art, menu contrast, white paper preview and independent Conduct night mode (mocked OS).");
