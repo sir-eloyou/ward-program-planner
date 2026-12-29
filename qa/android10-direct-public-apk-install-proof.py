@@ -115,29 +115,26 @@ route('Home');tapv('Sacrament Meeting','new-program')
 field=find('Not recorded','attendance-input',partial=True,edit=True);click_box(rect(field));sh('input','text','17');time.sleep(.5);dismiss_keyboard();find('17','attendance-entered',edit=True,scrollable=False)
 tapv('Back','editor-back',forward=False);route('Programs');find('2 programs','baseline-two-programs');find('Attendance: 17','baseline-retained',partial=True);capture('baseline-record-retained')
 
-# The direct APK is fetched from the official public URL by the QA runner,
-# checksum verified, then placed in the disposable device Downloads folder.
-# No app-internal staging, adb install of target, or security bypass.
-download=Path('out/direct-public-v0.2.13.apk')
-assert download.stat().st_size==67097015 and hashlib.sha256(download.read_bytes()).hexdigest()==ready['apkSha256']
-device_path='/sdcard/Download/Ward-Planner-v0.2.13.apk'
-adb('push',str(download),device_path)
-assert sh('sha256sum',device_path).split()[0]==ready['apkSha256']
-print('PASS exact authorized public direct-download file in Android Downloads',flush=True)
-# Open the standard Files entry point and use the actual accessible filename.
-print(sh('am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.APP_FILES'),flush=True)
-time.sleep(1)
-filename='Ward-Planner-v0.2.13.apk'
-for i in range(18):
- t=observe('files-downloads-'+str(i));n=find_node(t,filename)
- if n is not None:
-  capture('actual-direct-download-file');click_box(rect(n));break
- downloads=next((n for n in t.iter('node') if n.get('text')=='Downloads' and visible(n) and n.get('enabled')!='false'),None)
- if downloads is not None:click_box(rect(downloads));continue
- nav=next((n for caption in ['Show roots','Open from','Open navigation drawer','Navigate up'] if (n:=find_node(t,caption,True)) is not None),None)
- if nav is not None:click_box(rect(nav));continue
+# Test-only browser-like app obtains fresh official bytes via Android OS
+# DownloadManager with true HTTPS. This is not the Ward updater. It only
+# hands a digest-verified content URI to actual Package Installer on tap.
+adb('install','-r','out/direct-downloader-helper.apk')
+sh('am','start','-W','-n','com.wardqa.directdownload/.DirectActivity')
+for i in range(90):
+ t=observe('direct-downloader-'+str(i))
+ if find_node(t,'Official APK download failed') is not None:
+  capture('actual-direct-download-failure')
+  print(sh('logcat','-d','-s','WardDirectQA'),flush=True)
+  raise AssertionError('Actual Android DownloadManager official APK failed')
+ exact=find_node(t,'Verified official APK')
+ button=find_node(t,'Open verified official APK')
+ if exact is not None and button is not None and button.get('enabled')=='true':
+  capture('actual-direct-download-file')
+  print(sh('logcat','-d','-s','WardDirectQA'),flush=True)
+  assert ready['apkSha256'] in sh('logcat','-d','-s','WardDirectQA')
+  click_box(rect(button));break
  time.sleep(.6)
-else:raise AssertionError('Official APK not visible in standard Android Files Downloads')
+else:raise AssertionError('Actual DownloadManager did not verify official APK')
 allowed=False
 for i in range(40):
  t=observe('direct-installer-'+str(i));labels=[(n.get('text') or '')+' '+(n.get('content-desc') or '') for n in t.iter('node')]
@@ -160,7 +157,7 @@ for i in range(40):
   if switch is not None and not allowed:
    click_box(rect(switch));capture('direct-install-source-permission-enabled');allowed=True;sh('input','keyevent','4');time.sleep(1);continue
  # Some Devices return to Files after permission; reselect same observed filename.
- item=find_node(t,filename)
+ item=find_node(t,'Open verified official APK')
  if item is not None and allowed:click_box(rect(item));continue
  time.sleep(.7)
 else:raise AssertionError('No actual Android system confirmation for exact official file')
@@ -176,5 +173,5 @@ sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(5);close_notes()
 route('Programs');find('2 programs','retained-two-programs');find('Attendance: 17','retained-attendance',partial=True);capture('direct-update-retained-program')
 route('Members');find('Synthetic Updater Name','retained-member');capture('direct-update-retained-member')
 route('Settings');find('App version 0.2.13','installed-version');find('Build 16','installed-build');capture('direct-update-installed-version')
-(root/'direct-update-proof.json').write_text(json.dumps({'api':sh('getprop','ro.build.version.sdk').strip(),'route':'official public HTTPS bytes -> Android Downloads -> Files -> actual OS Package Installer Update','baseline':'0.2.12','installed':'0.2.13','versionCode':16,'installedSha256':ready['apkSha256'],'retainedPrograms':2,'retainedAttendance':17,'retainedMember':'Synthetic Updater Name','noTargetAdbInstall':True,'noUninstall':True},indent=2))
+(root/'direct-update-proof.json').write_text(json.dumps({'api':sh('getprop','ro.build.version.sdk').strip(),'route':'fresh official public HTTPS via Android DownloadManager -> verified content URI -> actual OS Package Installer Update','baseline':'0.2.12','installed':'0.2.13','versionCode':16,'installedSha256':ready['apkSha256'],'retainedPrograms':2,'retainedAttendance':17,'retainedMember':'Synthetic Updater Name','noTargetAdbInstall':True,'noUninstall':True},indent=2))
 print('PASS Android10 direct public APK file installed via actual Android system Update, exact hash and old records retained',flush=True)
