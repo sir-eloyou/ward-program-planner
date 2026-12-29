@@ -42,7 +42,7 @@ dismiss_notes()
 restore=source[source.index("# Import synthetic JSON"):source.index("\nnavigate('Programs')\ncheck('24 programs'")]
 exec(compile(restore,'qa/program-browser-device.py','exec'))
 # Define helper from exact same-binary anchor audit.
-block=source[source.index('def member_anchor('):source.index("\nfield,toggle,role=member_anchor")]
+block=source[source.index('def member_anchor('):source.index("\ntop_page();card=find(\'ward-program-open\'",source.index("def member_anchor("))]
 exec(compile(block,'qa/program-browser-device.py','exec'))
 route('member-selection',selected_gallery)
 route('hymn',hymn_gallery)
