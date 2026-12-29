@@ -4,15 +4,13 @@
   "versionCode": 15,
   "notes": {
     "en": [
-      "Separate Home, Programs, Members and Settings pages with fixed bottom navigation.",
-      "Create a program from Home and browse all eleven templates in one place.",
+      "Fixed bottom Home, Programs, Members and Settings navigation. Create programs and find all eleven templates in Home.",
       "Search and select saved member names in a compact floating picker, or enter a name manually.",
       "Larger controls on tablets, with footer and utility links only in Settings.",
       "Update in place without uninstalling. Existing local programs, attendance and members are retained."
     ],
     "tl": [
-      "Hiwalay na Home, Programs, Members at Settings na may bottom navigation.",
-      "Gumawa ng programa sa Home at tingnan ang lahat ng labing-isang template.",
+      "Hiwalay na Home, Programs, Members at Settings sa ilalim. Gumawa ng programa at makita ang lahat ng template sa Home.",
       "Maghanap at pumili ng naka-save na pangalan sa compact picker o mag-type ng pangalan.",
       "Mas malalaking controls sa tablet, at nasa Settings lamang ang footer at utility links.",
       "Mag-update nang hindi nag-a-uninstall. Mananatili ang mga naka-save na programa, attendance at members."
