@@ -1,0 +1,47 @@
+name: Ward combined API30 tablet exact signed splash retry
+on:
+  push:
+    branches: [qa/combined-api30-tablet-splash-retry]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SPLASH_WIDTH: 768
+      SPLASH_HEIGHT: 1024
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-combined-signed-review
+          run-id: 52550238163
+          github-token: ${{ github.token }}
+          path: out
+      - run: |
+          cd out
+          sha256sum -c SHA256SUMS.txt
+          echo '1d9bafd38527166cfc50f5be6bb9b134aebe2442283b51f632571d29d4fdce84  Ward-Planner-React-Native.apk' | sha256sum -c -
+          cd ..
+          python -m pip install --disable-pip-version-check pillow==11.3.0 numpy==2.2.6
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            python qa/native-splash-device.py || (adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-combined-api30-tablet-exact-retry
+          path: screens/
