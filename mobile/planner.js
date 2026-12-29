@@ -1604,7 +1604,7 @@ module.exports = function planner(runtime) {
         const jump=runtime.bottomNavigation&&e===`templates`,destination=jump?`home`:e;
         (_(!1), ee(destination), oe(``), runtime.navigate(destination,!!jump));
       }
-      e.useEffect(()=>{runtime.registerNavigation?.({route:E,labels:[F(Ce[0]),F(Ce[1]),F(Ce[4]),F(Ce[3])],select:nt});},[E,t.ui]);
+      e.useEffect(()=>{runtime.registerNavigation?.({route:E,labels:[F(Ce[0]),F(Ce[1]),F(Ce[4]),F(Ce[3])],select:nt,openProgram:id=>{const program=t.list.find(p=>p.id===id&&!p.archived);if(!program)return false;it(program);return true;}});},[E,t.ui]);
       function it(e, n = `edit`) {
         (ne(e.id), he(Number.isInteger(e.programLanguage)&&r[e.programLanguage]?e.programLanguage:t.ui===3?resolveOutputLanguage(t,e,"read"):t.ui), ce(0), setPreviewFormat(2), ue(0), nt(n));
       }
@@ -2377,6 +2377,7 @@ ht.length === 0 &&
                     t.ui===3&&n.jsx("small",{className:"fieldHelp",children:bikolDraft.strings.draftReviewNotice+" "+F("Program language follows Bikol when no output language is explicitly chosen.")+" "+F("Saved custom text and hymn titles stay unchanged.")}),
                     ct(`read`, tt[0]),
                     ct(`print`, tt[2]),
+                    runtime.NotificationPanel&&n.jsx(runtime.NotificationPanel,{locale:t.ui}),
                     n.jsx(runtime.UpdatePanel,{locale:t.ui}),
                     runtime.TourReplay&&n.jsx(runtime.TourReplay,{locale:t.ui}),
                     n.jsx(`p`, {

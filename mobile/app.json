@@ -16,7 +16,8 @@
     "plugins": [
       "expo-font",
       "expo-sqlite",
-      "./plugins/withWardUpdateInstaller.cjs"
+      "./plugins/withWardUpdateInstaller.cjs",
+      "./plugins/withWardNotifications.cjs"
     ],
     "newArchEnabled": false
   }

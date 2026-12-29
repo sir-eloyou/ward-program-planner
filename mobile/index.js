@@ -23,6 +23,8 @@ import {
   AppState,
   NativeModules,
   NativeEventEmitter,
+  PermissionsAndroid,
+  Platform,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView as NativeSafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -94,6 +96,14 @@ const heading = {
   fontSize: 22,
   letterSpacing: -0.6,
 };
+const {NotificationProvider,NotificationBell,NotificationPanel,notifyProgramSaved}=require("./notifications-ui")(React,{
+  View,Text,Pressable,Switch,Dialog,Action,Glyph,NativeModules,NativeEventEmitter,
+  AppState,PermissionsAndroid,Platform,Linking,Alert,base,box,heading,blue,border,ink
+});
+function NotificationLayer({children,data,navigation,blocked}){
+  const updates=useContext(UpdateContext);
+  return <NotificationProvider data={data} navigation={navigation} blocked={blocked} checkUpdate={()=>updates?.check(false)}>{children}</NotificationProvider>;
+}
 const buttonCenter={ flexWrap:"nowrap", alignItems:"center", alignContent:"center", justifyContent:"center" };
 const primary = {
   ...buttonCenter,
@@ -348,6 +358,8 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
   if(!active.current){inFlight.current=false;return;}
   const applied=UpdateCheck.applyCheck(prefsRef.current,result,{automatic:false});
   writePrefs(applied.prefs);setStatus(result.status);setChecking(false);inFlight.current=false;
+  // Only the existing verified updater result can request an OS update alert.
+  if(result.status==="update")NativeModules?.WardNotifications?.notifyUpdate?.(result.offer.versionName,result.offer.versionCode)?.catch?.(()=>{});
   if(automatic&&result.status==="update"&&result.offer.versionCode>prefsRef.current.lastPromptedCode)setOfferPending(result.offer);
  };
  useEffect(()=>{
@@ -705,6 +717,7 @@ function Header({items,activeIndex,bottomNav=false,menuLabel="Navigation menu",n
   return <View testID="ward-native-header" onLayout={({nativeEvent:{layout}})=>setHeaderHeight(old=>Math.abs(old-layout.height)>1?layout.height:old)} style={{backgroundColor:navy,paddingHorizontal:width<360?8:12,paddingVertical:4,gap:2}}>
     <View testID="ward-native-header-top" style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:4,minHeight:48}}>
       <View style={{flex:1,minWidth:0,flexShrink:1}}>{brand}</View>
+      {bottomNav&&<NotificationBell/>}
       {languageControl}
       {!bottomNav&&hamburger}
     </View>
@@ -2312,6 +2325,7 @@ const runtime = {
   TourReplay,
   LiveCountdown:props=><TourTarget target="timer"><LiveCountdown {...props}/></TourTarget>,
   UpdatePanel,
+  NotificationPanel,
   Design,
   PreviewTools:props=><TourTarget target="share"><PreviewTools {...props}/></TourTarget>,
   AttendanceSummary,
@@ -2349,6 +2363,7 @@ const runtime = {
             JSON.stringify(data),
           );
         });
+        notifyProgramSaved(data);
       },
     }),
   },
@@ -2383,7 +2398,7 @@ function TourReplay({locale}){
 }
 const noop=()=>{};
 const {Planner:PracticePlanner}=require("./planner")({
-  ...runtime,TourReplay:()=>null,UpdatePanel:()=>null,bottomNavigation:false,registerNavigation:undefined,
+  ...runtime,TourReplay:()=>null,UpdatePanel:()=>null,NotificationPanel:()=>null,bottomNavigation:false,registerNavigation:undefined,
   S:{table:()=>({put:async()=>{}})},back:noop,navigate:noop,top:noop,
   editScript:noop,location:{reload:noop},document:{documentElement:{requestFullscreen:noop},exitFullscreen:noop},
   navigator:{clipboard:{writeText:async()=>{}},share:async()=>{},wakeLock:{request:async()=>({release:noop})}},
@@ -2602,6 +2617,7 @@ function App() {
           <Text>{error || String(fontError)}</Text>
         ) : ready && data ? (
           <UpdateProvider localeSource={data} advisoryAccepted={advisoryAccepted} conducting={!!liveMode} promptActive={!!prompt||tourOffer||tourStep!==null}>
+          <NotificationLayer data={data} navigation={navigation} blocked={!advisoryAccepted||!!prompt||tourOffer||tourStep!==null||!!liveMode}>
           {tourOffer?<TourOffer locale={data.ui} begin={startTour} skip={markTourSeen}/>:<>
           <TourReplayContext.Provider value={startTour}>
           <PlannerScrollView
@@ -2617,6 +2633,7 @@ function App() {
           </TourReplayContext.Provider>
           {tourStep!==null&&<TourScreen locale={data.ui} step={tourStep} onBack={()=>setTourStep(v=>GuidedTour.back(v))} onNext={()=>{if(tourStep===GuidedTour.steps.length-1)finishTour();else setTourStep(v=>GuidedTour.next(v));}} onFinish={finishTour}/>}
           </>}
+          </NotificationLayer>
           </UpdateProvider>
         ) : (
           <ActivityIndicator />
