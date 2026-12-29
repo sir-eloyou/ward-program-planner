@@ -1,0 +1,33 @@
+name: Inspect dedicated Members device evidence (read only)
+on:
+  push:
+    branches: [qa/android-members-device-evidence]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52437174563
+          pattern: ward-members-page-device-*
+          path: evidence
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for folder in Path('evidence').glob('*'):
+              print('DEVICE',folder)
+              paths=sorted(folder.rglob('*.xml'))
+              for p in paths:
+                  if ('navigation-Members' not in p.name and 'back-dashboard' not in p.name and 'member-saved' not in p.name and 'members-page' not in p.name) or (p.name.startswith('back-dashboard') and not p.name.endswith(('-0.xml','-14.xml'))):continue
+                  print(p.name)
+                  for n in ET.parse(p).getroot().iter('node'):
+                      text=n.get('text','') or n.get('content-desc','')
+                      r=n.get('resource-id','')
+                      if text or r.startswith('ward-') or n.get('scrollable')=='true':
+                          print(text,r,n.get('bounds'),n.get('scrollable'),n.get('clickable'))
+          PY
