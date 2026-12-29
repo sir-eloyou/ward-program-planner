@@ -10,6 +10,7 @@ for host in github.com api.github.com; do
  printf 'subjectAltName=DNS:%s\nbasicConstraints=critical,CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' "$host" > "$WARD_FIXTURE_CA/$host.ext"
  openssl x509 -req -days 1 -in "$WARD_FIXTURE_CA/$host.csr" -CA "$WARD_FIXTURE_CA/root.pem" -CAkey "$WARD_FIXTURE_CA/root.key" -CAcreateserial -extfile "$WARD_FIXTURE_CA/$host.ext" -out "$WARD_FIXTURE_CA/$host.crt" 2>/dev/null
 done
+mkdir -p screens
 echo bad15 > fixture-mode.txt
 python qa/v0215-local-https-fixture.py > /tmp/ward-qa-fixture.log 2>&1 &
 proxy_pid=$!
@@ -20,18 +21,34 @@ for i in {1..20}; do
  sleep 1
 done
 python -c 'import json; assert json.load(open("/tmp/qa-listing.json"))[0]["tag_name"]=="v0.2.15-rn-preview.1"'
+# Do not remount or rewrite read-only system partitions. In this disposable
+# emulator only, bind a private copy of its existing CA directory (plus our
+# local test root) over the same path. Preserve the full original trust set.
+test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = "1"
 adb root; adb wait-for-device
-if ! adb remount; then
- adb disable-verity || true; adb reboot; adb wait-for-device
- until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 1; done
- adb root; adb wait-for-device; adb remount
-fi
+adb shell id | grep -F 'uid=0(root)'
 hash=$(openssl x509 -subject_hash_old -in "$WARD_FIXTURE_CA/root.pem" -noout)
-adb push "$WARD_FIXTURE_CA/root.pem" "/system/etc/security/cacerts/$hash.0"
-adb shell chown root:root "/system/etc/security/cacerts/$hash.0"
-adb shell chmod 644 "/system/etc/security/cacerts/$hash.0"
-adb shell restorecon "/system/etc/security/cacerts/$hash.0" || true
+d=/data/local/tmp/ward-qa-certs
+adb shell "mkdir -p $d && chmod 755 $d && cp -a /system/etc/security/cacerts/. $d/"
+adb push "$WARD_FIXTURE_CA/root.pem" "$d/$hash.0"
+adb shell "chown root:root $d/$hash.0; chmod 644 $d/$hash.0; chcon -R u:object_r:system_file:s0 $d"
+orig=$(adb shell 'find /system/etc/security/cacerts -type f | wc -l' | tr -d '\r')
+new=$(adb shell "find $d -type f | wc -l" | tr -d '\r')
+test "$new" -eq "$((orig+1))"
+adb shell "mount -o bind $d /system/etc/security/cacerts"
 adb shell test -r "/system/etc/security/cacerts/$hash.0"
+# Ensure existing zygote mount namespaces see exactly the same trusted root.
+# App source, app process, device signer checks and SELinux stay unmodified.
+if adb shell 'command -v nsenter' >/dev/null 2>&1; then
+for pid in $(adb shell 'pidof zygote64 zygote' | tr -d '\r'); do
+ if ! adb shell "nsenter -t $pid -m -- test -r /system/etc/security/cacerts/$hash.0"; then
+  adb shell "nsenter -t $pid -m -- mount -o bind $d /system/etc/security/cacerts"
+  adb shell "nsenter -t $pid -m -- test -r /system/etc/security/cacerts/$hash.0"
+ fi
+done
+fi
+adb shell ls -Z "/system/etc/security/cacerts/$hash.0"
+echo "PASS disposable system CA bind mount, original $orig certificates retained, local root added."
 # Emulator trust only. No app source, signing data, certificate pin or production URLs are relaxed.
 mkdir -p screens
 python qa/v0215-inapp-update-device.py

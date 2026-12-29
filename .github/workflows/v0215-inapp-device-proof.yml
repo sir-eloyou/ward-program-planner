@@ -1,3 +1,4 @@
+# QA-only retry: preserve read-only system partition; use disposable emulator CA bind mount.
 name: Exact public v0.2.14 native in-app download to v0.2.15 review and Update Center/Handout proof (no publish)
 on:
   push:
