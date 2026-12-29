@@ -1,0 +1,91 @@
+name: Ward Planner exact combined approved paper and banner preflight (no publish)
+on:
+  push:
+    branches: [review/web-banner-paper-integrated-20261230]
+    paths: ['.github/workflows/ward-web-banner-paper-integrated.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: e2d6bf2e1238b30949896ec9d19933eee16e1920
+          path: banner-source
+      - uses: actions/checkout@v4
+        with:
+          ref: fb2a7704f9669025377318a1d2fcdf84dfe25ff2
+          path: handout-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Materialize exact approved candidate archives; merge only shells and assets
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p integrated
+          for item in '18194982489 paper 812834a5359d459eea92d225d2e586c6fbc17ac62bdece006d118c0c28926204' '18193458855 banner 11696759222835ba2ecd906e923d957a4525775c476d5bb94ea9cd5abe62ae53' '18192849436 handout 40294d62563bd4709b1778742ba1ba7bac3e988ad1361b8d0ad177237855b210'; do
+            read -r id kind hash <<< "$item"
+            curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "integrated/$kind.zip"
+            echo "$hash  integrated/$kind.zip" | sha256sum -c
+            unzip -q "integrated/$kind.zip" -d "integrated/$kind"
+          done
+          python - <<'PY'
+          import pathlib, shutil, re, json, hashlib
+          R=pathlib.Path('integrated'); P=R/'paper/candidate'; B=R/'banner/candidate'; H=R/'handout/candidate'; C=R/'candidate'
+          shutil.copytree(P,C)
+          rev='ward-refresh-20261230-paper-banner-14'
+          old=json.loads((P/'ward-release.json').read_text())['revision']
+          bp=json.loads((R/'banner/proof/banner-proof.json').read_text())
+          names=['ward-android-banner-40901aaf2200.js','ward-android-banner-945d2d8e17bd.css']
+          for n in names: shutil.copy2(B/'assets'/n,C/'assets'/n)
+          x=(C/'index.html').read_text(); x=x.replace(old,rev)
+          additions='\n<link rel="stylesheet" href="/assets/'+names[1]+'">\n<script defer src="/assets/'+names[0]+'"></script>\n'
+          assert x.count('</html>')==1; x=x.replace('</html>',additions+'</html>')
+          (C/'index.html').write_text(x)
+          s=(C/'sw.js').read_text().replace(old,rev)
+          m=re.search(r'const assets=(\[.*?\])\n',s); assert m
+          a=json.loads(m.group(1)); a+=['/assets/'+n for n in names]
+          assert len(a)==len(set(a))
+          assert all((C/n.lstrip('/')).is_file() for n in a if n!='/')
+          s=s[:m.start(1)]+json.dumps(a,separators=(',',':'))+s[m.end(1):]
+          (C/'sw.js').write_text(s)
+          (C/'ward-release.json').write_text(json.dumps({'revision':rev})+'\n')
+          for f in H.rglob('*'):
+            if f.is_file() and f.relative_to(H).as_posix() not in ['index.html','sw.js','ward-release.json']:
+              assert (C/f.relative_to(H)).read_bytes()==f.read_bytes(),f
+          for f in P.rglob('*'):
+            if f.is_file() and f.relative_to(P).as_posix() not in ['index.html','sw.js','ward-release.json']:
+              assert (C/f.relative_to(P)).read_bytes()==f.read_bytes(),f
+          for n in names: assert (C/'assets'/n).read_bytes()==(B/'assets'/n).read_bytes()
+          assert (C/'assets'/bp['sourceMetadata']).read_bytes()==(H/'assets'/bp['sourceMetadata']).read_bytes()
+          proof={'revision':rev,'base':json.loads((H/'ward-release.json').read_text())['revision'],'files':{f.relative_to(C).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for f in C.rglob('*') if f.is_file()}}
+          (R/'integration-proof.json').write_text(json.dumps(proof,indent=2))
+          for kind,source,proofname in [('paper','qa/ward-paper-design/browser-test.py','paper-proof.json'),('banner','banner-source/qa/ward-web-android-banner/browser-test.py','banner-proof.json'),('handout','handout-source/qa/ward-web-handout/browser-test.py','handout-proof.json')]:
+            loc=R/f'test-{kind}'; loc.mkdir()
+            shutil.copy2(source,loc/'browser-test.py'); (loc/'candidate').symlink_to(C.resolve(),target_is_directory=True); (loc/'proof').mkdir()
+            p=json.loads((R/kind/'proof'/proofname).read_text()); p['revision']=rev
+            (loc/'proof'/proofname).write_text(json.dumps(p))
+            if kind=='banner':
+              (loc/'base').mkdir(); (loc/'base/candidate').symlink_to(H.resolve(),target_is_directory=True)
+          PY
+      - run: pip install playwright && python -m playwright install --with-deps chromium && sudo apt-get install -y poppler-utils
+      - name: Combined real browser banner and new-release behavior
+        run: python integrated/test-banner/browser-test.py
+      - name: Combined real browser paper, shared view and PDF
+        run: python integrated/test-paper/browser-test.py
+      - name: Combined real browser handout and official links
+        run: python integrated/test-handout/browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-web-integrated-approved-candidate
+          path: |
+            integrated/candidate/
+            integrated/integration-proof.json
+            integrated/test-*/proof/
+          if-no-files-found: error
