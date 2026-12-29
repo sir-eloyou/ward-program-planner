@@ -1,0 +1,25 @@
+name: Inspect exact v0.2.13 signed artifact metadata (read only)
+on:
+  push:
+    branches: [qa/v0213-signed-artifact-evidence]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-v0213-signed-candidate
+          path: exact
+          repository: sir-eloyou/ward-program-planner
+          run-id: 52567838325
+          github-token: ${{ github.token }}
+      - name: Verify and report immutable metadata
+        run: |
+          cd exact
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cat ward-planner-update.json
+          stat -c '%n %s bytes' *.apk *.aab ward-planner-update.json
