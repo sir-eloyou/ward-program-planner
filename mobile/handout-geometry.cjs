@@ -6,7 +6,7 @@ function clampPose(p,page,canvas){
  const zoom=limit(p.zoom,1,MAX_ZOOM),factor=fit(page,canvas);
  if(!factor)return {zoom:1,x:0,y:0};
  const x=Math.max(0,(page.width*factor*zoom-canvas.width)/2),y=Math.max(0,(page.height*factor*zoom-canvas.height)/2);
- return {zoom,x:limit(p.x,-x,x),y:limit(p.y,-y,y)};
+ return {zoom,x:x===0?0:limit(p.x,-x,x),y:y===0?0:limit(p.y,-y,y)};
 }
 function point(t){const x=t?.pageX??t?.locationX,y=t?.pageY??t?.locationY;return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;}
 function distance(a,b){return a&&b?Math.hypot(a.x-b.x,a.y-b.y):Infinity;}
