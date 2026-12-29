@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.12",
-  "versionCode": 15,
+  "versionName": "0.2.13",
+  "versionCode": 16,
   "notes": {
     "en": [
-      "Fixed bottom Home, Programs, Members and Settings navigation. Create programs and find all eleven templates in Home.",
-      "Search and select saved member names in a compact floating picker, or enter a name manually.",
-      "Larger controls on tablets, with footer and utility links only in Settings.",
-      "Update in place without uninstalling. Existing local programs, attendance and members are retained."
+      "Clean gold chapel on navy at launch, including older Android, without a white placeholder.",
+      "Optional Android notifications and notification center for programs and update alerts. Private details stay off the lock screen.",
+      "Saved template cards with Use, Rename and confirmed Delete.",
+      "Readable template-name inputs, spaced status filters and safer update retry. Existing local data stays on your device."
     ],
     "tl": [
-      "Hiwalay na Home, Programs, Members at Settings sa ilalim. Gumawa ng programa at makita ang lahat ng template sa Home.",
-      "Maghanap at pumili ng naka-save na pangalan sa compact picker o mag-type ng pangalan.",
-      "Mas malalaking controls sa tablet, at nasa Settings lamang ang footer at utility links.",
-      "Mag-update nang hindi nag-a-uninstall. Mananatili ang mga naka-save na programa, attendance at members."
+      "Malinis na gold chapel sa navy sa pagbukas, pati lumang Android, walang white placeholder.",
+      "Opsyonal na Android notifications at notification center para sa programa at update. Walang pribadong detalye sa lock screen.",
+      "Saved template cards na may Use, Rename at kumpirmadong Delete.",
+      "Malinaw na template name, maayos na status filters at mas ligtas na update retry. Mananatili sa device ang naka-save na data."
     ]
   }
 }
