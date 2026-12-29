@@ -1,0 +1,71 @@
+name: Ward Planner integrated web picker offline review
+on:
+  push:
+    branches: ['qa/web-picker-offline-20261229']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 390, height: 844}
+          - {width: 768, height: 1024}
+          - {width: 1366, height: 900}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Restore byte-exact v6 and combined picker candidates
+        working-directory: qa/ward-web-members
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl -fLsS --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18119566447/zip" -o base.zip
+          echo 'b8f0b6115c1f291d32b4801b487ab4b4cd94d3836dccf6f5d95a7609f43c5e7a  base.zip' | sha256sum -c
+          unzip -q base.zip 'baseline/*'
+          curl -fLsS --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18119169908/zip" -o candidate.zip
+          echo '975176eb33775ccde05771d838cf798ddf234be9ef1c8134b638b4c22b023d1a  candidate.zip' | sha256sum -c
+          unzip -q candidate.zip 'picker/*' 'proof/picker-proof.json'
+          python - <<'PY'
+          import json,hashlib,pathlib
+          for n,s in json.load(open('public-manifest.json')):
+              assert hashlib.sha1((pathlib.Path('baseline')/n).read_bytes()).hexdigest()==s,n
+          for f in json.load(open('proof/picker-proof.json'))['files']:
+              p=pathlib.Path('picker')/f['path'].removeprefix('public/')
+              assert hashlib.sha1(p.read_bytes()).hexdigest()==f['sha1'],p
+          t=pathlib.Path('test.py').read_text()
+          t=t.replace("'candidate' if state['new'] else 'baseline'","'picker' if state['new'] else 'baseline'")
+          t=t.replace("NEXT='ward-refresh-20261229-members-1'","NEXT='ward-refresh-20261229-member-picker-1'")
+          assert "NEXT='ward-refresh-20261229-member-picker-1'" in t and "'picker' if state['new']" in t
+          old="   nav(p,'Members');heading(p,'Members');saved(p,'Demo Alice Santos')\n   assert not errors,errors"
+          new="""   nav(p,'Members');heading(p,'Members');saved(p,'Demo Alice Santos')
+             # Actual name chooser is available offline after a direct v6 update.
+             p.locator('.directory-name').filter(has_text='Demo Alice Santos').click()
+             p.locator('.directory-history-entry').filter(has_text='DEMO preserved program').click()
+             offline_name=p.get_by_role('combobox',name='Presiding',exact=True)
+             expect(offline_name).to_have_value('Demo Alice Santos')
+             offline_name.click();expect(p.locator('.wp-member-results').get_by_role('option',name='Demo Alice Santos')).to_have_attribute('aria-selected','true')
+             assert not errors,errors"""
+          # YAML strips its common indentation; normalize the embedded snippet.
+          new='\n'.join(new.splitlines()[:1]+['   '+line.lstrip() for line in new.splitlines()[1:]])
+          assert old in t
+          t=t.replace(old,new)
+          pathlib.Path('integrated-offline-test.py').write_text(t)
+          PY
+          python -m py_compile integrated-offline-test.py
+      - name: Direct update with saved names and attendance, then actual offline picker
+        working-directory: qa/ward-web-members
+        run: python integrated-offline-test.py ${{ matrix.width }} ${{ matrix.height }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-web-picker-offline-${{ matrix.width }}
+          path: qa/ward-web-members/proof/
+          if-no-files-found: error
