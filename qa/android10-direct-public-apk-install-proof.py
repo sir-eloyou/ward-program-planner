@@ -144,7 +144,7 @@ for i in range(40):
  update=find_node(t,'Update')
  if update is None:update=find_node(t,'Install')
  if installer and update is not None:
-  assert any('Ward Planner' in x for x in labels),'Expected actual Ward Planner system installer confirmation'
+  assert any(x.strip()=='Ward Program Planner' for x in labels),'Expected actual Ward Program Planner system installer confirmation'
   capture('direct-actual-system-installer-confirmation')
   print('PASS Android10 system Package Installer actual Ward Planner confirmation',flush=True)
   click_box(rect(update));break
@@ -169,7 +169,27 @@ installed=sh('pm','path',pkg).strip().splitlines()
 base=next((p.removeprefix('package:') for p in installed if p.startswith('package:') and p.endswith('/base.apk')),None)
 assert base and sh('sha256sum',base).split()[0]==ready['apkSha256'],'Actual installed exact public APK hash mismatch'
 print('PASS actual installed base APK digest equals official canonical v0.2.13',flush=True)
-sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(5);close_notes()
+# Standard OS completion may remain on-screen even after the package version
+# has changed. Open the installed app via the real completion button first;
+# if OS returns to its launcher/test source, relaunch without clearing data.
+for i in range(18):
+ t=observe('direct-postinstall-'+str(i))
+ labels=[(n.get('text') or '')+' '+(n.get('content-desc') or '') for n in t.iter('node')]
+ installer=any('packageinstaller' in (n.get('package') or '') or 'permissioncontroller' in (n.get('package') or '') for n in t.iter('node'))
+ if installer and any('App installed' in x for x in labels):
+  opened=find_node(t,'Open')
+  if opened is None:opened=find_node(t,'Done')
+  if opened is not None:capture('direct-system-install-completed');click_box(rect(opened));time.sleep(1);continue
+ if find_node(t,"What's new") is not None and find_node(t,"You're using the new version",True) is not None:
+  closed=find_node(t,'Close')
+  if closed is not None:click_box(rect(closed));time.sleep(.6);continue
+  move(t,True);continue
+ if find_node(t,'ward-bottom-home',resource=True) is not None:break
+ if any('launcher' in (n.get('package') or '') or 'com.wardqa.directdownload'==(n.get('package') or '') for n in t.iter('node')):
+  print(sh('am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-n',pkg+'/.MainActivity'),flush=True)
+  time.sleep(2);continue
+ time.sleep(.7)
+else:raise AssertionError('New exact app not visible after bounded actual system completion/open')
 route('Programs');find('2 programs','retained-two-programs');find('Attendance: 17','retained-attendance',partial=True);capture('direct-update-retained-program')
 route('Members');find('Synthetic Updater Name','retained-member');capture('direct-update-retained-member')
 route('Settings');find('App version 0.2.13','installed-version');find('Build 16','installed-build');capture('direct-update-installed-version')
