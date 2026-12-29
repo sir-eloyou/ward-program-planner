@@ -41,9 +41,9 @@ adb shell test -r "/system/etc/security/cacerts/$hash.0"
 # App source, app process, device signer checks and SELinux stay unmodified.
 if adb shell 'command -v nsenter' >/dev/null 2>&1; then
 for pid in $(adb shell 'pidof zygote64 zygote' | tr -d '\r'); do
- if ! adb shell "nsenter -t $pid -m -- test -r /system/etc/security/cacerts/$hash.0"; then
-  adb shell "nsenter -t $pid -m -- mount -o bind $d /system/etc/security/cacerts"
-  adb shell "nsenter -t $pid -m -- test -r /system/etc/security/cacerts/$hash.0"
+ if ! adb shell "nsenter -t $pid -m -- /system/bin/sh -c 'test -r /system/etc/security/cacerts/$hash.0'"; then
+  adb shell "nsenter -t $pid -m -- /system/bin/mount -o bind $d /system/etc/security/cacerts"
+  adb shell "nsenter -t $pid -m -- /system/bin/sh -c 'test -r /system/etc/security/cacerts/$hash.0'"
  fi
 done
 fi
