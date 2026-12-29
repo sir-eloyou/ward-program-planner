@@ -38,5 +38,8 @@ phase=6;clock+=61_000;const partial=await reader();assert.equal(partial.totalDow
 const cold=createReader(async()=>{throw Error("network")},()=>clock);
 assert.equal((await cold()).totalDownloads,166);assert.equal((await cold()).status,"stale");
 const malicious=createReader(async()=>response(first,'<https://evil.invalid/releases?per_page=100&page=2>; rel="next"'),()=>clock,seed);assert.equal((await malicious()).status,"unavailable");
+const roleSeed={checkedAt:"2026-12-28T00:00:00Z",assets:[{id:101,tag:old,name:"Ward-Planner-React-Native.apk",downloads:50}]};
+const replacement=createReader(async()=>response([release(old,[primary(old,999,4)])]),()=>clock,roleSeed);
+const replacementValue=await replacement();assert.equal(replacementValue.totalDownloads,50);assert.equal(replacementValue.status,"stale");assert.equal(replacementValue.counts.length,1);
 const raw=process.argv[2];if(raw){const releases=JSON.parse(fs.readFileSync(raw));const observed=extractAssets(releases);assert.equal(observed.reduce((n,a)=>n+a.downloads,0),166);assert.equal(observed.length,15);console.log("Verified production public snapshot",166,"downloads",observed.length,"official assets");}
 console.log("PASS cumulative increments, release paging, deduplication, official alias/ABI filtering, cold seed, failures, retained deleted assets, concurrency, cache and pagination trust");

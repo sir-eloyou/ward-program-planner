@@ -75,11 +75,20 @@ export function createReader(fetcher=fetch,now=Date.now,seed=SEED){
    try{
     const fresh=extractAssets(await readPages(fetcher));
     if(!fresh.length)throw Error("No eligible public assets");
-    const merged=new Map(fresh.map(a=>[a.id,a]));let retained=0;
+    // Treat an asset recreated under the exact same release tag/name as the
+    // same logical download endpoint. We cannot know whether a replacement
+    // copied the old counter, so keep the highest verified value, never sum it.
+    const role=a=>a.tag+"\u001f"+a.name;
+    const byId=new Map(fresh.map(a=>[a.id,a]));const merged=new Map();let retained=0;
+    for(const a of fresh){
+     const b=merged.get(role(a));
+     if(!b||a.downloads>b.downloads)merged.set(role(a),a);
+    }
     for(const a of assets){
-     const b=merged.get(a.id);
-     if(b&&(b.name!==a.name||b.tag!==a.tag))throw Error("Conflicting asset identity");
-     if(!b||b.downloads<a.downloads){merged.set(a.id,a);retained++}
+     const sameId=byId.get(a.id),b=merged.get(role(a));
+     if(sameId&&(sameId.name!==a.name||sameId.tag!==a.tag))throw Error("Conflicting asset identity");
+     if(!b||b.downloads<a.downloads){merged.set(role(a),a);retained++;}
+     else if(b.id!==a.id)retained++;
     }
     const next=[...merged.values()];
     const value=summarize(next,retained?"stale":"ok",new Date(now()).toISOString(),retained);

@@ -36,6 +36,13 @@ def await_count(p,amount,stale=False):
 with sync_playwright() as pw:
  browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
  for width,height in [(390,844),(768,1024),(1366,900)]:
+  # New visitor with no browser cache or local storage during API outage.
+  state.update(value=valid,fail=True);cold=browser.new_context(viewport={'width':width,'height':height},reduced_motion='reduce')
+  cold.route('**/*',lambda r:r.continue_() if r.request.url.startswith(ORIGIN) or r.request.url.startswith(('data:','blob:')) else r.abort())
+  coldpage=cold.new_page();coldpage.goto(ORIGIN);ready(coldpage)
+  assert coldpage.evaluate("localStorage.getItem('ward-apk-cumulative-downloads-v1')===null")
+  coldbox=footer(coldpage);await_count(coldpage,166,True)
+  coldbox.screenshot(path=str(OUT/f'cumulative-{width}-fresh-browser-last-verified.png'));cold.close()
   state.update(value=valid,fail=False);ctx=browser.new_context(viewport={'width':width,'height':height},reduced_motion='reduce')
   ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(ORIGIN) or r.request.url.startswith(('data:','blob:')) else r.abort())
   p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
