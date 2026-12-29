@@ -132,7 +132,8 @@ with sync_playwright() as pw:
   doc={**eng,"l":lang,"rows":[row]};a=open_shared(p,doc);check_link(a.locator("a.ward-hymn-link"),url)
  # English shared document with known explicit Bikol hymn, using the bundled verified manifest.
  doc={**eng,"rows":[["Opening hymn","Bikol (Bicolano) · #21 · Dios, Ama, Dangoda Man"]]}
- a=open_shared(p,doc);check_link(a.locator("a.ward-hymn-link"),"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/god-our-father-hear-us?lang=bik")
+ a=open_shared(p,doc);check_link(a.locator("a.ward-hymn-link"),"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/god-our-father-hear-us-pray?lang=bik")
+ doc={**eng,"l":3,"rows":[["Himno sa pagbukas","Bikol (Bicolano) · #21 · Dios, Ama, Dangoda Man"]]};a=open_shared(p,doc);check_link(a.locator("a.ward-hymn-link"),"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/god-our-father-hear-us-pray?lang=bik")
  doc={**eng,"script":True};a=open_shared(p,doc);expect(a.locator("a.ward-hymn-link")).to_have_count(0);expect(p.locator(".ward-fullscreen-trigger")).to_have_count(0)
  ctx.close();browser.close()
  server.shutdown()

@@ -28,10 +28,13 @@ jobs:
           unzip -q live.zip -d base
           python patch.py base/candidate candidate proof
           node --check "candidate/assets/$(python -c 'import json;print(json.load(open("proof/handout-proof.json"))["app"])')"
-      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: pip install playwright Pillow && python -m playwright install --with-deps chromium
       - name: Phone, tablet, desktop handout flows
         working-directory: qa/ward-web-handout
         run: python browser-test.py
+      - name: Assemble actual screenshot contact sheet
+        working-directory: qa/ward-web-handout
+        run: python sheet.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
