@@ -128,7 +128,11 @@ stage="";allowed=False
 for i in range(170):
  t=observe('download-state-'+str(i))
  if find_node(t,integrity,True) is not None:
-  capture('actual-integrity-error');print('REPRODUCED native updater integrity error; previous stage:',stage,flush=True);raise AssertionError('EXACT PUBLIC APK native E_INTEGRITY reproduced')
+  capture('actual-integrity-error')
+  (root/'integrity-error-context.json').write_text(json.dumps({'baseline':'0.2.12','target':'0.2.13','priorStage':stage,'api':sh('getprop','ro.build.version.sdk').strip(),'widthDp':W,'heightDp':H,'expectedCanonicalSha256':ready['apkSha256']},indent=2))
+  (root/'integrity-package-logs.txt').write_text(sh('logcat','-d','-s','PackageParser','PackageManager','PackageInstaller','ApkSignatureVerifier','ziparchive','AndroidRuntime','ReactNativeJS'))
+  print('REPRODUCED native updater integrity error; previous stage:',stage,flush=True)
+  raise AssertionError('EXACT PUBLIC APK native E_INTEGRITY reproduced')
  if find_node(t,"Couldn't check",True) is not None or find_node(t,"Download failed",True) is not None:
   print('Observed network status (continuing to verify)',flush=True)
  n=find_node(t,'Allow installation')
