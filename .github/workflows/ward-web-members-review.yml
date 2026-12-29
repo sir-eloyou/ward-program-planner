@@ -1,0 +1,81 @@
+name: Ward Planner web Members review (no publish)
+on:
+  push:
+    branches: ['review/web-members-page-20261229']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact currently released static files, prepare isolated candidate
+        working-directory: qa/ward-web-members
+        run: |
+          python - <<'PY'
+          import pathlib,hashlib,json,urllib.request,concurrent.futures,time,shutil
+          files=json.load(open('public-manifest.json'));root=pathlib.Path('baseline')
+          assert len(files)==86
+          def fetch(pair):
+              name,sha=pair;p=root/name
+              p.parent.mkdir(parents=True,exist_ok=True)
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen('https://ward-program-planner.vercel.app/'+name,timeout=30) as r:b=r.read()
+                      actual=hashlib.sha1(b).hexdigest()
+                      assert actual==sha,(name,actual,sha)
+                      p.write_bytes(b);return name
+                  except AssertionError:raise
+                  except Exception:
+                      if attempt==2:raise
+                      time.sleep(1)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:print('Verified',len(list(ex.map(fetch,files))),'exact live public files')
+          shutil.copytree(root,'candidate')
+          PY
+          python patch.py candidate proof
+          node --input-type=module --check < candidate/assets/index-members-*.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ward-web-members-pinned
+          path: |
+            qa/ward-web-members/baseline/
+            qa/ward-web-members/candidate/
+            qa/ward-web-members/proof/
+          if-no-files-found: error
+  browser:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 320, height: 740}
+          - {width: 390, height: 844}
+          - {width: 768, height: 1024}
+          - {width: 844, height: 390}
+          - {width: 1024, height: 768}
+          - {width: 1366, height: 900}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ward-web-members-pinned
+          path: qa/ward-web-members
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Browser UI and offline regression with synthetic records
+        working-directory: qa/ward-web-members
+        run: python test.py ${{ matrix.width }} ${{ matrix.height }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-web-members-${{ matrix.width }}-review
+          path: qa/ward-web-members/proof/
+          if-no-files-found: error
