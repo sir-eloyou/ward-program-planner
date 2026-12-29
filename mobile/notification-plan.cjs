@@ -4,7 +4,7 @@ const KINDS=["upcoming","ongoing","suggestion","updates"];
 const MAX_SCHEDULE=80, DAY=86400000, MINUTE=60000;
 const emptyPrefs=()=>Object.fromEntries(KINDS.map(k=>[k,false]));
 function prefs(raw){return Object.fromEntries(KINDS.map(k=>[k,raw?.[k]===true]));}
-const validId=v=>typeof v==="string"&&v.length>0&&v.length<=128&&!/[\x00-\x1f]/.test(v);
+const validId=v=>typeof v==="string"&&v.length>0&&v.length<=128&&!/[\x00-\x1f\uD800-\uDFFF]/.test(v);
 function localStart(day,time){
  if(typeof day!=="string"||typeof time!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^\d{2}:\d{2}$/.test(time))return null;
  const [y,m,d]=day.split("-").map(Number),[h,min]=time.split(":").map(Number);
@@ -35,19 +35,19 @@ function schedule(programs,rawPrefs,now=Date.now()){
   valid.push({id:prog.id,start});
  }
  valid.sort((a,b)=>a.start-b.start);
- const append=(kind,programId,event,when,expiresAt)=>{
+ const append=(kind,programId,event,when,expiresAt,suffix)=>{
   const chosen=adjustQuiet(when,expiresAt,kind);
   if(chosen===null||chosen<=now||chosen>=expiresAt)return;
-  const key=kind+":"+(programId?encodeURIComponent(programId)+":":"")+event;
-  if(key.length>512)return;
+  const key=kind+":"+(programId?encodeURIComponent(programId)+":":"")+event+(suffix?":"+suffix:"");
+  if(key.length>512||entries.some(e=>e.kind===kind&&e.programId===programId&&e.when===chosen))return;
   entries.push({key,kind,...(programId?{programId}:{}),when:chosen,expiresAt});
  };
  for(const v of valid){
   if(p.upcoming){
-   // 24 hours before; if created closer to the event, use one hour before.
-   // No last-minute reminder spam when a program is just about to start.
-   const at=v.start-DAY>now?v.start-DAY:v.start-60*MINUTE;
-   if(at>now)append("upcoming",v.id,v.start,at,v.start);
+   // Both reminders, subject to quiet hours, expiry and deduplication.
+   for(const [suffix,offset] of [["day",DAY],["hour",60*MINUTE]]){
+    const at=v.start-offset;if(at>now)append("upcoming",v.id,v.start,at,v.start,suffix);
+   }
   }
   if(p.ongoing)append("ongoing",v.id,v.start,v.start,v.start+60*MINUTE);
  }

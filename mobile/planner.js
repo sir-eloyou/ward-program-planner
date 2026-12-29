@@ -1604,7 +1604,7 @@ module.exports = function planner(runtime) {
         const jump=runtime.bottomNavigation&&e===`templates`,destination=jump?`home`:e;
         (_(!1), ee(destination), oe(``), runtime.navigate(destination,!!jump));
       }
-      e.useEffect(()=>{runtime.registerNavigation?.({route:E,labels:[F(Ce[0]),F(Ce[1]),F(Ce[4]),F(Ce[3])],select:nt,openProgram:id=>{const program=t.list.find(p=>p.id===id&&!p.archived);if(!program)return false;it(program);return true;}});},[E,t.ui]);
+      e.useEffect(()=>{runtime.registerNavigation?.({route:E,labels:[F(Ce[0]),F(Ce[1]),F(Ce[4]),F(Ce[3])],select:nt,openProgram:id=>{const program=t.list.find(p=>p.id===id&&!p.archived);if(!program)return false;it(program);return true;}});},[E,t,t.ui]);
       function it(e, n = `edit`) {
         (ne(e.id), he(Number.isInteger(e.programLanguage)&&r[e.programLanguage]?e.programLanguage:t.ui===3?resolveOutputLanguage(t,e,"read"):t.ui), ce(0), setPreviewFormat(2), ue(0), nt(n));
       }
