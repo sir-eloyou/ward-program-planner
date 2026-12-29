@@ -184,10 +184,16 @@ internal object WardNotificationStore {
             .put("scheduled", JSONArray(queue(r))).put("history", visibleHistory(r)).toString()
     @Synchronized fun getState(c: Context): String {
         val r = root(c); channels(c)
-        if (!allowed(c)) {
-            queue(r).forEach { cancelAlarm(c, it.optString("key")) }
-            enableJob(c, false)
+        val blocked = kinds.filter { !channelEnabled(c, it) }
+        val old = queue(r); val now = System.currentTimeMillis()
+        val keep = old.filterNot { it.optString("kind") in blocked || it.optLong("expiresAt") <= now || (it.optString("kind")=="updates" && it.optLong("versionCode") <= WardNotificationUpdateVerifier.installedCode(c)) }
+        val keys = keep.map { it.optString("key") }.toSet()
+        if (keep.size != old.size) {
+            old.filterNot { it.optString("key") in keys }.forEach { cancelAlarm(c, it.optString("key")) }
+            r.put("scheduled", JSONArray(keep)); save(c, r)
         }
+        blocked.forEach { cancelVisible(c, it) }
+        if ("updates" in blocked) enableJob(c, false)
         return state(c, r)
     }
     @Synchronized fun sync(c: Context, prefsJson: String, scheduleJson: String): String {
@@ -200,7 +206,7 @@ internal object WardNotificationStore {
         val r = root(c); val old = queue(r); val now = System.currentTimeMillis()
         val seen = cleanSeen(r, now); channels(c)
         val desired = (requested + old.filter { it.optString("kind") == "updates" }).filter {
-            p.optBoolean(it.optString("kind")) && allowed(c) && it.optString("key") !in seen &&
+            p.optBoolean(it.optString("kind")) && channelEnabled(c, it.optString("kind")) && it.optString("key") !in seen &&
                 it.optLong("expiresAt") > now && fireTime(it, now) != null &&
                 (it.optString("kind") != "updates" || it.optLong("versionCode") > WardNotificationUpdateVerifier.installedCode(c))
         }.sortedBy { it.optLong("when") }.take(MAX_QUEUE)
@@ -216,14 +222,14 @@ internal object WardNotificationStore {
             }
         }
         // Opt-out immediately dismisses system notifications, including delivered ones.
-        kinds.filter { !p.optBoolean(it) || !allowed(c) }.forEach { cancelVisible(c, it) }
+        kinds.filter { !p.optBoolean(it) || !channelEnabled(c,it) }.forEach { cancelVisible(c, it) }
         desired.forEach {
             // Replacing a PendingIntent with the same identity is safe and prevents
             // orphan alarms after OS cancellation/restart/permission changes.
             if (oldByKey[it.optString("key")]?.toString() != it.toString() || alarmIntent(c, it.optString("key"), false) == null)
                 setAlarm(c, it, now)
         }
-        enableJob(c, p.optBoolean("updates") && allowed(c))
+        enableJob(c, p.optBoolean("updates") && channelEnabled(c, "updates"))
         return state(c, r)
     }
     @Synchronized fun restore(c: Context) {
@@ -231,14 +237,14 @@ internal object WardNotificationStore {
         channels(c)
         val seen = cleanSeen(r, now)
         val keep = queue(r).filter {
-            p.optBoolean(it.optString("kind")) && allowed(c) && it.optString("key") !in seen &&
+            p.optBoolean(it.optString("kind")) && channelEnabled(c, it.optString("kind")) && it.optString("key") !in seen &&
             fireTime(it, now) != null &&
             (it.optString("kind") != "updates" || it.optLong("versionCode") > WardNotificationUpdateVerifier.installedCode(c))
         }.take(MAX_QUEUE)
         queue(r).forEach { cancelAlarm(c, it.optString("key")) }
         r.put("scheduled", JSONArray(keep)); save(c, r)
         keep.forEach { setAlarm(c, it, now) }
-        enableJob(c, p.optBoolean("updates") && allowed(c))
+        enableJob(c, p.optBoolean("updates") && channelEnabled(c, "updates"))
     }
     private fun genericBody(kind: String): String = when (kind) {
         "upcoming" -> "A scheduled program is coming up. Open Ward Planner."
@@ -266,7 +272,9 @@ internal object WardNotificationStore {
             .setPublicVersion(publicVersion).setCategory(Notification.CATEGORY_REMINDER)
             .addExtras(android.os.Bundle().apply { putString("wardKind", kind) })
         if (Build.VERSION.SDK_INT < 26) n.setPriority(Notification.PRIORITY_DEFAULT)
-        manager(c)?.notify("ward:$key", 0, n.build())
+        val m = manager(c) ?: error("Android notification manager unavailable")
+        check(channelEnabled(c,kind)) { "Notification permission/channel no longer available" }
+        m.notify("ward:$key", 0, n.build())
     }
     @Synchronized fun fire(c: Context, key: String) {
         val r = root(c); val now = System.currentTimeMillis()
@@ -288,13 +296,17 @@ internal object WardNotificationStore {
         val item = JSONObject(o.toString()).put("when", now).put("read", false).put("tapToken", token)
         // Save the history and dedup marker before showing. The tap is valid only
         // for a private, unguessable token attached to this delivered notification.
-        r.put("history", JSONArray((listOf(item) + history(r)).take(MAX_HISTORY)))
+        val previousHistory = history(r); val previousSeen = r.optJSONArray("seen") ?: JSONArray(); val previousCode = r.optLong("lastUpdateCode")
+        r.put("history", JSONArray((listOf(item) + previousHistory).take(MAX_HISTORY)))
         recordSeen(r, o, now)
-        if (kind == "updates") r.put("lastUpdateCode", maxOf(r.optLong("lastUpdateCode"), o.optLong("versionCode")))
+        if (kind == "updates") r.put("lastUpdateCode", maxOf(previousCode, o.optLong("versionCode")))
         save(c, r)
-        post(c, o, token)
+        try { post(c, o, token) } catch (_: Exception) {
+            r.put("history", JSONArray(previousHistory)).put("seen", previousSeen).put("lastUpdateCode", previousCode)
+            save(c,r)
+        }
     }
-    @Synchronized fun updatesEnabled(c: Context): Boolean = prefs(root(c)).optBoolean("updates") && allowed(c)
+    @Synchronized fun updatesEnabled(c: Context): Boolean = prefs(root(c)).optBoolean("updates") && channelEnabled(c, "updates")
     @Synchronized fun notifyUpdate(c: Context, name: String, code: Long) {
         if (!version.matches(name) || code !in 1L..2_100_000_000L ||
             !WardNotificationUpdateVerifier.isNewerInstalled(c, name, code) || !updatesEnabled(c)) return
@@ -401,7 +413,7 @@ class WardNotifications(private val context: ReactApplicationContext) : ReactCon
     @ReactMethod fun getState(p: Promise) = resolve(p) { WardNotificationStore.getState(context) }
     @ReactMethod fun sync(prefsJson: String, scheduleJson: String, p: Promise) = resolve(p) { WardNotificationStore.sync(context, prefsJson, scheduleJson) }
     @ReactMethod fun consumeTap(p: Promise) = resolve(p) {
-        WardNotificationStore.rememberTap(context, currentActivity?.intent)
+        WardNotificationStore.rememberTap(context, context.currentActivity?.intent)
         WardNotificationStore.consumeTap(context)
     }
     @ReactMethod fun markRead(key: String, p: Promise) = resolve(p) { WardNotificationStore.markRead(context, key); true }
