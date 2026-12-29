@@ -1,19 +1,21 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.11",
-  "versionCode": 14,
+  "versionName": "0.2.12",
+  "versionCode": 15,
   "notes": {
     "en": [
-      "One compact icon-only List, Grid and Calendar toolbar, with status tabs or a compact filter on small screens.",
-      "Warm date tile, clearer program cards, prominent attendance with distinct zero and unrecorded values.",
-      "Square full-month calendar days and stacked program actions in List and Grid.",
-      "Update in place without uninstalling. Existing local programs and attendance are retained."
+      "Separate Home, Programs, Members and Settings pages with fixed bottom navigation.",
+      "Create a program from Home and browse all eleven templates in one place.",
+      "Search and select saved member names in a compact floating picker, or enter a name manually.",
+      "Larger controls on tablets, with footer and utility links only in Settings.",
+      "Update in place without uninstalling. Existing local programs, attendance and members are retained."
     ],
     "tl": [
-      "Isang compact na toolbar na may List, Grid at Calendar, at status filter para sa maliliit na screen.",
-      "Mas malinaw na program cards, warm date tile, at malaking attendance count na may pagkakaiba ang zero at hindi pa naitala.",
-      "Square na mga araw sa buong Calendar at compact na action menu sa List at Grid.",
-      "Mag-update nang hindi ina-uninstall. Mananatili sa device ang mga naka-save na programa at attendance."
+      "Hiwalay na Home, Programs, Members at Settings na may bottom navigation.",
+      "Gumawa ng programa sa Home at tingnan ang lahat ng labing-isang template.",
+      "Maghanap at pumili ng naka-save na pangalan sa compact picker o mag-type ng pangalan.",
+      "Mas malalaking controls sa tablet, at nasa Settings lamang ang footer at utility links.",
+      "Mag-update nang hindi nag-a-uninstall. Mananatili ang mga naka-save na programa, attendance at members."
     ]
   }
 }

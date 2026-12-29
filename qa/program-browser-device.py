@@ -13,7 +13,12 @@ raw_hierarchy=hierarchy
 content_bounds=None
 def hierarchy(p):
  global content_bounds
+ content_bounds=None
  t=raw_hierarchy(p)
+ # A previous blind top swipe can open Android Quick Settings on launch. Only
+ # dismiss this observed system overlay; never issue Back into the actual app.
+ if any(n.get('resource-id')=='com.android.systemui:id/quick_settings_panel' for n in t.iter('node')):
+  sh('cmd','statusbar','collapse');time.sleep(.6);t=raw_hierarchy(capture('system-shade-dismissed'))
  # Android tablet emulator may show a one-time launcher tutorial covering tabs.
  # Dismiss only the observed educational overlay on the disposable emulator.
  tutorial=any(n.get('text')=='Do more with the Taskbar' for n in t.iter('node'))
@@ -63,33 +68,55 @@ def find(value,tag,*,partial=False,resource=False,scrollable=True,forward=True,r
     a,b=y2-18,y+18
     if not forward:a,b=b,a
     sh('input','swipe',str(cx),str(a),str(cx),str(b),'350')
-   else:scroll(forward)
+   else:
+    # If the desired node is in the XML with reversed/clipped bounds, use
+    # its observed location instead of jumping a whole content viewport.
+    clipped=None
+    if content_bounds:
+     fields=('resource-id',) if resource else ('text','content-desc','hint');q=value.casefold().replace("’","'")
+     for candidate in tree.iter('node'):
+      vals=[(candidate.get(k) or '').casefold().replace("’","'").strip() for k in fields]
+      if any(q in v if partial else v==q or resource and v.endswith('/'+q) for v in vals if v):
+       try:
+        x,y,x2,y2=rect(candidate);_,top,_,bottom=content_bounds
+        if y>=bottom-15:clipped=(True,max(160,y-bottom+180));break
+        if y2<=top+15:clipped=(False,max(160,top-y2+180));break
+       except (ValueError,TypeError):pass
+    scroll(*(clipped or (forward,None)))
   else:time.sleep(.4)
  raise AssertionError('Cannot observe visible '+value+' for '+tag)
 
 def tapv(value,tag,**kw):click_box(rect(find(value,tag,**kw)))
-def scroll(forward=True):
+def scroll(forward=True,distance=None):
  if content_bounds:
-  x,y,x2,y2=content_bounds;cx=x+min(24,max(12,(x2-x)//40));inset=max(25,min(55,(y2-y)//6));a,b=y2-inset,y+inset
+  x,y,x2,y2=content_bounds;cx=x+min(24,max(12,(x2-x)//40));inset=max(25,min(55,(y2-y)//6));a=y2-inset
+  # Tall tablets used to overshoot a just-clipped field by a full screen.
+  step=max(120,min(int((y2-y)*.44),distance or int((y2-y)*.44)))
+  b=max(y+inset,a-step)
  else:
   cx=W;a,b=min(int(H*1.42),H*2-270),int(H*.52)
+  if distance is not None:b=max(b,a-distance)
  if not forward:a,b=b,a
- sh('input','swipe',str(cx),str(a),str(cx),str(b),'350')
+ sh('input','swipe',str(cx),str(a),str(cx),str(b),'650')
 def top_page():
  for _ in range(8):scroll(False)
 
 def navigate(name):
  ids={'Home':'home','Programs':'list','Members':'members','Settings':'settings'}
  key='ward-bottom-'+ids[name]
- ime=sh('dumpsys','input_method')
- if re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.6)
- top_page()
- for attempt in range(6):
-  tree=hierarchy(capture('navigation-'+name+'-'+str(attempt)));target=matching(tree,key,resource=True)
-  if target is not None:click_box(rect(target));time.sleep(.7);top_page();return
+ for i in range(10):
+  # Primary destinations are fixed; do not scroll at all before observing one.
+  tree=hierarchy(capture('navigation-'+name+'-'+str(i)));target=matching(tree,key,resource=True)
+  if target is not None:
+   click_box(rect(target));time.sleep(.7);top_page();return
   back=matching(tree,'Back')
   if back is not None:click_box(rect(back));time.sleep(.7);continue
-  top_page();time.sleep(.4)
+  note=matching(tree,'Close')
+  if note is not None and (label(tree,"What's new") is not None or label(tree,"You're using the new version",True) is not None):click_box(rect(note));time.sleep(.5);continue
+  ime=sh('dumpsys','input_method')
+  if any((n.get('package') or '').startswith('com.google.android.inputmethod') for n in tree.iter('node')) and re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):
+   sh('input','keyevent','4');time.sleep(.6);continue
+  time.sleep(.7)
  raise AssertionError('Cannot find bottom destination '+name)
 
 def check(value,tag,**kw):return find(value,tag,**kw)
@@ -172,10 +199,33 @@ top_page();field=find('Search or add a name','add-member');click_box(rect(field)
 check('QA New Member','member-saved');capture('members-added-'+str(width))
 navigate('Programs');check('24 programs','post-members-count')
 top_page();check('Attendance: 7','attendance-recorded',partial=True);check('Attendance: 0','attendance-zero',partial=True);check('Attendance: not recorded','attendance-unrecorded',partial=True);capture('attendance-strip-'+str(width))
-# Actual program editor name input: floating saved matches, manual value, clear,
-# selected state and records not added to the member directory.
-top_page();tapv('QA Program 01','editor-open-member-picker',partial=True)
-field=find('ward-member-input','editor-member-input',resource=True);click_box(rect(field))
+# Actual program editor name input: bind the chosen field and chevron from
+# the same accessibility anchor, not the first generic (possibly clipped)
+# toggle on a multi-column tablet form.
+def member_anchor(tag,role=None,expected_value=None):
+ for i in range(20):
+  tree=hierarchy(capture(f'{tag}-{width}-{i}'));direction=True;distance=260
+  for anchor in tree.iter('node'):
+   if anchor.get('resource-id')!='ward-member-anchor':continue
+   field=next((n for n in anchor.iter('node') if n.get('resource-id')=='ward-member-input'),None)
+   toggle=next((n for n in anchor.iter('node') if n.get('resource-id')=='ward-member-toggle'),None)
+   if field is None or toggle is None:continue
+   found=toggle.get('content-desc') or toggle.get('text') or ''
+   if role is not None and found!=role:continue
+   if expected_value is not None and field.get('text')!=expected_value:continue
+   try:
+    fx,fy,fr,fb=rect(field);tx,ty,tr,tb=rect(toggle)
+    if visible(field) and visible(toggle) and fb-fy>=96 and tb-ty>=96 and fr-fx>=96 and tr-tx>=96:
+     print('Observed member role',found,rect(field),rect(toggle),flush=True);return field,toggle,found
+    if content_bounds:
+     _,top,_,bottom=content_bounds
+     if fy>=bottom-140:distance=max(160,fy-bottom+220);direction=True
+     elif fb<=top+140:distance=max(160,top-fb+220);direction=False
+   except (TypeError,ValueError):pass
+  scroll(direction,distance)
+ raise AssertionError('Cannot observe full member field and its chevron for '+tag+' '+str(role)+' '+str(expected_value))
+top_page();card=find('ward-program-open','editor-open-member-picker',resource=True);assert 'QA Program 01' in (card.get('content-desc') or ''),'Expected first actual synthetic program';click_box(rect(card))
+field,toggle,role=member_anchor('editor-member-input');click_box(rect(field))
 sh('input','text','Syn');time.sleep(.7)
 # Short landscape needs more room for touch selection after typing. Android
 # Back dismisses only the IME, preserving the actual filtered picker.
@@ -183,22 +233,23 @@ if width>height and height<560:
  ime=sh('dumpsys','input_method')
  if re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.7)
  tree=hierarchy(capture('landscape-ime-dismissed'));popup=matching(tree,'ward-member-suggestions',resource=True)
- if popup is None:tapv('ward-member-toggle','landscape-open-filtered-suggestions',resource=True)
+ if popup is None:tapv(role,'landscape-open-filtered-suggestions')
 check('ward-member-suggestions','member-popup',resource=True,scrollable=False)
 check('Synthetic Member','member-suggestion',scrollable=False);capture('member-picker-open-'+str(width))
 tapv('Synthetic Member','select-member',scrollable=False)
-check('Synthetic Member','selected-member-value',scrollable=True);capture('member-picker-selected-'+str(width))
-field=find('ward-member-toggle','reopen-member',resource=True);click_box(rect(field))
-check('ward-member-selected','member-selected-check',resource=True,scrollable=False)
+field,toggle,_=member_anchor('selected-member-value',role,'Synthetic Member');capture('member-picker-selected-'+str(width))
+click_box(rect(toggle))
+selected=check('ward-member-selected','member-selected-check',resource=True,scrollable=True)
+assert selected.get('selected')=='true' and selected.get('content-desc')=='Synthetic Member','Selected checkmark must represent the exact chosen member';capture('member-picker-checkmark-'+str(width))
 tapv('Clear name','member-clear',scrollable=True)
-field=find('ward-member-input','manual-member-input',resource=True);click_box(rect(field));sh('input','text','QA%sTyped%sName');time.sleep(.6)
+field,toggle,_=member_anchor('manual-member-input',role);click_box(rect(field));sh('input','text','QA%sTyped%sName');time.sleep(.6)
 if width>height and height<560:
  ime=sh('dumpsys','input_method')
  if re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.7)
  tree=hierarchy(capture('landscape-manual-ime-dismissed'))
- if matching(tree,'ward-member-suggestions',resource=True) is None:tapv('ward-member-toggle','landscape-manual-filtered-suggestions',resource=True)
+ if matching(tree,'ward-member-suggestions',resource=True) is None:tapv(role,'landscape-manual-filtered-suggestions')
 tapv('Use as typed: QA Typed Name','manual-member-use',scrollable=True)
-check('QA Typed Name','manual-name-saved',scrollable=True);capture('member-picker-manual-'+str(width))
+member_anchor('manual-name-saved',role,'QA Typed Name');capture('member-picker-manual-'+str(width))
 top_page();tapv('Back','editor-context-back',forward=False);tree=hierarchy(capture('editor-back-programs-tab'));tab=matching(tree,'ward-bottom-list',resource=True);assert tab is not None and tab.get('selected')=='true','Editor Back must return to Programs';check('24 programs','editor-back-program-count');navigate('Members');check('QA New Member','existing-new-directory-name');check('Synthetic Member','original-directory-name')
 # No manual names are silently added to saved directory. Assignment history
 # can display the manual name, but Save-name action identifies it as unsaved.
@@ -262,11 +313,15 @@ capture('selected-date-count-'+str(width))
 check('QA Program 01','agenda-first',partial=True);capture('agenda-first-'+str(width))
 check('QA Program 02','agenda-second',partial=True);capture('agenda-second-'+str(width))
 top_page();tapv('Next month','forward-month');capture('next-month-'+str(width))
-top_page();tapv('Previous month','back-month');tapv('ward-month-day-'+meta['day'],'return-day',resource=True)
+top_page();tapv('Previous month','back-month');
+# Previous month returns to the preserved selected day, possibly with its row
+# partly clipped. Use exact clipped-target location and bounded reverse search.
+try:tapv('ward-month-day-'+meta['day'],'return-day',resource=True,retries=5)
+except AssertionError:tapv('ward-month-day-'+meta['day'],'return-day-reverse',resource=True,forward=False,retries=12)
 check('2 programs','agenda-again',forward=not (width>=768 and width>height));capture('selected-date-return-'+str(width))
 top_page();tapv('Today','today',scrollable=True);capture('calendar-today-'+str(width))
 # Verify data persists after a normal app relaunch.
-sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(3)
+content_bounds=None;sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(4);dismiss_notes()
 navigate('Members');check('QA New Member','persisted-member');check('Synthetic Member','persisted-existing-member');capture('persisted-members-'+str(width))
 top_page();sh('input','keyevent','4');time.sleep(.6);top_page();check('Ward Program Planner','back-dashboard-after-relaunch',scrollable=False)
 navigate('Programs');check('24 programs','persisted-count');capture('persisted-programs-'+str(width))

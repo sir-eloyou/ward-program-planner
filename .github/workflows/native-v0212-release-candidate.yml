@@ -1,0 +1,188 @@
+name: Ward Planner v0.2.12 signed release candidate and upgrade (no publish)
+on:
+  push:
+    branches: [review/v0.2.12-release-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      EXPO_NO_TELEMETRY: 1
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Recover original approved mobile artwork and fonts
+        run: |
+          cp assets/{valley.webp,church-symbol.png} mobile/
+          git fetch --depth=1 origin e57e64f131d0f9b980ef9f54c483ff9eea296bd6
+          git archive FETCH_HEAD assets/fonts assets/Lucide-LICENSE.txt | tar -x -C mobile --strip-components=1
+          cp mobile/fonts/*.ttf mobile/
+          python -m pip install --disable-pip-version-check 'fonttools==4.61.1'
+          (cd mobile && python font_instances.py)
+          sudo apt-get update -qq && sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 1024 -h 1024 assets/icon.svg -o mobile/launcher.png
+      - name: Verify icon and adaptive masks
+        run: |
+          python -m pip install --disable-pip-version-check pillow==11.3.0 numpy==2.2.6
+          python qa/launcher-icon-assets.py
+      - name: Verify source and generate native Android project
+        working-directory: mobile
+        run: |
+          npm ci --legacy-peer-deps --include=dev --no-audit
+          node prepare-assets.cjs
+          node responsive-scale.test.cjs
+          node verify.cjs
+          node web-scripts.cjs
+          node update-check.test.cjs
+          NODE_ENV=test node update-controls.test.cjs
+          NODE_ENV=test node flow.cjs
+          NODE_ENV=test node native-smoke.cjs
+          NODE_ENV=test node extended.cjs
+          NODE_ENV=test node responsive-hymns.cjs
+          NODE_ENV=test node compact-review.cjs
+          node guided-tour.test.cjs
+          NODE_ENV=test node guided-tour-native.test.cjs
+          node ../qa/program-browser.test.cjs
+          NODE_ENV=test node program-browser-ui.test.cjs
+          node appearance.test.cjs
+          NODE_ENV=test node appearance-ui.test.cjs
+          NODE_ENV=test node share-controls.test.cjs
+          node share-link.test.cjs
+          PDF_CAPTURE_DIR=/tmp/ward-native-print NODE_ENV=test node pdf-proof.cjs
+          npx expo prebuild -p android --no-install
+          sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
+          echo 'reactNativeArchitectures=arm64-v8a,armeabi-v7a,x86,x86_64' >> android/gradle.properties
+      - name: Compile release-mode Hermes APK and AAB
+        working-directory: mobile/android
+        run: ./gradlew --max-workers=3 :app:assembleRelease :app:bundleRelease
+      - name: Verify release
+        run: |
+          mkdir out
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk out/Ward-Planner-React-Native.apk
+          cp mobile/android/app/build/outputs/bundle/release/*.aab out/
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs out/*.apk | tee out/signer.txt
+          grep -F "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" out/signer.txt
+          "$tools/aapt" dump badging out/*.apk > out/manifest.txt
+          head -1 out/manifest.txt
+          grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='15' versionName='0.2.12'" out/manifest.txt
+          grep 'native-code:' out/manifest.txt
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do grep -q "$abi" out/manifest.txt; done
+          jarsigner -verify out/*.aab | grep 'jar verified'
+          node mobile/generate-update-manifest.cjs out/Ward-Planner-React-Native.apk out/ward-planner-update.json
+          # Validate the exact generated manifest with the original published v0.2.11 updater.
+          git fetch --depth=1 origin f25f3c734aa8ca708efa5cca8ef384d35344cb46
+          mkdir -p /tmp/ward-v0211-updater
+          git show FETCH_HEAD:mobile/update-check.cjs > /tmp/ward-v0211-updater/update-check.cjs
+          git show FETCH_HEAD:mobile/app.json > /tmp/ward-v0211-updater/app.json
+          node -e 'const assert=require("node:assert/strict"),u=require("/tmp/ward-v0211-updater/update-check.cjs"),m=require("./out/ward-planner-update.json");assert.equal(u.CURRENT.versionCode,14);assert.equal(m.versionCode,15);assert(u.validManifest(m,u.CURRENT));console.log("PASS original v0.2.11 updater accepts exact v0.2.12 release manifest")'
+          cd out
+          sha256sum *.apk *.aab ward-planner-update.json | tee SHA256SUMS.txt
+          cd ..
+          node qa/program-browser-fixture.cjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ward-v0212-signed-release-candidate
+          path: out/
+  programs:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 320, height: 740, scale: 1.0, id: phone320}
+          - {width: 320, height: 740, scale: 1.3, id: large320}
+          - {width: 390, height: 844, scale: 1.0, id: phone390}
+          - {width: 768, height: 1024, scale: 1.0, id: tablet768}
+          - {width: 768, height: 1024, scale: 1.3, id: tablet768large}
+          - {width: 1024, height: 768, scale: 1.0, id: tablet1024landscape}
+          - {width: 844, height: 390, scale: 1.0, id: landscape844}
+          - {width: 1366, height: 900, scale: 1.0, id: landscape1366}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+      QA_SCALE: ${{ matrix.scale }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-v0212-signed-release-candidate
+          path: out
+      - run: |
+          cd out && sha256sum -c SHA256SUMS.txt && cd ..
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0' 'opencv-python-headless==4.12.0.88'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            if [ "${{ matrix.id }}" = tablet768 ]; then python qa/program-browser-tablet-release.py; else python qa/program-browser-device.py; fi || (adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-v0212-programs-${{ matrix.id }}
+          path: screens/
+
+  upgrade:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 390, height: 844, scale: 1.0, id: phone390}
+          - {width: 768, height: 1024, scale: 1.0, id: tablet768}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+      QA_FONT: ${{ matrix.scale }}
+      QA_SCALE: ${{ matrix.scale }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-v0212-signed-release-candidate
+          path: out
+      - run: |
+          cd out && sha256sum -c SHA256SUMS.txt && cd ..
+          curl -fsSL --retry 3 https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.11-rn-preview.1/Ward-Planner-React-Native.apk -o out/baseline-v0.2.11.apk
+          echo 'f2ca1c89429a73064e9e2194574f37a70070a37998a92e0be8fc7fc5fa0344a4  out/baseline-v0.2.11.apk' | sha256sum -c -
+          echo 'WARD_LAUNCHER_BASELINE_SHA256=f2ca1c89429a73064e9e2194574f37a70070a37998a92e0be8fc7fc5fa0344a4' >> "$GITHUB_ENV"
+          echo "WARD_LAUNCHER_CANDIDATE_SHA256=$(sha256sum out/Ward-Planner-React-Native.apk | cut -d ' ' -f1)" >> "$GITHUB_ENV"
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0' 'opencv-python-headless==4.12.0.88'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            python qa/v0212-upgrade-device.py || (adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-v0212-upgrade-${{ matrix.id }}
+          path: screens/
