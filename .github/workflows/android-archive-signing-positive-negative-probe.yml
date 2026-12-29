@@ -1,0 +1,77 @@
+name: Android strict positive and fail-closed negative archive verification probe
+on:
+  push:
+    branches: [qa/archive-signing-positive-negative-probe]
+permissions:
+  contents: read
+jobs:
+  native-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build minimal standalone platform probe from exact public APK bytes
+        run: |
+          mkdir -p out/{assets,classes,dex} screens
+          curl -fsSL --retry 3 --retry-all-errors --retry-max-time 45 https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.12-rn-preview.1/Ward-Planner-React-Native.apk -o out/old.apk
+          curl -fsSL --retry 3 --retry-all-errors --retry-max-time 45 https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.13-rn-preview.1/Ward-Planner-React-Native.apk -o out/assets/ward-public-v0213.apk
+          echo '86a6fbbe1f80184643acf955b83cae311b0b42b516abe87fb198d679dac306d7  out/old.apk' | sha256sum -c -
+          echo 'f73d9a04e7271e3c0d45190fcd57ef775dea1a7be9eb6037193b6766dfb70909  out/assets/ward-public-v0213.apk' | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          jar=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs out/old.apk | grep -F fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c
+          "$tools/apksigner" verify --print-certs out/assets/ward-public-v0213.apk | grep -F fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c
+          # Test-only independently signed, unsigned and wrong-package fixtures.
+          # The expected release cert is never used to sign negative fixtures.
+          cp out/old.apk out/assets/ward-public-v0212.apk
+          keytool -genkeypair -keystore out/probe-test.jks -storepass disposable-qa -keypass disposable-qa -alias probe -keyalg RSA -keysize 2048 -validity 3 -dname 'CN=Disposable Ward QA Probe' -noprompt
+          cat > out/wrong-identity-manifest.xml <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.angelocaringal.wardplanner.nativepreview" android:versionCode="16" android:versionName="0.2.13"><uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/><application android:label="Synthetic wrong signer" android:hasCode="false"/></manifest>
+          XML
+          sed 's/com.angelocaringal.wardplanner.nativepreview/com.wardqa.wrongpackage/' out/wrong-identity-manifest.xml > out/wrong-package-manifest.xml
+          "$tools/aapt2" link -I "$jar" --manifest out/wrong-identity-manifest.xml -o out/assets/wrong-unsigned.apk
+          "$tools/zipalign" -f 4 out/assets/wrong-unsigned.apk out/wrong-identity-aligned.apk
+          "$tools/apksigner" sign --ks out/probe-test.jks --ks-pass pass:disposable-qa --key-pass pass:disposable-qa --out out/assets/wrong-signer.apk out/wrong-identity-aligned.apk
+          "$tools/aapt2" link -I "$jar" --manifest out/wrong-package-manifest.xml -o out/wrong-package-unsigned.apk
+          "$tools/zipalign" -f 4 out/wrong-package-unsigned.apk out/wrong-package-aligned.apk
+          "$tools/apksigner" sign --ks out/probe-test.jks --ks-pass pass:disposable-qa --key-pass pass:disposable-qa --out out/assets/wrong-package-signed.apk out/wrong-package-aligned.apk
+          javac -source 8 -target 8 -bootclasspath "$jar" -d out/classes qa/archive-signing-probe/ProbeActivity.java
+          jar cf out/classes.jar -C out/classes .
+          "$tools/d8" --lib "$jar" --min-api 28 --output out/dex out/classes.jar
+          "$tools/aapt2" link -I "$jar" --manifest qa/archive-signing-probe/AndroidManifest.xml -A out/assets -o out/unsigned.apk
+          zip -j out/unsigned.apk out/dex/classes.dex
+          "$tools/zipalign" -f 4 out/unsigned.apk out/aligned.apk
+          "$tools/apksigner" sign --ks out/probe-test.jks --ks-pass pass:disposable-qa --key-pass pass:disposable-qa --out out/probe.apk out/aligned.apk
+          "$tools/apksigner" verify out/probe.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_3a
+          script: |
+            adb install -r out/old.apk
+            adb install -r out/probe.apk
+            adb logcat -c
+            adb shell am start -W -n com.wardqa.signingprobe/.ProbeActivity
+            for i in $(seq 1 120); do adb logcat -d -s WardSigningProbe > screens/probe.txt; if grep -Eq 'RESULT (PASS|FAIL)' screens/probe.txt; then break; fi; sleep 1; done
+            cat screens/probe.txt
+            grep -F 'RESULT PASS' screens/probe.txt
+            adb shell screencap -p /sdcard/ward-probe.png
+            adb pull /sdcard/ward-probe.png screens/probe.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-native-negative-signing-probe-api${{ matrix.api }}
+          path: screens/
