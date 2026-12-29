@@ -1,0 +1,59 @@
+name: Final exact integrated signed Android visual evidence
+on:
+  push:
+    branches: [qa/android-final-all-verified-gallery]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52559799725
+          github-token: ${{ github.token }}
+          pattern: ward-splash-*
+          path: proof
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52559799725
+          github-token: ${{ github.token }}
+          pattern: ward-combined-notifications-*
+          path: proof
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52559799725
+          github-token: ${{ github.token }}
+          name: ward-combined-polish-phone320
+          path: proof/polish
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52564725930
+          github-token: ${{ github.token }}
+          name: ward-combined-retention-tablet768
+          path: proof/retention
+      - run: |
+          python -m pip install --disable-pip-version-check pillow==11.3.0
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageDraw, ImageFont
+          import base64,io
+          font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',20)
+          def sheet(group,tiles,maxsize=(480,820)):
+            paths=[]
+            for folder,file,label in tiles:
+              hits=list((Path('proof')/folder).rglob(file+'.png'));assert len(hits)==1,(folder,file,hits)
+              im=Image.open(hits[0]).convert('RGB');im.thumbnail(maxsize);paths.append((im,label))
+            w=max(im.width for im,_ in paths);h=max(im.height for im,_ in paths)
+            out=Image.new('RGB',(len(paths)*(w+18)+18,h+80),'#eef3f6');draw=ImageDraw.Draw(out)
+            for i,(im,label) in enumerate(paths):
+              x=18+i*(w+18);draw.text((x,14),label,fill='#153650',font=font);out.paste(im,(x,48))
+            buf=io.BytesIO();out.save(buf,format='JPEG',quality=91);data=base64.b64encode(buf.getvalue()).decode()
+            for i in range(0,len(data),12000): print('SCREENSHOT '+group+' '+str(i//12000)+' '+data[i:i+12000])
+          sheet('splash',[('ward-splash-api35-phone','fresh-light-splash','API35 phone'),('ward-splash-api30-tablet','fresh-light-splash','API30 tablet'),('ward-splash-api34-tablet','existing-dark-splash','API34 tablet · dark')],(400,760))
+          sheet('notification-phone',[('ward-combined-notifications-phone390','verified-ongoing-notification-shade','Closed app · Android alert'),('ward-combined-notifications-phone390','verified-start-notification-opened-program','Tap opens exact program')])
+          sheet('notification-tablet',[('ward-combined-notifications-tablet768','verified-upcoming-notification-shade','Upcoming Android alert'),('ward-combined-notifications-tablet768','verified-upcoming-opened-program','Tap opens exact program')])
+          sheet('polish-status',[('polish','verified-status-light-2','Status · Light'),('polish','verified-status-dark-2','Status · Deep Navy')])
+          sheet('retention',[('retention','upgrade-record-retained','Attendance 17 retained'),('retention','upgrade-notifications-off','Opt-in remains disabled')])
+          PY
