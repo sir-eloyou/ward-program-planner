@@ -49,8 +49,10 @@ class Proxy(socketserver.StreamRequestHandler):
     req=re.fullmatch(r'GET ([^ ]+) HTTP/1\.[01]',r)
     status=200;mime="application/json";data=b""
     mode=(ROOT/'fixture-mode.txt').read_text().strip();raw,apk=fixture(mode)
-    path=req[1] if req else ""
-    if host=="api.github.com" and path=="/repos/"+repo+"/releases?per_page=15":data=listing(raw)
+    target=req[1] if req else ""
+    u=urlsplit(target);assert not u.netloc or u.hostname==host
+    path=u.path;query=u.query
+    if host=="api.github.com" and path.lower()==("/repos/"+repo+"/releases").lower() and (query=="per_page=15" or not query):data=listing(raw)
     elif host=="github.com" and raw:
      manifest=json.loads(raw);base="/"+repo+"/releases/download/"+manifest['tag']+"/"
      if path==base+"ward-planner-update.json":data=raw
@@ -61,7 +63,7 @@ class Proxy(socketserver.StreamRequestHandler):
     else:status=404
     reason={200:"OK",404:"Not Found",503:"Service Unavailable"}[status]
     sock.sendall(f"HTTP/1.1 {status} {reason}\r\nContent-Type: {mime}\r\nContent-Length: {len(data)}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n".encode('ascii'))
-    print("QA local fixture",mode,host,status,mime,len(data),flush=True)
+    print("QA local fixture",mode,host,repr(target),repr(r),status,mime,len(data),flush=True)
     if mime=="application/octet-stream":
      for p in range(0,len(data),65536):
       sock.sendall(data[p:p+65536]);time.sleep(.009)
