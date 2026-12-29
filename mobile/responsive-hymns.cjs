@@ -99,7 +99,7 @@ const flushOverlay=()=>act(async()=>{await new Promise(resolve=>setTimeout(resol
 
 function tap(label) {
   let buttons = tree.root.findAllByType("Pressable");
-  if(["Dashboard","Programs","Templates","Settings"].includes(label)){
+  if(["Dashboard","Programs","Templates","Settings","Members"].includes(label)){
     const toggle=buttons.find(b=>b.props.testID==="ward-menu-toggle");
     if(toggle){act(()=>toggle.props.onPress());buttons=tree.root.findAllByType("Pressable");const item=buttons.find(b=>b.props.testID?.startsWith("ward-menu-option-")&&b.props.accessibilityLabel===label);assert.ok(item,"Missing menu route "+label);act(()=>item.props.onPress());return;}
   }
@@ -223,11 +223,10 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  for(const action of ["share","edit","conduct","duplicate","archive","delete"]){const option=tree.root.findAllByType("Pressable").find(n=>n.props.testID==="ward-program-action-"+action);assert.ok(option,"Missing "+action);assert.ok(flatStyle(option.props.style({pressed:false})).minHeight>=44);}
  tap("Close");
  tap("Calendar");
- assertCentered("Calendar");assertCentered("Members");
+ assertCentered("Calendar");
  const pickNode=id=>tree.root.findAllByType("View").find(n=>n.props.testID===id);
- const equalActions=pickNode("ward-program-list-actions");assert.ok(equalActions,"missing separate Members control");
- assert.equal(equalActions.findAllByType("Pressable").length,1);
- assert.equal(equalActions.findAllByType("Pressable")[0].props.accessibilityLabel,"Members");
+ assert.ok(!pickNode("ward-program-list-actions"),"Members shortcut must not render in Programs");
+ assert.ok(!tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Members"),"No inline Members shortcut");
  const viewSegment=pickNode("ward-program-view-segment");assert.ok(viewSegment);
  assert.deepEqual(viewSegment.findAllByType("Pressable").map(n=>n.props.accessibilityLabel),["List","Grid","Calendar"]);
  for(const button of viewSegment.findAllByType("Pressable"))assert.equal(button.findAllByType("Text").length,0);
@@ -236,7 +235,12 @@ for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
  const monthDays=tree.root.findAllByType("Pressable").filter(n=>String(n.props.testID).startsWith("ward-month-day-"));
  const now=new Date();assert.equal(monthDays.length,new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),"full real month");
  for(const id of ["ward-month-prev","ward-month-next","ward-month-today","ward-month-add-program"]){assert.ok(tree.root.findAllByType("Pressable").some(n=>n.props.testID===id),"Missing "+id)}
+ tap("Members");
+ assert.ok(allText().includes("Member directory"),"Member directory must open from actual hamburger destination");
+ assert.ok(!pickNode("ward-program-view-segment"),"Dedicated Members page must not include the programs toolbar");
+ assert.ok(input("Search or add a name"),"Directory input preserved");
  tap("Dashboard");
+ assert.ok(!tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Members"),"No dashboard Members shortcut");
  tap("Sacrament Meeting");
  for(const label of ["Edit","Preview","Conduct"])assertCentered(label);
  const ws=pickNode("ward-workspace-toolbar"),tabs=pickNode("ward-workspace-tabs");assert(ws&&tabs);
