@@ -95,8 +95,8 @@ capture('upgrade-version-settings')
 # New categories default off after upgrading. Restart the Settings route so
 # notification preferences above App updates are actually visible.
 route('Home');route('Settings')
-observed=set()
-for i in range(30):
+observed=set();last=None;stalled=0;forward=True
+for i in range(70):
  t=hierarchy(capture('upgrade-notification-preferences-'+str(i)))
  for kind in ['upcoming','ongoing','suggestion','updates']:
   n=next((n for n in t.iter('node') if n.get('resource-id')=='ward-notification-'+kind and visible(n)),None)
@@ -104,6 +104,13 @@ for i in range(30):
    assert n.get('checked')=='false','New notifications must never opt-in existing users'
    observed.add(kind)
  if len(observed)==4: capture('upgrade-notifications-off');break
- scroll()
+ sc=next((n for n in t.iter('node') if n.get('class')=='android.widget.ScrollView' and n.get('scrollable')=='true' and rect(n)[2]-rect(n)[0]>=W),None)
+ assert sc is not None,'Actual Settings scroll container unavailable'
+ x,y,x2,y2=rect(sc);cx=x+22;bottom=y2-65;step=max(100,int((y2-y)*.26));target=max(y+45,bottom-step)
+ labels=tuple((n.get('text') or n.get('content-desc'),n.get('bounds')) for n in t.iter('node') if n.get('text') or n.get('content-desc'))
+ stalled=stalled+1 if labels==last else 0;last=labels
+ if stalled>=2:forward=not forward;stalled=0
+ if forward:sh('input','swipe',str(cx),str(bottom),str(cx),str(target),'550')
+ else:sh('input','swipe',str(cx),str(target),str(cx),str(bottom),'550')
 else:raise AssertionError('Actual combined notification preferences missing: '+str(observed))
 print('PASS real Android signed install -r 0.2.12→combined review preserved synthetic member and attendance; exact package version/build and app entry verified',W,H,flush=True)
