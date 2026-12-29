@@ -1,0 +1,43 @@
+name: Ward Planner Android v0.2.13 web metadata preflight (no publish)
+on:
+  push:
+    branches: ['review/web-apk-213-20261229']
+    paths: ['qa/ward-web-apk-213/**','.github/workflows/ward-web-apk-213-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore exact current production and apply metadata
+        working-directory: qa/ward-web-apk-213
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18144378063/zip" -o live.zip
+          echo "613d1f34e2b698b878b8d7512fca8b6010dfc3aa08376e0e0328bce21c34a159  live.zip" | sha256sum -c
+          unzip -q live.zip -d base
+          python patch.py base/candidate candidate proof metadata.json
+          node --check candidate/sw.js
+          node --check candidate/assets/apk-download-counter-$(python -c 'import json;d=json.load(open("proof/release-proof.json"));print(next(p for p in d["files"] if p.startswith("assets/")).split("-")[-1].split(".")[0])').js
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Exact current web to v0.2.13 metadata normal refresh and offline
+        working-directory: qa/ward-web-apk-213
+        run: python browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-web-APK-213-metadata-review
+          path: |
+            qa/ward-web-apk-213/candidate/
+            qa/ward-web-apk-213/proof/
+          if-no-files-found: error

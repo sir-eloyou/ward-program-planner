@@ -1,0 +1,14 @@
+{
+  "tag": "v0.2.13-rn-preview.1",
+  "alias": "Ward-Planner-v0.2.13.apk",
+  "canonical": "Ward-Planner-React-Native.apk",
+  "bytes": 67097015,
+  "sha256": "f73d9a04e7271e3c0d45190fcd57ef775dea1a7be9eb6037193b6766dfb70909",
+  "signedArtifactId": 18166186573,
+  "signedZipSha256": "d31a0df879cf9d80e6fdccdd98920c09bf18bfcfab2e04af8b9476ddebdaadc2",
+  "manifestSha256": "48b0115e2b65cf10e448f1e69bf3db758e4d61199271f937ce955c5c8ef86212",
+  "versionName": "0.2.13",
+  "versionCode": 16,
+  "floor": 230,
+  "checkedAt": "2026-12-29T16:50:19.190Z"
+}
