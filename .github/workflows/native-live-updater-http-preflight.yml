@@ -1,44 +1,28 @@
-name: Ward Planner real updater HTTP response preflight (read only)
+name: Ward Planner actual updater failure UI evidence (read only)
 on:
   push:
     branches: [qa/live-updater-http-preflight]
 permissions:
+  actions: read
   contents: read
 jobs:
-  headers:
+  evidence:
     runs-on: ubuntu-latest
     steps:
-      - name: Repeat exact native HTTP headers and allowlist, omit signed redirect query
-        run: |
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52518619914
+          github-token: ${{ github.token }}
+          name: ward-exact-public-in-app-update-api-35
+          path: evidence
+      - run: |
           python - <<'PY'
-          import http.client,hashlib,urllib.parse
-          url='https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.12-rn-preview.1/Ward-Planner-React-Native.apk'
-          expected=67047711;want='86a6fbbe1f80184643acf955b83cae311b0b42b516abe87fb198d679dac306d7'
-          hosts={'github.com','release-assets.githubusercontent.com','objects.githubusercontent.com','github-releases.githubusercontent.com'}
-          for i in range(6):
-            u=urllib.parse.urlsplit(url)
-            assert u.scheme=='https' and u.hostname in hosts and u.port in (None,443) and u.username is None and not u.fragment,'Unapproved redirect host'
-            c=http.client.HTTPSConnection(u.hostname,443,timeout=30)
-            resource=u.path+('?' + u.query if u.query else '')
-            c.request('GET',resource,headers={'Accept':'application/octet-stream','Accept-Encoding':'identity','User-Agent':'WardPlanner-Android-Preview/1'})
-            r=c.getresponse()
-            length=r.getheader('Content-Length');encoding=r.getheader('Content-Encoding')
-            print('HOP',i,'host',u.hostname,'status',r.status,'length',length,'encoding',encoding,flush=True)
-            if r.status in (301,302,303,307,308):
-              loc=r.getheader('Location');assert loc
-              c.close();url=urllib.parse.urljoin(url,loc);continue
-            assert r.status==200
-            assert length is None or int(length)==expected
-            assert encoding is None or encoding.lower()=='identity'
-            hash=hashlib.sha256();n=0
-            while True:
-              b=r.read(65536)
-              if not b:break
-              n+=len(b);hash.update(b)
-              assert n<=expected
-            c.close()
-            assert n==expected and hash.hexdigest()==want
-            print('PASS exact native headers and redirect allowlist, streamed expected size/hash',n,hash.hexdigest(),flush=True)
-            break
-          else:raise AssertionError('Too many redirects')
+          import glob,os,xml.etree.ElementTree as E
+          files=glob.glob('evidence/**/*.xml',recursive=True)
+          for p in sorted([p for p in files if 'real-public-check' in p or 'live-update-offer' in p],key=lambda p:(os.path.basename(p).startswith('live-update'),os.path.basename(p)))[-22:]:
+            print('EVIDENCE',p)
+            t=E.parse(p)
+            for n in t.iter('node'):
+              s=n.get('text') or n.get('content-desc') or n.get('resource-id') or ''
+              if s:print(s,n.get('bounds'),n.get('package'))
           PY
