@@ -1,7 +1,23 @@
 // Android-only, local notifications + OS-constrained public update check.
 // No push provider, exact alarm permission, or broad storage permissions.
 const fs=require("node:fs"),path=require("node:path");
-const {withAndroidManifest,withDangerousMod,withMainApplication}=require("@expo/config-plugins");
+const {withAndroidManifest,withDangerousMod,withMainApplication,withMainActivity}=require("@expo/config-plugins");
+// Capture the immutable notification intent before Expo/React can consume it.
+// This is idempotent and fails closed if the generated Kotlin template changes.
+function patchMainActivity(code){
+ if(!code.includes("WardNotificationStore.captureActivityIntent(this, intent)")){
+  const onCreate=/override fun onCreate\(savedInstanceState:\s*Bundle\?\)\s*\{/;
+  if(!onCreate.test(code))throw new Error("Could not capture cold notification tap");
+  code=code.replace(onCreate,m=>m+"\n    WardNotificationStore.captureActivityIntent(this, intent)");
+ }
+ if(!code.includes("WardNotificationStore.captureActivityIntent(this, newIntent)")){
+  if(/override fun onNewIntent\s*\(/.test(code))throw new Error("Unexpected MainActivity onNewIntent; review notification capture");
+  const cls=/class MainActivity\s*:\s*ReactActivity\(\)\s*\{/;
+  if(!cls.test(code))throw new Error("Could not capture warm notification tap");
+  code=code.replace(cls,m=>m+"\n  override fun onNewIntent(newIntent: android.content.Intent) {\n    WardNotificationStore.captureActivityIntent(this, newIntent)\n    super.onNewIntent(newIntent)\n  }\n");
+ }
+ return code;
+}
 module.exports=function withWardNotifications(config){
  const pkg=config.android?.package;
  if(pkg!=="com.angelocaringal.wardplanner.nativepreview")throw new Error("Unexpected Ward Planner package");
@@ -32,6 +48,10 @@ module.exports=function withWardNotifications(config){
   }
   c.modResults.contents=code;return c;
  });
+ config=withMainActivity(config,c=>{
+  if(c.modResults.language!=="kt")throw new Error("Ward notifications expect Kotlin MainActivity");
+  c.modResults.contents=patchMainActivity(c.modResults.contents);return c;
+ });
  return withDangerousMod(config,["android",async c=>{
   const root=c.modRequest.platformProjectRoot;
   const java=path.join(root,"app","src","main","java",...pkg.split("."));
@@ -45,3 +65,5 @@ module.exports=function withWardNotifications(config){
   return c;
  }]);
 };
+
+module.exports.patchMainActivity=patchMainActivity;
