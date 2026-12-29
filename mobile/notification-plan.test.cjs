@@ -22,6 +22,7 @@ assert.equal(P.schedule([{...fixture,time:"22:30"}],{upcoming:true},now)[0].when
 assert.equal(P.localStart("2027-02-29","10:00"),null);
 assert.equal(P.localStart("2027-01-02","24:00"),null);
 assert.equal(P.schedule([{...fixture,id:"\ud800"}],{upcoming:true},now).length,0);
+assert.deepEqual(P.schedule([{...fixture,id:"not a native identifier"},fixture],{upcoming:true,ongoing:true},now),entries);
 assert.deepEqual(P.schedule([fixture],{updates:true},now),[]);
 const moved=P.schedule([{...fixture,day:"2027-01-04",time:"11:00"}],{upcoming:true,ongoing:true},now);
 assert.ok(moved.every(x=>!entries.some(y=>y.key===x.key)));

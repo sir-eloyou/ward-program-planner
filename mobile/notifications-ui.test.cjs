@@ -28,7 +28,7 @@ const toggle=async(kind,value)=>{await act(async()=>{await get("ward-notificatio
  await act(async()=>{get("ward-notification-bell").props.onPress()});await settle();assert(get("ward-notification-center"));
  const item=tree.root.findAllByType("Pressable").find(x=>x.props.testID==="ward-notification-item"&&x.props.accessibilityLabel.includes("Program start"));
  await act(async()=>{item.props.onPress()});await settle();assert.deepEqual(opened,["qa"]);assert.deepEqual(read,["test-ongoing"]);assert(!get("ward-notification-center"));
- await act(async()=>{tree.update(render(true))});pendingTap={key:"notify-tap",kind:"updates"};await act(async()=>{await tapListener()});assert.equal(updateChecks,0);
+ await act(async()=>{tree.update(render(true))});pendingTap={key:"notify-tap",kind:"updates"};await act(async()=>{await tapListener()});assert.equal(updateChecks,0);assert(pendingTap,"Blocked launch must preserve native pending tap");
  await act(async()=>{tree.update(render(false))});await settle();assert.equal(updateChecks,1);assert(routes.includes("settings"));
  await toggle("upcoming",false);assert(!scheduled.some(x=>x.kind==="upcoming"));await toggle("ongoing",false);assert.equal(scheduled.length,0);
  await act(async()=>tree.unmount());

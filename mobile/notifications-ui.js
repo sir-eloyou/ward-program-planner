@@ -46,7 +46,7 @@ module.exports=function createNotifications(R,{
  function NotificationProvider({children,data,navigation,blocked,checkUpdate}){
   const native=bridge();
   const [state,setState]=useState(()=>Plan.parseState(null)),[ready,setReady]=useState(false),[err,setError]=useState(false),[denied,setDenied]=useState(false),[busy,setBusy]=useState(false),[visible,setVisible]=useState(false);
-  const prefRef=useRef(Plan.emptyPrefs()),latest=useRef(data),nav=useRef(navigation),blockedRef=useRef(blocked),checkRef=useRef(checkUpdate),stateRef=useRef(state),pendingTap=useRef(null),serial=useRef(Promise.resolve()),mounted=useRef(false),initialized=useRef(false),busyRef=useRef(false);
+  const prefRef=useRef(Plan.emptyPrefs()),latest=useRef(data),nav=useRef(navigation),blockedRef=useRef(blocked),checkRef=useRef(checkUpdate),stateRef=useRef(state),pendingTap=useRef(null),serial=useRef(Promise.resolve()),mounted=useRef(false),initialized=useRef(false),busyRef=useRef(false),consumeBusy=useRef(false);
   nav.current=navigation;blockedRef.current=blocked;checkRef.current=checkUpdate;stateRef.current=state;
   const commit=raw=>{
    const next=Plan.parseState(raw);prefRef.current=next.prefs;stateRef.current=next;
@@ -73,13 +73,17 @@ module.exports=function createNotifications(R,{
    setVisible(false);return true;
   };
   const consume=async()=>{
-   if(!native)return;
+   // Keep the native token-validated pending tap durable until real navigation
+   // is registered and the first-launch/consent/modal gates are clear.
+   if(!native||blockedRef.current||!nav.current||consumeBusy.current)return;
+   consumeBusy.current=true;
    try{
     const entry=Plan.parseTap(await native.consumeTap());
     if(entry)pendingTap.current=entry;
     if(pendingTap.current&&go(pendingTap.current))pendingTap.current=null;
     await refresh();
    }catch{/* Invalid/stale taps never change app state. */}
+   finally{consumeBusy.current=false;}
   };
   useEffect(()=>{
    if(!native)return undefined;mounted.current=true;latest.current=data;
@@ -92,7 +96,7 @@ module.exports=function createNotifications(R,{
    return()=>{mounted.current=false;sub?.remove();tapListener?.remove();if(onProgramSaved===observer)onProgramSaved=null;};
   },[native]);
   useEffect(()=>{latest.current=data;if(initialized.current)reconcile().catch(()=>{});},[data]);
-  useEffect(()=>{if(pendingTap.current&&go(pendingTap.current))pendingTap.current=null;},[navigation,blocked]);
+  useEffect(()=>{if(!blocked&&navigation){consume().catch(()=>{});}},[navigation,blocked]);
   const toggle=async(kind,value)=>{
    if(!native||busyRef.current||!Plan.KINDS.includes(kind))return;
    busyRef.current=true;setBusy(true);setDenied(false);

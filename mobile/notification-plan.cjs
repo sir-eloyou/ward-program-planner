@@ -4,7 +4,7 @@ const KINDS=["upcoming","ongoing","suggestion","updates"];
 const MAX_SCHEDULE=80, DAY=86400000, MINUTE=60000;
 const emptyPrefs=()=>Object.fromEntries(KINDS.map(k=>[k,false]));
 function prefs(raw){return Object.fromEntries(KINDS.map(k=>[k,raw?.[k]===true]));}
-const validId=v=>typeof v==="string"&&v.length>0&&v.length<=128&&!/[\x00-\x1f\uD800-\uDFFF]/.test(v);
+const validId=v=>typeof v==="string"&&/^[A-Za-z0-9_.:@%+\-]{1,128}$/.test(v);
 function localStart(day,time){
  if(typeof day!=="string"||typeof time!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^\d{2}:\d{2}$/.test(time))return null;
  const [y,m,d]=day.split("-").map(Number),[h,min]=time.split(":").map(Number);

@@ -19,6 +19,7 @@ import android.net.Uri
 import android.os.Build
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.BaseActivityEventListener
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -339,6 +340,12 @@ internal object WardNotificationStore {
         if (item.has("version")) tap.put("version", item.optString("version")).put("versionCode", item.optLong("versionCode"))
         r.put("pendingTap", tap); save(c, r); return true
     }
+    // MainActivity captures before any React lifecycle or bridge is available.
+    // Never crash the activity if a malformed/untrusted intent or storage error occurs.
+    fun captureActivityIntent(c: Context, i: Intent?) {
+        try { rememberTap(c.applicationContext, i) } catch (_: Exception) { }
+    }
+    @Synchronized fun hasPendingTap(c: Context): Boolean = root(c).optJSONObject("pendingTap") != null
     @Synchronized fun consumeTap(c: Context): String? {
         val r = root(c); val tap = r.optJSONObject("pendingTap") ?: return null
         r.remove("pendingTap"); save(c, r); return tap.toString()
@@ -395,15 +402,32 @@ class WardNotificationsPackage : ReactPackage {
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
 }
 class WardNotifications(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
+    private fun signalPendingTap() {
+        try {
+            // MainActivity already captured the token before the RN event. Signal
+            // based on the durable pending state, not whether extras still exist.
+            if (WardNotificationStore.hasPendingTap(context))
+                context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("WardNotificationTap", null)
+        } catch (_: Exception) { /* JS mounts/resumes and consumes the durable tap. */ }
+    }
     private val events = object : BaseActivityEventListener() {
         override fun onNewIntent(intent: Intent) {
-            try {
-                if (WardNotificationStore.rememberTap(context, intent))
-                    context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("WardNotificationTap", null)
-            } catch (_: Exception) { /* JS also consumes on resume. */ }
+            WardNotificationStore.captureActivityIntent(context, intent)
+            signalPendingTap()
         }
     }
-    init { context.addActivityEventListener(events) }
+    private val lifecycle = object : LifecycleEventListener {
+        override fun onHostResume() {
+            WardNotificationStore.captureActivityIntent(context, context.currentActivity?.intent)
+            signalPendingTap()
+        }
+        override fun onHostPause() {}
+        override fun onHostDestroy() {}
+    }
+    init {
+        context.addActivityEventListener(events)
+        context.addLifecycleEventListener(lifecycle)
+    }
     override fun getName() = "WardNotifications"
     @ReactMethod fun addListener(eventName: String) {}
     @ReactMethod fun removeListeners(count: Int) {}
@@ -422,5 +446,9 @@ class WardNotifications(private val context: ReactApplicationContext) : ReactCon
         require(versionCode.isFinite() && versionCode % 1.0 == 0.0 && versionCode in 1.0..2_100_000_000.0)
         WardNotificationStore.notifyUpdate(context, versionName, versionCode.toLong()); true
     }
-    override fun invalidate() { context.removeActivityEventListener(events); super.invalidate() }
+    override fun invalidate() {
+        context.removeActivityEventListener(events)
+        context.removeLifecycleEventListener(lifecycle)
+        super.invalidate()
+    }
 }
