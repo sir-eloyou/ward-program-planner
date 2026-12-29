@@ -1,0 +1,134 @@
+name: Publish exact approved Ward Planner v0.2.11 Android preview
+on:
+  push:
+    branches: ['release/v0.2.11-approved-publish']
+    paths: ['.github/workflows/publish-v0211-approved.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TARGET: 'f25f3c734aa8ca708efa5cca8ef384d35344cb46'
+      RUN: '52419317733'
+      TAG: 'v0.2.11-rn-preview.1'
+    steps:
+      - name: Require all signed release and exact device upgrade gates
+        run: |
+          set -euo pipefail
+          gh run view "$RUN" --json headSha,jobs,conclusion > gates.json
+          test "$(jq -r .headSha gates.json)" = "$TARGET"
+          test "$(jq -r .conclusion gates.json)" = success
+          jq -e '[.jobs[]|select(.conclusion=="success")]|length==15' gates.json
+          jq -e '[.jobs[]|select(.name|startswith("appearance ("))]|length==6' gates.json
+          jq -e '[.jobs[]|select(.name|startswith("programs ("))]|length==6' gates.json
+          jq -e '[.jobs[]|select(.name|startswith("upgrade ("))]|length==2' gates.json
+          test "$(gh repo view "$GH_REPO" --json visibility --jq .visibility)" = PUBLIC
+          gh release view v0.2.10-rn-preview.1 --json isDraft,isPrerelease,url
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "Refusing overwrite of existing release or tag"
+            exit 1
+          fi
+      - name: Verify exact original signed APK, AAB, manifest and versioned alias
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GH_REPO/actions/artifacts/18102429103/zip" -o exact-native-candidate.zip
+          echo '53d196dc3ee7046fd500794175ff495d622b05aebefcdb64d649975b8d474531  exact-native-candidate.zip' | sha256sum -c -
+          mkdir release
+          unzip -q exact-native-candidate.zip -d release
+          cd release
+          sha256sum -c SHA256SUMS.txt
+          echo 'f2ca1c89429a73064e9e2194574f37a70070a37998a92e0be8fc7fc5fa0344a4  Ward-Planner-React-Native.apk' | sha256sum -c -
+          echo 'ca361b12b8f406830eee010c0103fc67f3975052eaf6b25efff30a1c20dccf8f  app-release.aab' | sha256sum -c -
+          echo 'ab178d10f327c824f54b8a13df86d73ce228e52f1550efaf0f1a3a50619dc6e8  ward-planner-update.json' | sha256sum -c -
+          test "$(stat -c%s Ward-Planner-React-Native.apk)" = 67036243
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs Ward-Planner-React-Native.apk | tee release-signer.txt
+          grep -F 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' release-signer.txt
+          "$tools/aapt" dump badging Ward-Planner-React-Native.apk | tee release-manifest.txt
+          grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='14' versionName='0.2.11'" release-manifest.txt
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do grep -q "$abi" release-manifest.txt; done
+          jarsigner -verify app-release.aab | grep 'jar verified'
+          jq -e '.versionName=="0.2.11" and .versionCode==14 and .package=="com.angelocaringal.wardplanner.nativepreview" and .signerSha256=="fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" and .apk.sha256=="f2ca1c89429a73064e9e2194574f37a70070a37998a92e0be8fc7fc5fa0344a4" and .apk.size==67036243' ward-planner-update.json
+          cp Ward-Planner-React-Native.apk Ward-Planner-v0.2.11.apk
+          sha256sum Ward-Planner-v0.2.11.apk >> SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Verify exact candidate metadata with the released v0.2.10 updater
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.2.10-rn-preview.1" --jq .object.sha)" = 27ea2cfad0e2956876f44cdbd22d0061f286575f
+          mkdir prior-updater
+          gh api "repos/$GH_REPO/contents/mobile/update-check.cjs?ref=v0.2.10-rn-preview.1" --jq .content | tr -d '\n' | base64 -d > prior-updater/update-check.cjs
+          gh api "repos/$GH_REPO/contents/mobile/app.json?ref=v0.2.10-rn-preview.1" --jq .content | tr -d '\n' | base64 -d > prior-updater/app.json
+          cat > verify-updater.cjs <<'EOF'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const u=require('./prior-updater/update-check.cjs');
+          const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
+          const raw=fs.readFileSync('release/ward-planner-update.json','utf8'),m=JSON.parse(raw);
+          const asset=(name,size,digest)=>({name,size,digest:'sha256:'+digest,state:'uploaded',browser_download_url:u.urlFor(m.tag,name)});
+          const fixture=[{tag_name:m.tag,draft:false,prerelease:true,html_url:m.releaseUrl,assets:[asset(u.APK_NAME,m.apk.size,m.apk.sha256),asset(u.MANIFEST_NAME,Buffer.byteLength(raw),hash(raw))]}];
+          const mode=process.argv[2];
+          assert.equal(u.CURRENT.versionName,'0.2.10');assert.equal(u.CURRENT.versionCode,13);
+          assert.equal(hash(fs.readFileSync('release/'+u.APK_NAME)),m.apk.sha256);
+          const list=mode==='public'?fs.readFileSync('public-verify/public-releases.json','utf8'):JSON.stringify(fixture);
+          const payload=mode==='public'?fs.readFileSync('public-verify/'+u.MANIFEST_NAME,'utf8'):raw;
+          assert.equal(payload,raw);
+          const fetchImpl=async url=>{
+            const value=url===u.API?list:url===u.urlFor(m.tag,u.MANIFEST_NAME)?payload:null;
+            if(value===null)throw new Error('Unexpected URL '+url);
+            return {ok:true,status:200,headers:new Headers({'content-length':String(Buffer.byteLength(value))}),text:async()=>value};
+          };
+          (async()=>{const result=await u.checkForUpdate({fetchImpl,digestText:async text=>hash(text)});
+            assert.equal(result.status,'update');assert.equal(result.offer.versionName,'0.2.11');assert.equal(result.offer.versionCode,14);
+            assert.deepEqual(result.offer.apk,m.apk);console.log('PASS exact old v0.2.10 updater recognizes '+mode+' v0.2.11 manifest, version, digest and canonical APK URL');
+          })().catch(e=>{console.error(e);process.exit(1);});
+          EOF
+          node verify-updater.cjs candidate
+      - name: Prepare and verify complete draft release before publishing
+        run: |
+          set -euo pipefail
+          cd release
+          cat > RELEASE_NOTES.md <<'EOF'
+          ## Ward Planner Android v0.2.11
+          - One compact toolbar with icon-only List, Grid and Calendar controls, all three program status filters, and an accessible narrow-screen filter dropdown.
+          - Refined warm date tiles, clearer program cards and highlighted attendance counts, with zero visibly different from unrecorded attendance.
+          - Square day cells in the full-month Calendar and compact stacked actions in List/Grid.
+          - Existing local records, member directory, hymns, PDF/share, guided tour, appearance and in-app updater are retained.
+
+          **Update without uninstalling.** Keep a private backup before updating. Existing programs and attendance remain on the device; actual signed in-place updates from v0.2.10 were tested on phone and tablet using synthetic records. This remains an unofficial Android preview. Analytics collection is not enabled.
+
+          Android may require the one-time permission to install from this source. Confirm the update in the Android installer. Both APK filenames contain exactly the same signed bytes; the versioned filename is for browser downloads and the canonical filename supports the in-app updater.
+          EOF
+          gh release create "$TAG" --draft --prerelease --target "$TARGET" --title "Ward Planner · Android v0.2.11" --notes-file RELEASE_NOTES.md Ward-Planner-React-Native.apk Ward-Planner-v0.2.11.apk app-release.aab ward-planner-update.json SHA256SUMS.txt
+          gh release view "$TAG" --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assets:[.assets[]|{name,size}]}'
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          mkdir ../draft-verify
+          gh release download "$TAG" --dir ../draft-verify --pattern '*.apk' --pattern '*.aab' --pattern 'ward-planner-update.json' --pattern 'SHA256SUMS.txt'
+          cd ../draft-verify
+          sha256sum -c SHA256SUMS.txt
+          cmp SHA256SUMS.txt ../release/SHA256SUMS.txt
+      - name: Publish the verified draft (retain prior releases)
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --draft=false --prerelease=true
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
+          test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$TARGET"
+          mkdir public-verify
+          cd public-verify
+          for asset in Ward-Planner-React-Native.apk Ward-Planner-v0.2.11.apk app-release.aab ward-planner-update.json SHA256SUMS.txt; do
+            curl -fLsS --retry 3 "https://github.com/$GH_REPO/releases/download/$TAG/$asset" -o "$asset"
+          done
+          sha256sum -c SHA256SUMS.txt
+          cmp SHA256SUMS.txt ../release/SHA256SUMS.txt
+          gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '{id,tag_name,draft,prerelease,html_url,assets:[.assets[]|{id,name,size,digest,browser_download_url,download_count}]}'
+          gh release view v0.2.10-rn-preview.1 --json url,assets --jq '{url,assets:[.assets[]|{name,size}]}'
+      - name: Check the actual public release with the released v0.2.10 updater
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 3 "https://api.github.com/repos/$GH_REPO/releases?per_page=15" -o public-verify/public-releases.json
+          node verify-updater.cjs public
