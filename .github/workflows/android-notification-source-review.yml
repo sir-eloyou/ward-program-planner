@@ -1,0 +1,21 @@
+name: Android opt-in notification source proof (no publish)
+on:
+  push:
+    branches: [review/android-notifications]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: mobile
+        run: |
+          npm ci --legacy-peer-deps --include=dev --no-audit
+          node notification-plan.test.cjs
+          NODE_ENV=test node notifications-ui.test.cjs
