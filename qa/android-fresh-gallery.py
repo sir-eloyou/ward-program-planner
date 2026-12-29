@@ -22,7 +22,7 @@ if route=='hymn':
  check('#1','hymn-result',partial=True,scrollable=False);gallery('hymn-popup')
 elif route=='preview':
  navigate('Home');tapv('Sacrament Meeting','new-synthetic-template');check('Program details','editor');top_page()
- tapv('Preview','preview-open');check('Script','preview-script');gallery('preview-script')
+ tapv('Preview','preview-open');tapv('Script','select-script');time.sleep(.5);check('Script','preview-script');gallery('preview-script')
  tapv('Agenda','preview-agenda');gallery('preview-agenda')
  tapv('Handout','preview-handout');gallery('preview-handout')
  check('Print / PDF','print-control');gallery('preview-print-controls')
