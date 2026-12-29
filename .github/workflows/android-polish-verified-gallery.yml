@@ -1,0 +1,43 @@
+name: Android verified template and status proof sheets
+on:
+  push:
+    branches: [qa/android-polish-verified-gallery-52527396183]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52527396183
+          github-token: ${{ github.token }}
+          pattern: ward-ui-polish-device-*
+          path: proof
+      - run: |
+          python -m pip install --disable-pip-version-check pillow==11.3.0
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageDraw, ImageFont
+          import base64,io
+          font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',24)
+          def sheet(group,device,tiles):
+            paths=[];folder=Path('proof')/('ward-ui-polish-device-'+device)
+            for file,label in tiles:
+              hits=list(folder.rglob(file+'.png'))
+              if not hits: print('MISSING',file,device);return
+              im=Image.open(hits[0]).convert('RGB')
+              im.thumbnail((540,880));paths.append((im,label))
+            w=max(x.width for x,_ in paths);h=max(x.height for x,_ in paths)
+            out=Image.new('RGB',(len(paths)*(w+18)+18,h+90),'#eef3f6');draw=ImageDraw.Draw(out)
+            for i,(im,label) in enumerate(paths):
+              left=18+i*(w+18);draw.text((left,16),label,fill='#153650',font=font);out.paste(im,(left,58))
+            buf=io.BytesIO();out.save(buf,format='JPEG',quality=90)
+            data=base64.b64encode(buf.getvalue()).decode()
+            for i in range(0,len(data),12000): print('SCREENSHOT '+group+' '+str(i//12000)+' '+data[i:i+12000])
+          for device in ['phone320','tablet768']:
+            sheet(device+'-template',device,[('verified-template-name-light','Light mode'),('verified-template-name-dark','Deep Navy')])
+            sheet(device+'-status',device,[('verified-status-light-2','Light: Archived'),('verified-status-dark-2','Deep Navy: Archived')])
+            sheet(device+'-saved',device,[('verified-template-saved-light','Light template saved'),('verified-template-saved-dark','Dark template saved')])
+          PY
