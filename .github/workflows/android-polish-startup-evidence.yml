@@ -1,7 +1,7 @@
-name: Inspect long editor QA scroll evidence
+name: Inspect exact short landscape typed and saved template
 on:
   push:
-    branches: [qa/android-polish-long-editor-evidence]
+    branches: [qa/android-polish-landscape-gutter-evidence]
 permissions:
   contents: read
   actions: read
@@ -11,9 +11,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          run-id: 52534060710
+          run-id: 52537208815
           github-token: ${{ github.token }}
-          name: ward-ui-polish-device-large390
+          name: ward-ui-polish-device-landscapelarge844
           path: proof
       - run: |
           python -m pip install --disable-pip-version-check pillow==11.3.0
@@ -21,10 +21,7 @@ jobs:
           from pathlib import Path
           from PIL import Image
           import base64,io
-          for n in ['0','14','30','50','71']:
-            files=list(Path('proof').rglob('save-template-light-390-'+n+'.png'))
-            if not files:continue
-            p=files[0]
+          for p in sorted(Path('proof').rglob('verified-template-*light.png')) + sorted(Path('proof').rglob('template-saved-light-844-*.png'))[:1] + sorted(Path('proof').rglob('template-saved-light-844-*.png'))[-2:]:
             print('FILE',p)
             im=Image.open(p).convert('RGB');im.thumbnail((1500,800))
             buf=io.BytesIO();im.save(buf,format='JPEG',quality=82)
