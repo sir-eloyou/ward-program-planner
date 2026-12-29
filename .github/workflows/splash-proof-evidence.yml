@@ -1,0 +1,73 @@
+name: Ward Planner splash review evidence (read only)
+on:
+  push:
+    branches: [qa/splash-proof-evidence]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ward-splash-api*
+          run-id: 52528200959
+          github-token: ${{ github.token }}
+          path: evidence
+      - run: |
+          python -m pip install pillow numpy
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageDraw,ImageFont
+          import numpy as np, base64,io,json
+          root=Path('evidence')
+          font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',23)
+          small=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',15)
+          def emit(name,img):
+              b=io.BytesIO();img.save(b,format='JPEG',quality=88,optimize=True)
+              data=base64.b64encode(b.getvalue()).decode()
+              for i in range(0,len(data),8000):print('SCREENSHOT',name,i//8000,data[i:i+8000])
+          names=['api30-tablet','api34-phone','api34-tablet','api35-phone','api35-tablet']
+          canvas=Image.new('RGB',(1600,1160),'#f1f4f6');d=ImageDraw.Draw(canvas)
+          d.text((28,20),'Exact signed splash review: actual Android cold-start frames',fill='#153650',font=font)
+          x=25
+          for name in names:
+              folder=root/('ward-splash-'+name)
+              f=folder/'fresh-light-splash.png'
+              assert f.exists(),str(f)
+              im=Image.open(f).convert('RGB');im.thumbnail((285,760))
+              d.text((x,67),name,fill='#153650',font=small)
+              canvas.paste(im,(x,104))
+              x+=315
+              proof=json.loads((folder/'splash-proof.json').read_text())
+              print('PASS',name,proof['apkSha256'],[(r['tag'],r['splashFrames']) for r in proof['runs']])
+          d.text((28,1100),'Actual captured frames from video; not a mockup. API30 phone capture remains under investigation.',fill='#153650',font=small)
+          emit('splash-proof',canvas)
+          fail=root/'ward-splash-api30-phone'/'fresh-light-frames'
+          fs=sorted(fail.glob('*.png'));assert fs
+          ratings=[]
+          for i,f in enumerate(fs):
+              rgb=np.asarray(Image.open(f).convert('RGB'),dtype=np.int16);h,w=rgb.shape[:2]
+              inner=rgb[int(h*.07):int(h*.93),int(w*.025):int(w*.975)]
+              navy=(np.max(abs(inner-np.array([21,54,80])),axis=-1)<=12).mean()
+              gold=(rgb[:,:,0]>207)&(rgb[:,:,1]>158)&(rgb[:,:,1]<237)&(rgb[:,:,2]>95)&(rgb[:,:,2]<190)&(rgb[:,:,0]-rgb[:,:,2]>65)
+              ys,xs=np.nonzero(gold)
+              bbox=[int(xs.min()),int(ys.min()),int(xs.max()),int(ys.max())] if len(xs)>0 else []
+              ratings.append((i,float(navy),bbox,len(xs)))
+          navy_rank=sorted(ratings,key=lambda a:(a[1],a[3]),reverse=True)
+          print('API30_PHONE_TOP',json.dumps(navy_rank[:18]))
+          # sample the recording timeline and the most navy-rich frame, even
+          # if the screenshot classifier rejected its icon dimensions.
+          indexes=sorted(set([0,12,24,36,48,60,72,96,120,144]+[a[0] for a in navy_rank[:4]]))
+          indexes=[i for i in indexes if i<len(fs)][:15]
+          cols=5;rows=(len(indexes)+cols-1)//cols
+          contact=Image.new('RGB',(1350,50+rows*560),'#eeeeee');d=ImageDraw.Draw(contact)
+          d.text((12,10),'API30 phone failed classifier: actual captured frames',fill='#153650',font=font)
+          for j,i in enumerate(indexes):
+              im=Image.open(fs[i]).convert('RGB');im.thumbnail((253,520))
+              x=10+j%cols*270;y=50+j//cols*560
+              d.text((x,y),f'{i/24:.2f}s  navy {ratings[i][1]:.2f}',fill='#153650',font=small)
+              contact.paste(im,(x,y+25))
+          emit('api30-phone-contact',contact)
+          PY
