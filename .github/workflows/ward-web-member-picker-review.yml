@@ -1,0 +1,75 @@
+name: Ward Planner web member picker review (no publish)
+on:
+  push:
+    branches: ['review/web-member-name-picker-20261229']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore previously SHA-verified live baseline, build isolated Members and picker review
+        working-directory: qa/ward-web-members
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18119566447/zip" -o pinned.zip
+          echo "b8f0b6115c1f291d32b4801b487ab4b4cd94d3836dccf6f5d95a7609f43c5e7a  pinned.zip" | sha256sum -c
+          unzip -q pinned.zip 'baseline/*'
+          python - <<'PY'
+          import pathlib, hashlib, json, shutil
+          root=pathlib.Path('baseline')
+          for name, sha in json.load(open('public-manifest.json')):
+              assert hashlib.sha1((root/name).read_bytes()).hexdigest()==sha,name
+          shutil.copytree(root,'candidate')
+          PY
+          python patch.py candidate proof
+          cp -a candidate picker
+          python picker-patch.py picker proof
+          node --input-type=module --check < picker/assets/index-member-picker-*.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ward-web-picker-pinned
+          path: |
+            qa/ward-web-members/candidate/
+            qa/ward-web-members/picker/
+            qa/ward-web-members/proof/
+          if-no-files-found: error
+  browser:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 320, height: 740}
+          - {width: 390, height: 844}
+          - {width: 768, height: 1024}
+          - {width: 844, height: 390}
+          - {width: 1366, height: 900}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ward-web-picker-pinned
+          path: qa/ward-web-members
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Member name and manual entry UI scenarios using synthetic records only
+        working-directory: qa/ward-web-members
+        run: python picker-test.py ${{ matrix.width }} ${{ matrix.height }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-web-picker-${{ matrix.width }}-review
+          path: qa/ward-web-members/proof/
+          if-no-files-found: error

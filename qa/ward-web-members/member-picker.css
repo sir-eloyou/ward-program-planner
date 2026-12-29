@@ -1,0 +1,17 @@
+/* Member chooser carries the exact hymn picker palette and floating layout. */
+#root .wp-member-field{min-width:0;display:block}
+#root .wp-member-field>label{margin-bottom:6px}
+#root .wp-member-input-row{position:relative;min-width:0}
+#root .wp-member-input-row>input{width:100%;min-width:0;padding-right:48px;min-height:44px;box-sizing:border-box}
+#root .wp-member-chevron{position:absolute;right:1px;top:50%;transform:translateY(-50%);width:42px;min-width:42px;height:42px;min-height:42px;padding:0;display:flex;justify-content:center;align-items:center;border:0;border-radius:8px;background:transparent;color:inherit;box-shadow:none}
+#root .wp-member-results{padding:8px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+#root .wp-member-results>small{color:#577184;font-weight:600;padding:0 4px}
+#root .wp-member-list{overflow-y:auto;overscroll-behavior:contain;display:grid;gap:5px;min-height:0}
+#root .wp-member-option{justify-content:space-between;align-items:center;display:flex;min-height:44px;text-align:left;padding:9px 11px;gap:9px}
+#root .wp-member-option span{overflow-wrap:anywhere;min-width:0}
+#root .wp-member-option svg{flex:none;color:#21628c}
+#root .wp-member-option[aria-selected=true],#root .wp-member-option[data-active=true]{background:#e5f0f8;color:#123b58;border:1px solid #abc5d8}
+#root .wp-member-manual{border-style:dashed;color:#225b7e}
+html[data-ward-theme=dark] #root .wp-member-option[aria-selected=true],html[data-ward-theme=dark] #root .wp-member-option[data-active=true]{background:var(--wd-active);color:var(--wd-text);border-color:#79a8d2}
+html[data-ward-theme=dark] #root .wp-member-option svg{color:var(--wd-gold-text)}
+html[data-ward-theme=dark] #root .wp-member-manual{color:var(--wd-link)}
