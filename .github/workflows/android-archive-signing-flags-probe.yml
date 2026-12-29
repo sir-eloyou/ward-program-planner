@@ -2,7 +2,7 @@ name: Android archive signing flags probe on exact public APKs
 on:
   push:
     branches: [qa/android-archive-signing-flags-probe]
-    paths: [.github/workflows/android-archive-signing-flags-probe.yml]
+    paths: [.github/workflows/android-archive-signing-flags-probe.yml, qa/archive-signing-probe/**]
 permissions:
   contents: read
 jobs:
