@@ -27,7 +27,7 @@ module.exports=function withWardNativeSplash(config){
   const app=styles.find(x=>x.$?.name==="AppTheme");
   if(!splash||!app)throw Error("Unexpected Expo Android style template");
   for(const [k,v] of Object.entries(launchItems))setItem(splash,k,v);
-  setItem(app,"android:windowBackground","@color/ward_splash_navy");
+  setItem(app,"android:windowBackground","@drawable/ward_splash_legacy");
   return c;
  });
  config=withMainActivity(config,c=>{
@@ -36,7 +36,7 @@ module.exports=function withWardNativeSplash(config){
   if(c.modResults.contents.includes(marker))return c;
   const token=/(\bsetTheme\(R\.style\.AppTheme\)\s*;?)/;
   if(!token.test(c.modResults.contents))throw Error("Expected Expo setTheme(AppTheme) startup hook");
-  c.modResults.contents=c.modResults.contents.replace(token,m=>m+"\n    "+marker+"\n    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.parseColor(\""+NAVY+"\")))\n");
+  c.modResults.contents=c.modResults.contents.replace(token,m=>m+"\n    "+marker+"\n    window.setBackgroundDrawableResource(R.drawable.ward_splash_legacy)\n");
   return c;
  });
  return withDangerousMod(config,["android",async c=>{
