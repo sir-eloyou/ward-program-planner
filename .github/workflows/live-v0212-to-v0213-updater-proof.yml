@@ -29,11 +29,11 @@ jobs:
       - name: Public unauthenticated release, canonical asset and native signing preflight
         run: |
           mkdir -p out
-          curl -fsSL --retry 3 "https://github.com/$PUBLIC_REPO/releases/download/v0.2.12-rn-preview.1/Ward-Planner-React-Native.apk" -o out/baseline-v0.2.12.apk
+          curl -fsSL --retry 3 --retry-all-errors --retry-max-time 45 "https://github.com/$PUBLIC_REPO/releases/download/v0.2.12-rn-preview.1/Ward-Planner-React-Native.apk" -o out/baseline-v0.2.12.apk
           echo '86a6fbbe1f80184643acf955b83cae311b0b42b516abe87fb198d679dac306d7  out/baseline-v0.2.12.apk' | sha256sum -c -
-          curl -fsSL --retry 3 "https://api.github.com/repos/$PUBLIC_REPO/releases?per_page=15" -o /tmp/ward-public-releases.json
-          curl -fsSL --retry 3 "https://github.com/$PUBLIC_REPO/releases/download/$PUBLIC_TAG/ward-planner-update.json" -o /tmp/ward-public-update.json
-          curl -fsSL --retry 3 "https://github.com/$PUBLIC_REPO/releases/download/$PUBLIC_TAG/Ward-Planner-React-Native.apk" -o /tmp/ward-public-target.apk
+          curl -fsSL --retry 3 --retry-all-errors --retry-max-time 45 "https://api.github.com/repos/$PUBLIC_REPO/releases?per_page=15" -o /tmp/ward-public-releases.json
+          curl -fsSL --retry 3 --retry-all-errors --retry-max-time 45 "https://github.com/$PUBLIC_REPO/releases/download/$PUBLIC_TAG/ward-planner-update.json" -o /tmp/ward-public-update.json
+          curl -fsSL --retry 3 --retry-all-errors --retry-max-time 45 "https://github.com/$PUBLIC_REPO/releases/download/$PUBLIC_TAG/Ward-Planner-React-Native.apk" -o /tmp/ward-public-target.apk
           python - <<'PY'
           import json,hashlib,re
           from pathlib import Path
