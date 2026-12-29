@@ -1,0 +1,71 @@
+/* Home-only Android release banner. Existing hero, APK footer and counter remain authoritative. */
+@media screen{
+#root .ward-android-release-banner{--wr-bg:#f1f7fa;--wr-line:#c9dce5;--wr-ink:#173651;--wr-muted:#526779;--wr-icon:#dcebf2;--wr-icon-ink:#215980;--wr-badge:#dcefe9;--wr-badge-ink:#276453;--wr-primary:#1b5575;--wr-panel:#fff;--wr-note:#e3f1e9;--wr-note-ink:#235940;--wr-accent:#75a5bb;box-sizing:border-box;position:relative;isolation:isolate;margin:16px 0 0;padding:18px 20px 18px 21px;min-width:0;max-width:100%;background:var(--wr-bg);border:1px solid var(--wr-line);border-radius:14px;color:var(--wr-ink);line-height:1.4}
+#root .ward-android-release-banner:before{content:"";position:absolute;top:13px;bottom:13px;left:0;width:3px;border-radius:2px;background:var(--wr-accent);pointer-events:none}
+#root .ward-android-release-banner+.hero{margin-top:18px!important}
+#root .ward-release-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;position:relative;padding-right:44px;min-width:0}
+#root .ward-release-identity{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;align-items:start;min-width:0}
+#root .ward-release-phone-icon{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;background:var(--wr-icon);color:var(--wr-icon-ink);border-radius:10px}
+#root .ward-release-phone-icon svg{width:23px;height:23px}
+#root .ward-release-copy{min-width:0}
+#root .ward-release-meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0;margin:0 0 4px}
+#root .ward-release-badge{display:inline-flex;align-items:center;justify-content:center;background:var(--wr-badge);color:var(--wr-badge-ink);font-size:11px;font-weight:700;line-height:1.1;padding:6px 9px;border-radius:20px;letter-spacing:.045em;white-space:normal}
+#root .ward-release-version{font-size:14px;font-weight:700;color:var(--wr-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+#root .ward-release-title{font:700 clamp(18px,2.1vw,22px)/1.22 "Source Sans 3 Variable",sans-serif;color:var(--wr-ink);margin:3px 0 6px;overflow-wrap:anywhere}
+#root .ward-release-description,#root .ward-release-already,#root .ward-release-offline{margin:0;line-height:1.4;overflow-wrap:anywhere}
+#root .ward-release-description{font-size:15px;color:var(--wr-ink)}
+#root .ward-release-already,#root .ward-release-offline{font-size:13px;color:var(--wr-muted)}
+#root .ward-release-offline{font-weight:700;margin-top:4px}
+#root .ward-release-actions{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:7px;min-width:0;width:min(100%,252px)}
+#root .ward-release-download,#root .ward-release-guide{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:9px;padding:9px 13px;text-align:center;font:700 14px/1.3 "Source Sans 3 Variable",sans-serif;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#root .ward-release-download{background:var(--wr-primary);color:#fff!important;border:1px solid var(--wr-primary);text-decoration:none;box-shadow:none}
+#root .ward-release-download:hover{filter:brightness(1.08)}
+#root .ward-release-download svg,#root .ward-release-guide svg{width:18px;height:18px;flex-shrink:0}
+#root .ward-release-guide{background:transparent;border:1px solid var(--wr-line);color:var(--wr-ink)!important;cursor:pointer}
+#root .ward-release-guide[aria-expanded=true] svg{transform:rotate(180deg)}
+#root .ward-release-dismiss{display:grid;place-items:center;position:absolute;right:-8px;top:-9px;width:44px;height:44px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--wr-muted)!important;padding:0;cursor:pointer;border-radius:8px}
+#root .ward-release-dismiss svg{width:18px;height:18px}
+#root .ward-release-dismiss:hover,#root .ward-release-guide:hover{background:var(--wr-icon)}
+#root .ward-android-release-banner :is(button,a):focus-visible{outline:3px solid var(--wr-icon-ink);outline-offset:2px}
+#root .ward-release-guide-panel{box-sizing:border-box;background:var(--wr-panel);color:var(--wr-ink);border:1px solid var(--wr-line);border-radius:10px;padding:15px 17px;margin-top:13px;min-width:0;max-width:100%}
+#root .ward-release-guide-panel[hidden],#root .ward-release-offline[hidden]{display:none!important}
+#root .ward-release-guide-heading{font:700 16px/1.35 "Source Sans 3 Variable",sans-serif;margin:0 0 6px;color:var(--wr-ink)}
+#root .ward-release-guide-intro{font-size:14px;line-height:1.45;color:var(--wr-muted);margin:0 0 9px}
+#root .ward-release-steps{padding:0;margin:0 0 11px;list-style:none;display:grid;gap:7px}
+#root .ward-release-step{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;font-size:14px;line-height:1.4;color:var(--wr-ink);font-weight:600;overflow-wrap:anywhere}
+#root .ward-release-step-number{width:22px;height:22px;display:grid;place-items:center;background:var(--wr-icon);color:var(--wr-icon-ink);border-radius:50%;font-size:12px;line-height:1}
+#root .ward-release-safety{color:var(--wr-note-ink);background:var(--wr-note);padding:10px 12px;border-radius:8px;font-weight:700;font-size:13.5px;line-height:1.45;margin:0 0 8px;overflow-wrap:anywhere}
+#root .ward-release-stop,#root .ward-release-backup{font-size:13px;color:var(--wr-muted);line-height:1.45;margin:0 0 7px;overflow-wrap:anywhere}
+#root .ward-release-notes{display:inline-flex;align-items:center;min-height:44px;color:var(--wr-icon-ink)!important;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+html[data-ward-theme=dark] #root .ward-android-release-banner{--wr-bg:#1f364a;--wr-line:#496379;--wr-ink:#edf5fc;--wr-muted:#b8c9d8;--wr-icon:#31566c;--wr-icon-ink:#c9e9ff;--wr-badge:#234d4a;--wr-badge-ink:#b6f1d9;--wr-primary:#347bb0;--wr-panel:#20384c;--wr-note:#2b473f;--wr-note-ink:#ddf4e4;--wr-accent:#6ba4bd}
+}
+@media screen and (min-width:621px) and (max-width:980px){
+ #root .ward-release-row{grid-template-columns:minmax(0,1fr);gap:12px;padding-right:44px}
+ #root .ward-release-actions{flex-direction:row;justify-content:flex-start;align-items:stretch;width:100%;padding-left:54px;flex-wrap:wrap;box-sizing:border-box}
+ #root .ward-release-download,#root .ward-release-guide{min-height:44px}
+}
+@media screen and (max-width:620px){
+ #root .ward-android-release-banner{padding:14px 14px 15px 15px;margin-top:14px}
+ #root .ward-release-row{grid-template-columns:minmax(0,1fr);padding-right:0;gap:12px}
+ #root .ward-release-identity{grid-template-columns:34px minmax(0,1fr);column-gap:10px;row-gap:4px}
+ #root .ward-release-copy{display:contents}
+ #root .ward-release-phone-icon{grid-column:1;grid-row:1/3;width:34px;height:34px}
+ #root .ward-release-phone-icon svg{width:21px;height:21px}
+ #root .ward-release-meta{grid-column:2;grid-row:1;padding-right:34px;gap:6px;margin:0;min-height:23px}
+ #root .ward-release-badge{font-size:10px;padding:5px 7px}
+ #root .ward-release-version{font-size:13px}
+ #root .ward-release-title{grid-column:2;grid-row:2;font-size:19px;margin:0 0 4px;padding-right:20px}
+ #root .ward-release-description{grid-column:1/-1;font-size:15px;margin:5px 0 0}
+ #root .ward-release-already,#root .ward-release-offline{grid-column:1/-1;font-size:13px}
+ #root .ward-release-actions{width:100%;gap:8px}
+ #root .ward-release-download,#root .ward-release-guide{width:100%}
+ #root .ward-release-dismiss{right:-7px;top:-8px}
+ #root .ward-release-guide-panel{padding:13px 12px;margin-top:12px}
+ #root .ward-release-guide-heading{font-size:16px}
+}
+@media screen and (max-width:340px){
+ #root .ward-release-meta{gap:5px;padding-right:31px}
+ #root .ward-release-badge{font-size:9px}
+ #root .ward-release-title{font-size:18px}
+}
+@media print{#root .ward-android-release-banner{display:none!important}}
