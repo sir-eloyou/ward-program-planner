@@ -1,0 +1,101 @@
+name: Ward Planner v0.2.11 web link-only release preflight
+on:
+  push:
+    branches: ['review/ward-web-v0211-link-preflight']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch exact conduct, v0.2.6 and v0.2.7 link artifacts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/17982355058/zip" -o ward-web-conduct-share-final.zip
+          echo "afbdbb310c5d0ec7636a731543c8102aa3616ce629d00ebd5a7a0ebaa9122746  ward-web-conduct-share-final.zip" | sha256sum -c
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/17986809320/zip" -o verified-link-proof.zip
+          unzip -p verified-link-proof.zip ward-v026-link-only-patch.zip > ward-v026-link-only-patch.zip
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18011021244/zip" -o verified-v027-link-proof.zip
+          echo "de55d2de9c7ee01802a6896d956f7abdd1fda1f8199ddb95d7ce9e0646d6b7eb  verified-v027-link-proof.zip" | sha256sum -c
+          unzip -p verified-v027-link-proof.zip ward-v027-link-only-patch.zip > ward-v027-link-only-patch.zip
+      - run: python qa/ward-bikol-refined/patch.py
+      - run: python qa/ward-preview-design/patch.py
+      - run: python qa/ward-attendance-design/patch.py
+      - run: python qa/ward-mobile-nav/patch.py
+      - name: Recover prior verified live v0.2.8 and refresh overlays (no redundant APK download)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18016262871/zip" -o ward-prior-refresh-artifact.zip
+          echo '368d4803c0f23b60178addff1ba41bd133ed9f17ec9e33e05657fa08b335734f  ward-prior-refresh-artifact.zip' | sha256sum -c -
+          unzip -p ward-prior-refresh-artifact.zip ward-v028-link-only-patch.zip > ward-v028-link-only-patch.zip
+          unzip -o ward-v028-link-only-patch.zip -d ward-central-bikol-review
+          unzip -p ward-prior-refresh-artifact.zip Ward-refresh-review-overlay.zip > ward-prior-refresh-overlay.zip
+          unzip -o ward-prior-refresh-overlay.zip -d ward-central-bikol-review
+      - run: |
+          for f in ward-central-bikol-review/public/assets/*bikol-nav*; do node --input-type=module --check < "$f"; done
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Apply exact already-live versioned APK and refresh overlay
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18023021998/zip" -o ward-v029-live-overlay.zip
+          echo 'ed592d6a26c29975a9e4737b24d2ed0b4d478e165fb322c6c6c13f2c53f18e69  ward-v029-live-overlay.zip' | sha256sum -c -
+          unzip -p ward-v029-live-overlay.zip ward-v029-link-only-patch.zip > ward-v029-link-only-patch.zip
+          unzip -o ward-v029-link-only-patch.zip -d ward-central-bikol-review
+      - run: python qa/ward-refresh/validate_release.py ward-central-bikol-review --previous ward-refresh-20261228-1
+      - run: python qa/ward-program-views/patch.py
+      - run: python qa/ward-combined-theme/patch.py
+      - run: python qa/ward-refresh/validate_release.py ward-central-bikol-review --previous ward-refresh-20261228-2
+      - name: Bind exact signed native candidate and already-passed web overlay
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ward-web-cta-review native-candidate
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18050561435/zip" -o ward-web-cta-review/Ward-under-subtitle-CTA-evidence.zip
+          echo 'cc3af2374f06eeb9796e6338daf6d5b9e6947228a177f1e60ba1199e9a6cd4e4  ward-web-cta-review/Ward-under-subtitle-CTA-evidence.zip' | sha256sum -c
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18055863091/zip" -o native-candidate.zip
+          echo '5cc8a5c069de5853c9d0a096d64da65f86daad839075408d64e8bedde33cf2b7  native-candidate.zip' | sha256sum -c
+          unzip -o native-candidate.zip -d native-candidate
+          cd native-candidate && sha256sum -c SHA256SUMS.txt && cd ..
+          python qa/ward-release-v0210/prepare.py native-candidate
+          for f in ward-central-bikol-review/public/assets/apk-download-counter-*.js; do node --check "$f"; done
+      - run: |
+          for f in ward-central-bikol-review/public/assets/*combined-*.js; do node --input-type=module --check < "$f"; done
+          for f in ward-central-bikol-review/public/assets/ward-appearance-*.js; do node --check "$f"; done
+          node qa/ward-link-v029/counter.test.mjs
+          node qa/ward-link-v029/counter-cache.test.mjs
+      - run: python qa/ward-program-attendance/patch.py
+      - name: Bind exact signed v0.2.11 release candidate (no publish)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p native-v0211
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/18102429103/zip" -o native-v0211.zip
+          echo '53d196dc3ee7046fd500794175ff495d622b05aebefcdb64d649975b8d474531  native-v0211.zip' | sha256sum -c
+          unzip -o native-v0211.zip -d native-v0211
+          cd native-v0211 && sha256sum -c SHA256SUMS.txt && cd ..
+          python qa/ward-release-v0211/prepare.py native-v0211
+          for f in ward-central-bikol-review/public/assets/apk-download-counter-*.js; do node --check "$f"; done
+      - run: python qa/ward-release-v0211/test-link.py
+      - run: python qa/ward-release-v0211/refresh.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-v0211-web-link-review
+          path: |
+            ward-release-v0211/
+            ward-central-bikol-review/evidence/
+          if-no-files-found: error
