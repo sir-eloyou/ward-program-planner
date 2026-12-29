@@ -172,7 +172,11 @@ function assertChurchFocus(width,fontScale){
  const titleStyle=flatStyle(title.props.style);
  assert.equal(titleStyle.includeFontPadding,true,"preserve Lora descenders");
  assert.ok(titleStyle.lineHeight>=titleStyle.fontSize*1.38,"safe title line height at accessibility text sizes");
- assert.ok(action.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="New program"),"Home CTA preserved");
+ const locale=saved?Number(JSON.parse(saved).ui)||0:0;
+ const expectedCTA=["New program","Bagong programa","Bag-ong programa",require("./bikol-ui-draft.json")["New program"]][locale];
+ const cta=action.findAllByType("Pressable").find(n=>n.props.accessibilityLabel===expectedCTA);
+ assert.ok(cta,"Home CTA preserved with exact localized label: "+expectedCTA);
+ assert.ok(flatStyle(cta.props.style({pressed:false})).minHeight>=48,"Home CTA retains touch target");
  assert.ok(!get("ward-compact-programs"),"Home must not contain My programs");
  assert.equal(tree.root.findAllByType("Pressable").filter(n=>n.props.accessibilityLabel==="View all templates").length,0);
 }
@@ -182,9 +186,13 @@ viewport={width:320,height:740,fontScale:1.3};saved=undefined;
 act(()=>{tree=makeTree()});
 if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");else if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Got it"))tap("Got it");
 assertChurchFocus(320,1.3);assertCentered("New program");
-tap("Language — English");tapModal("Bikol (Bicolano)");assertChurchFocus(320,1.3);assert.equal(JSON.parse(saved).ui,3);
+for(const [from,language,ui] of [["Language — English","Tagalog",1],["Wika — Tagalog","Cebuano",2],["Pinulongan — Cebuano","Bikol (Bicolano)",3]]){
+ tap(from);tapModal(language);assert.equal(JSON.parse(saved).ui,ui);assertChurchFocus(320,1.3);
+ const heroAction=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-hero-action");const cta=heroAction.findAllByType("Pressable").find(n=>n.props.accessibilityLabel===["New program","Bagong programa","Bag-ong programa",require("./bikol-ui-draft.json")["New program"]][ui]);tapNode(cta);
+ assert.ok(tree.root.findAllByType("View").some(n=>n.props.testID==="ward-home-template-anchor"),"Localized CTA returns to Home template anchor");
+}
 act(()=>tree.unmount());
-console.log("PASS edge-to-edge painted Church Focus at 320dp with large text and Bikol, exact crop dimensions");
+console.log("PASS edge-to-edge artwork and localized Home CTA in all four UI languages at 320dp large text");
 for(const [width,height] of [[844,390],[1024,600],[1366,900]]){viewport={width,height,fontScale:1};saved=undefined;act(()=>{tree=makeTree()});if(tree.root.findAllByType("Pressable").some(n=>n.props.accessibilityLabel==="Skip for now"))tap("Skip for now");assertChurchFocus(width,1);tap("Programs");tap("New program");assert.ok(allText().includes("Quick start"));assert.ok(allText().includes("Fireside"));act(()=>tree.unmount());}
 console.log("PASS large-screen Home full artwork and Programs New program navigates to all 11 Home templates");
 for(const [width,fontScale] of [[320,1],[360,1],[390,1],[768,1],[360,1.3]]){
