@@ -55,6 +55,9 @@ const {ThemeContext,PaintScope,AppearancePanel,View,Text,Pressable,TextInput,Scr
 const {ProgramBrowser,MonthBrowser}=require("./program-browser")(React,{View,Text,TextInput,Pressable,Modal,ScrollView,useWindowDimensions,Glyph,Keyboard});
 const UpdateCheck=require("./update-check.cjs");
 const UpdateDiagnostics=require("./update-diagnostics.cjs");
+const UpdatePresentation=require("./update-presentation.cjs");
+const HandoutGeometry=require("./handout-geometry.cjs");
+const OfficialHymns=require("./hymn-official.cjs");
 const GuidedTour=require("./guided-tour.cjs");
 const TourContext=React.createContext(null);
 function usePlannerDimensions(){
@@ -289,7 +292,10 @@ function SavedTemplateCard({title,locale=0,onUse,onRename,onDelete}){
 // Update state is isolated from the user's program database and backups.
 const UpdateContext=React.createContext(null);
 const updateStrings={
- title:["App updates","Mga update ng app","Mga update sa app","Mga update kan app"],
+ title:["Update Center","Update Center","Update Center","Update Center"],
+  downloadStep:["Download","Download","Download","Download"],verifyStep:["Verify","I-verify","I-verify","Patunayan"],installStep:["Install","I-install","I-install","I-install"],
+  waitingProgress:["Waiting for download progress…","Naghihintay sa download progress…","Naghulat sa download progress…","Naghahalat sa download progress…"],
+  releaseNotes:["Release notes","Mga pagbabago","Mga kausaban","Mga pagbabago"],retryDownload:["Retry download","I-download muli","I-download pag-usab","Mag-download giraray"],retryInstall:["Try installer again","Subukang mag-install muli","Sulayi pag-usab ang installer","Probaron giraray an installer"],reference:["Support reference","Support reference","Support reference","Support reference"],
  version:["App version","Bersyon ng app","Bersyon sa app","Bersyon kan app"],
  build:["Build","Build","Build","Build"],
  check:["Check for updates","Tingnan ang mga update","Susiha ang mga update","Hilingon an mga update"],
@@ -363,34 +369,62 @@ function NoteList({notes,locale}){
    {items.map((item,i)=><View key={i} style={{flexDirection:"row",alignItems:"flex-start",gap:8}}><Text accessible={false} style={[base,{color:blue}]}>•</Text><Text style={[base,{flex:1,lineHeight:22}]}>{item}</Text></View>)}
  </View>;
 }
+function UpdateStages({stage,locale}){
+ const phase=UpdatePresentation.phase(stage);
+ return <View testID="ward-update-stages" style={{flexDirection:"row",alignItems:"stretch",gap:5}}>
+   {["downloadStep","verifyStep","installStep"].map((key,i)=>{
+      const done=i<phase,active=i===phase;
+      return <View key={key} testID={"ward-update-stage-"+i} style={{flex:1,minWidth:0,borderWidth:1,borderRadius:8,borderColor:active?blue:border,backgroundColor:done?"#dcefe6":active?"#e2edf4":"white",padding:7,alignItems:"center",gap:3}}>
+       <Text accessible={false} style={[base,{fontFamily:"SourceBold",fontSize:13,color:done?"#215b48":active?blue:"#526d7d"}]}>{done?"✓":String(i+1)}</Text>
+       <Text style={[base,{fontSize:13,lineHeight:17,textAlign:"center",fontFamily:"SourceSemibold",color:done?"#215b48":ink}]}>{ulabel(key,locale)}</Text>
+      </View>
+   })}
+ </View>;
+}
 function UpdateOffer({offer,locale,download,insideModal=false,cached=false}){
  const controller=useContext(UpdateContext);const transfer=controller?.transfer?.tag===offer?.tag?controller.transfer:null;
+ const [notesOpen,setNotesOpen]=useState(false);
+ useEffect(()=>setNotesOpen(false),[offer?.tag]);
  if(!offer)return null;
- return <View testID="ward-update-offer" style={insideModal?{gap:10,width:"100%"}:[box,{gap:10,borderColor:"#82a8bf",backgroundColor:"#f5faff"}]}>
-  <View style={{flexDirection:"row",alignItems:"center",gap:10}}>
-   <View accessible={false} importantForAccessibility="no-hide-descendants" style={{backgroundColor:"#e2edf4",borderRadius:10,padding:10}}><Glyph name="download" color={blue} size={24}/></View>
+ const stage=transfer?.stage,progress=UpdatePresentation.progress(transfer);
+ const problem=["network","storage","installerError","integrity"].includes(stage),working=["downloading","verifying","cancelling"].includes(stage);
+ const support=UpdatePresentation.support(stage,transfer?.integrityReason);
+ return <View testID="ward-update-offer" style={insideModal?{gap:10,width:"100%"}:[box,{gap:10,padding:12,borderColor:"#82a8bf",backgroundColor:"#f5faff"}]}>
+  <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+   <View accessible={false} importantForAccessibility="no-hide-descendants" style={{backgroundColor:"#e2edf4",borderRadius:10,padding:9}}><Glyph name="download" color={blue} size={22}/></View>
    <View style={{flex:1,minWidth:0,gap:2}}>
     <Text style={[base,{fontFamily:"SourceBold",fontSize:18,lineHeight:23}]}>{ulabel(cached?"cached":"available",locale)}</Text>
-    <Text style={[base,{fontFamily:"SourceSemibold"}]}>{ulabel("newVersion",locale)} {offer.versionName} · {(offer.apk.size/1000000).toFixed(1)} MB</Text>
+    <Text style={[base,{fontFamily:"SourceSemibold",fontSize:15}]}>{ulabel("newVersion",locale)} {offer.versionName} · {(offer.apk.size/1000000).toFixed(1)} MB</Text>
    </View>
   </View>
-  <Text style={[base,{fontFamily:"SourceBold"}]}>{ulabel("notes",locale)}</Text>
-  <NoteList notes={offer.notes} locale={locale}/>
-  <Text style={[base,{fontSize:14,lineHeight:20,color:"#526d7d"}]}>{ulabel("details",locale)}</Text>
-  {transfer&&["downloading","verifying","cancelling"].includes(transfer.stage)?<View style={{gap:9}}>
-    <Text accessibilityLiveRegion="polite" style={[base,{fontFamily:"SourceBold"}]}>{ulabel(transfer.stage,locale)}</Text>
-    {transfer.stage==="downloading"&&<>
-      <Text style={base}>{Math.floor(Math.min(100,100*transfer.received/Math.max(1,transfer.total)))}% · {(transfer.received/1000000).toFixed(1)} / {(transfer.total/1000000).toFixed(1)} MB</Text>
-      <View testID="ward-update-progress" accessibilityRole="progressbar" accessible accessibilityValue={{min:0,max:100,now:Math.floor(Math.min(100,100*transfer.received/Math.max(1,transfer.total)))}} style={{height:8,borderRadius:4,backgroundColor:"#dbe4ea",overflow:"hidden"}}><View style={{height:8,width:Math.floor(Math.min(100,100*transfer.received/Math.max(1,transfer.total)))+"%",backgroundColor:blue}}/></View>
-    </>}
-    <Action outline label={ulabel("cancel",locale)} disabled={transfer.stage==="cancelling"} onPress={controller.cancelDownload}/>
-  </View>:transfer?.stage==="permission"?<View style={{gap:8}}><Text style={base}>{ulabel("permissionHelp",locale)}</Text><Action label={ulabel("permission",locale)} onPress={controller.allowInstallation}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
-  transfer&&["ready","installer"].includes(transfer.stage)?<View style={{gap:8}}><Text accessibilityLiveRegion="polite" style={base}>{ulabel(transfer.stage,locale)}</Text><Action label={ulabel("install",locale)} onPress={controller.installReady}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
-  transfer?.stage==="integrity"?<View testID="ward-update-integrity" style={{gap:8}}><Text accessibilityLiveRegion="polite" style={[base,{color:"#9c2c2c",fontFamily:"SourceBold"}]}>{ulabel("integrity",locale)}</Text><Text style={base}>{ulabel("integrity"+(transfer.integrityReason||"I0"),locale)}</Text><Action outline label={ulabel("retryIntegrity",locale)} disabled={controller.checking} onPress={controller.retryIntegrity}/></View>:
-  <View style={{gap:8}}>{transfer&&<Text accessibilityLiveRegion="polite" style={base}>{ulabel(transfer.stage,locale)}</Text>}
-   <Action label={ulabel("download",locale)} glyph="download" onPress={()=>download(offer,locale)}/>
-   {transfer&&["network","installerError"].includes(transfer.stage)&&<Action outline label={ulabel("browser",locale)} onPress={()=>controller.browserDownload(offer,locale)}/>}
+  <UpdateStages stage={stage} locale={locale}/>
+  {working?<View testID="ward-update-transfer" style={{gap:8}}>
+    <View style={{flexDirection:"row",alignItems:"center",gap:6}}><ActivityIndicator color={blue}/><Text accessibilityLiveRegion="polite" style={[base,{fontFamily:"SourceBold"}]}>{ulabel(stage,locale)}</Text></View>
+    {stage==="downloading"&&(progress!==null?<>
+      <Text testID="ward-update-progress-text" style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{progress}% · {(transfer.received/1000000).toFixed(1)} / {(transfer.total/1000000).toFixed(1)} MB</Text>
+      <View testID="ward-update-progress" accessibilityRole="progressbar" accessible accessibilityValue={{min:0,max:100,now:progress}} style={{height:8,borderRadius:4,backgroundColor:"#dbe4ea",overflow:"hidden"}}><View style={{height:8,width:progress+"%",backgroundColor:blue}}/></View>
+    </>:<Text style={[base,{fontSize:14,color:"#526d7d"}]}>{ulabel("waitingProgress",locale)}</Text>)}
+    <Action outline label={ulabel("cancel",locale)} disabled={stage==="cancelling"} onPress={controller.cancelDownload}/>
+  </View>:stage==="permission"?<View style={{gap:8}}><Text accessibilityLiveRegion="polite" style={[base,{fontFamily:"SourceBold",color:"#215b48"}]}>{ulabel("ready",locale)}</Text><Text style={[base,{fontSize:14,lineHeight:20}]}>{ulabel("permissionHelp",locale)}</Text><Action label={ulabel("permission",locale)} onPress={controller.allowInstallation}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
+  ["ready","installer"].includes(stage)?<View testID="ward-update-ready" style={{gap:8}}><Text accessibilityLiveRegion="polite" style={[base,{fontFamily:"SourceBold",color:"#215b48"}]}>{ulabel(stage,locale)}</Text><Action label={ulabel("install",locale)} onPress={controller.installReady}/><Action outline label={ulabel("later",locale)} onPress={controller.discardDownload}/></View>:
+  problem?<View testID={stage==="integrity"?"ward-update-integrity":"ward-update-problem"} style={{gap:8}}>
+    <View style={{borderRadius:8,padding:9,gap:5,backgroundColor:"#fcece5"}}>
+      <Text accessibilityLiveRegion="polite" style={[base,{color:"#9c2c2c",fontFamily:"SourceBold"}]}>{ulabel(stage,locale)}</Text>
+      {stage==="integrity"&&<Text style={[base,{fontSize:14,lineHeight:20}]}>{ulabel("integrity"+(transfer.integrityReason||"I0"),locale)}</Text>}
+      {!!support&&<Text style={[base,{fontSize:13,color:"#9c2c2c",fontFamily:"SourceSemibold"}]}>{ulabel("reference",locale)} · {support}</Text>}
+    </View>
+    {stage==="integrity"?<Action outline label={ulabel("retryIntegrity",locale)} disabled={controller.checking} onPress={controller.retryIntegrity}/>:
+     <Action label={ulabel(stage==="installerError"&&transfer?.verified?"retryInstall":"retryDownload",locale)} glyph="download" onPress={stage==="installerError"&&transfer?.verified?controller.installReady:()=>download(offer,locale)}/>}
+    {["network","installerError"].includes(stage)&&<Action outline label={ulabel("browser",locale)} onPress={()=>controller.browserDownload(offer,locale)}/>}
+  </View>:
+  <View style={{gap:8}}>{stage==="cancelled"&&<Text accessibilityLiveRegion="polite" style={base}>{ulabel("cancelled",locale)}</Text>}
+    <Action label={ulabel(stage==="cancelled"?"retryDownload":"download",locale)} glyph="download" onPress={()=>download(offer,locale)}/>
   </View>}
+  <Text style={[base,{fontSize:13,lineHeight:18,color:"#526d7d"}]}>{ulabel("details",locale)}</Text>
+  <Pressable testID="ward-update-release-notes" accessibilityRole="button" accessibilityLabel={ulabel("releaseNotes",locale)} accessibilityState={{expanded:notesOpen}} onPress={()=>setNotesOpen(v=>!v)} style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",minHeight:44,borderTopWidth:1,borderTopColor:border,gap:6,paddingTop:4}}>
+    <Text style={[base,{fontFamily:"SourceSemibold",fontSize:15,color:blue}]}>{ulabel("releaseNotes",locale)}</Text><Glyph name={notesOpen?"chevron-down":"chevron-right"} size={18} color={blue}/>
+  </Pressable>
+  {notesOpen&&<NoteList notes={offer.notes} locale={locale}/>}
  </View>;
 }
 function UpdatePanel({locale}){
@@ -398,16 +432,16 @@ function UpdatePanel({locale}){
  if(!updates)return null;
  const {current,prefs,status,checking,check,showNotes,download,installedNotes}=updates;
  const message=status==="update"||status==="idle"?null:ulabel(status,locale);
- return <View testID="ward-update-settings" style={[box,{gap:12,backgroundColor:"#f7fafb",borderColor:"#afc2ce"}]}>
-   <Text style={[heading,{fontSize:20}]}>{ulabel("title",locale)}</Text>
-   <View style={{gap:3,padding:10,borderRadius:8,borderWidth:1,borderColor:border,backgroundColor:"white"}}>
-    <Text testID="ward-installed-version" style={[base,{fontFamily:"SourceBold",fontSize:18}]}>{ulabel("version",locale)} {current?.versionName||"—"}</Text>
+ return <View testID="ward-update-settings" style={[box,{gap:10,padding:12,backgroundColor:"#f7fafb",borderColor:"#afc2ce"}]}>
+   <Text style={[heading,{fontSize:20}]} accessibilityRole="header">{ulabel("title",locale)}</Text>
+   <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:6,padding:10,borderRadius:8,borderWidth:1,borderColor:border,backgroundColor:"white"}}>
+    <Text testID="ward-installed-version" style={[base,{fontFamily:"SourceBold",fontSize:17}]}>{ulabel("version",locale)} {current?.versionName||"—"}</Text>
     {!!current&&<Text style={[base,{fontSize:14,color:"#526d7d"}]}>{ulabel("build",locale)} {current.versionCode}</Text>}
    </View>
-   <Action label={ulabel(checking?"checking":"check",locale)} glyph="globe" outline disabled={checking||!current||["downloading","verifying","cancelling"].includes(updates.transfer?.stage)} onPress={()=>check(false)}/>
-   {!!installedNotes&&<Action label={ulabel("notes",locale)} glyph="book-open" outline onPress={showNotes}/>}
-   {checking?<View style={row}><ActivityIndicator color={blue}/><Text style={base}>{ulabel("checking",locale)}</Text></View>:!!message&&<Text accessibilityLiveRegion="polite" style={[base,{fontSize:14,lineHeight:20,color:"#526d7d"}]}>{message}</Text>}
+   <Action label={ulabel(checking?"checking":"check",locale)} glyph="globe" outline disabled={checking||!current||["downloading","verifying","cancelling","permission","ready","installer"].includes(updates.transfer?.stage)} onPress={()=>check(false)}/>
+   {checking?<View style={row}><ActivityIndicator color={blue}/><Text style={base}>{ulabel("checking",locale)}</Text></View>:!!message&&<Text accessibilityLiveRegion="polite" style={[base,{fontSize:14,lineHeight:20,color:status==="none"?"#215b48":"#526d7d"}]}>{message}</Text>}
    {prefs.offer&&<UpdateOffer offer={prefs.offer} locale={locale} download={download} cached={status!=="update"}/>}
+   {!!installedNotes&&<Action label={ulabel("notes",locale)} glyph="book-open" outline onPress={showNotes}/>}
  </View>;
 }
 function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promptActive}){
@@ -419,7 +453,7 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
  const [showInstalled,setShowInstalled]=useState(()=>!!installedNotes&&prefs.seenWhatsNewCode<current.versionCode);
  const [offerPending,setOfferPending]=useState(null),[showOffer,setShowOffer]=useState(false);
  const installer=NativeModules?.WardUpdateInstaller;
- const [transfer,setTransfer]=useState(null),transferRef=useRef(null),permissionReturn=useRef(false),conductingRef=useRef(conducting);
+ const [transfer,setTransfer]=useState(null),transferRef=useRef(null),permissionReturn=useRef(false),installInFlight=useRef(false),conductingRef=useRef(conducting);
  conductingRef.current=conducting;
  const updateTransfer=next=>{transferRef.current=next;setTransfer(next);};
  const locale=localeSource?.ui||0;
@@ -454,24 +488,25 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
  },[allowNotice,showInstalled,offerPending,showOffer]);
  const errorStage=error=>error?.code==="E_INTEGRITY"?"integrity":error?.code==="E_STORAGE"?"storage":error?.code==="E_CANCELLED"?"cancelled":error?.code==="E_INSTALLER"?"installerError":"network";
  const installReady=async()=>{
-  const previous=transferRef.current;if(!previous||!installer)return;
+  const previous=transferRef.current;if(!previous?.verified||!installer||installInFlight.current||!["ready","permission","installer","installerError"].includes(previous.stage))return;
   if(conductingRef.current||AppState?.currentState==="background"){updateTransfer({...previous,stage:"ready"});return;}
+  installInFlight.current=true;
   try{
    const result=await installer.requestInstall();
    if(result==="permission-required")updateTransfer({...previous,stage:"permission"});
    else if(result==="installer-opened"){updateTransfer({...previous,stage:"installer"});setShowOffer(false);}
    else updateTransfer({...previous,stage:"installerError"});
-  }catch(e){updateTransfer({...previous,stage:errorStage(e),integrityReason:UpdateDiagnostics.reason(e)});}
+  }catch(e){const stage=errorStage(e);updateTransfer({...previous,stage,verified:stage==="installerError"&&previous.verified,integrityReason:UpdateDiagnostics.reason(e)});}finally{installInFlight.current=false;}
  };
  const download=async(offer,language)=>{
   const valid=UpdateCheck.validManifest(offer,current);
-  if(!valid||Date.now()-prefsRef.current.cachedAt>UpdateCheck.CACHE_MAX_AGE_MS){setStatus("invalid");setShowOffer(false);return;}
-  if(transferRef.current&&["downloading","verifying","cancelling"].includes(transferRef.current.stage))return;
-  const next={tag:valid.tag,stage:"downloading",received:0,total:valid.apk.size};
+  if(!valid||Date.now()-prefsRef.current.cachedAt>UpdateCheck.CACHE_MAX_AGE_MS){await discardDownload();writePrefs({...prefsRef.current,offer:null,cachedAt:0});setStatus("invalid");await check(false);return;}
+  if(transferRef.current&&["downloading","verifying","cancelling","permission","ready","installer"].includes(transferRef.current.stage))return;
+  const next={tag:valid.tag,stage:"downloading",received:null,total:valid.apk.size,verified:false};
   if(!installer){updateTransfer({...next,stage:"installerError"});return;}
   updateTransfer(next);
   try{await installer.download(valid);if(transferRef.current?.stage==="cancelling"){await installer.discard();updateTransfer({...next,stage:"cancelled"});return;}
-   updateTransfer({...next,received:next.total,stage:"ready"});await installReady();
+   updateTransfer({...next,received:next.total,stage:"ready",verified:true});
   }catch(e){updateTransfer({...next,stage:errorStage(e),integrityReason:UpdateDiagnostics.reason(e)});}
  };
  const cancelDownload=async()=>{
@@ -508,9 +543,8 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
   const e=new NativeEventEmitter(installer);
   const sub=e.addListener("WardUpdateProgress",event=>{
     const p=transferRef.current;if(!p||!["downloading","verifying"].includes(p.stage))return;
-    const received=Number(event.receivedBytes),total=Number(event.totalBytes);
-    if(!Number.isFinite(received)||!Number.isFinite(total)||received<0||total!==p.total||received>total)return;
-    updateTransfer({...p,received,stage:event.stage==="verifying"?"verifying":"downloading"});
+    const next=UpdatePresentation.nextProgress(p,event);
+    if(next)updateTransfer(next);
   });
   const appSub=AppState?.addEventListener?.("change",state=>{
     if(state==="active"&&permissionReturn.current){permissionReturn.current=false;installReady();}
@@ -1063,6 +1097,59 @@ function PreviewControls({items,txt}) {
 }
 // All six controls are relevant to every printable output (Script, Agenda,
 // Handout). Keep them outside the actual paper article/print markup.
+
+// Display the same native handout tree (no raster/export, no data mutations).
+// Freeze its measured page size at open; fit against the actual modal viewport.
+// Pinch/pan and explicit zoom controls share the same bounded geometry.
+function HandoutPreview({children:paper,t}){
+ const [size,setSize]=useState(null),[page,setPage]=useState(null),[canvas,setCanvas]=useState({width:0,height:0});
+ const [pose,setPose]=useState({zoom:1,x:0,y:0});const poseRef=useRef(pose),gesture=useRef(null),touch=useRef(null),lastTap=useRef(null);
+ const updatePose=next=>{poseRef.current=next;setPose(next)};
+ const open=()=>{if(!size?.width||!size?.height)return;lastTap.current=null;gesture.current=null;setCanvas({width:0,height:0});updatePose({zoom:1,x:0,y:0});setPage({...size});};
+ const close=()=>{gesture.current=null;lastTap.current=null;setPage(null);updatePose({zoom:1,x:0,y:0});};
+ const point=e=>HandoutGeometry.point(e?.nativeEvent?.touches?.[0]||e?.nativeEvent?.changedTouches?.[0]||e?.nativeEvent);
+ const start=e=>{touch.current={point:point(e),moved:(e.nativeEvent?.touches?.length||1)!==1};};
+ const move=e=>{if(touch.current&&HandoutGeometry.distance(touch.current.point,point(e))>12)touch.current.moved=true;};
+ const end=e=>{const s=touch.current;touch.current=null;if(!s||s.moved||!s.point||HandoutGeometry.distance(s.point,point(e))>12){lastTap.current=null;return;}const tap={time:Date.now(),point:s.point};if(HandoutGeometry.doubleTap(lastTap.current,tap)){lastTap.current=null;open();}else lastTap.current=tap;};
+ const fit=HandoutGeometry.fit(page,canvas);
+ const setZoom=zoom=>updatePose(HandoutGeometry.clampPose({...poseRef.current,zoom},page,canvas));
+ const gesturePoints=e=>(e.nativeEvent?.touches||[]).map(HandoutGeometry.point).filter(Boolean);
+ const begin=e=>{const points=gesturePoints(e);gesture.current={count:points.length,start:points,pose:{...poseRef.current}};};
+ const pan=e=>{const pts=gesturePoints(e),g=gesture.current;if(!g||!pts.length||g.count!==pts.length){begin(e);return;}
+  if(pts.length>=2){const oldDist=HandoutGeometry.distance(g.start[0],g.start[1]),newDist=HandoutGeometry.distance(pts[0],pts[1]);if(oldDist>1){const before=HandoutGeometry.mid(g.start[0],g.start[1]),after=HandoutGeometry.mid(pts[0],pts[1]);updatePose(HandoutGeometry.clampPose({zoom:g.pose.zoom*newDist/oldDist,x:g.pose.x+after.x-before.x,y:g.pose.y+after.y-before.y},page,canvas));}}
+  else if(g.start[0]&&poseRef.current.zoom>1)updatePose(HandoutGeometry.clampPose({...g.pose,x:g.pose.x+pts[0].x-g.start[0].x,y:g.pose.y+pts[0].y-g.start[0].y},page,canvas));
+ };
+ const landscapeBox=layout=>{const v={width:layout.width,height:layout.height};if(v.width!==canvas.width||v.height!==canvas.height){setCanvas(v);updatePose(HandoutGeometry.clampPose(poseRef.current,page,v));}};
+ const fitLabel=t("Fit|Kasya|Ipasibo"),closeLabel=t("Close|Isara|Sirad-i");
+ return <View style={{gap:6}}>
+   <Action label={t("Fullscreen handout|Buong screen na polyeto|Tibuok screen nga handout")} glyph="maximize" outline disabled={!size} onPress={open}/>
+   <Text style={[base,{fontSize:13,lineHeight:18,color:"#526d7d",textAlign:"center"}]}>{t("Double-tap the handout to enlarge.|I-double tap ang polyeto para palakihin.|Dobleha ang tap sa handout aron padak-on.")}</Text>
+   <View testID="ward-handout-paper" collapsable={false} onLayout={e=>{const {width,height}=e.nativeEvent.layout;if(width>0&&height>0)setSize(old=>old?.width===width&&old?.height===height?old:{width,height});}} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={()=>{touch.current=null;lastTap.current=null;}}>
+    {paper}
+   </View>
+   {!!page&&<Modal testID="ward-handout-fullscreen" visible animationType="none" transparent={false} onRequestClose={close}>
+    <NativeSafeAreaView style={{flex:1,backgroundColor:"#142336"}} accessibilityViewIsModal>
+      <View style={{paddingHorizontal:10,paddingTop:8,paddingBottom:5,gap:6,backgroundColor:"#153650"}}>
+       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
+        <Text accessibilityRole="header" style={[base,{color:"white",fontFamily:"SourceBold",fontSize:18}]}>{t("Handout|Polyeto|Handout")}</Text>
+        <Action label={closeLabel} glyph="x" outline layout={{minHeight:44,paddingHorizontal:10}} onPress={close}/>
+       </View>
+       <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",justifyContent:"center",gap:6}}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("Zoom out|Liitan|Gamay")} disabled={pose.zoom<=1} onPress={()=>setZoom(pose.zoom/1.30)} style={{borderRadius:8,minHeight:44,minWidth:44,justifyContent:"center",alignItems:"center",backgroundColor:pose.zoom<=1?"#31516a":"white"}}><Text style={[base,{fontSize:22,color:pose.zoom<=1?"white":navy}]}>−</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={fitLabel} onPress={()=>updatePose({zoom:1,x:0,y:0})} style={{borderRadius:8,minHeight:44,minWidth:76,paddingHorizontal:10,justifyContent:"center",alignItems:"center",backgroundColor:"white"}}><Text style={[base,{fontFamily:"SourceSemibold",color:navy}]}>{fitLabel} · {Math.round(pose.zoom*100)}%</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("Zoom in|Palakihin|Dako")} disabled={pose.zoom>=HandoutGeometry.MAX_ZOOM} onPress={()=>setZoom(pose.zoom*1.30)} style={{borderRadius:8,minHeight:44,minWidth:44,justifyContent:"center",alignItems:"center",backgroundColor:pose.zoom>=HandoutGeometry.MAX_ZOOM?"#31516a":"white"}}><Text style={[base,{fontSize:22,color:pose.zoom>=HandoutGeometry.MAX_ZOOM?"white":navy}]}>+</Text></Pressable>
+       </View>
+      </View>
+      <View testID="ward-handout-canvas" collapsable={false} style={{flex:1,backgroundColor:"#142336",overflow:"hidden",position:"relative"}} onLayout={e=>landscapeBox(e.nativeEvent.layout)}
+       onStartShouldSetResponder={()=>false} onMoveShouldSetResponder={e=>(e.nativeEvent?.touches?.length||0)>=2||poseRef.current.zoom>1}
+       onResponderGrant={begin} onResponderMove={pan} onResponderRelease={()=>gesture.current=null} onResponderTerminate={()=>gesture.current=null}>
+        {fit>0&&<View testID="ward-handout-fit-paper" collapsable={false} style={{position:"absolute",width:page.width,height:page.height,left:(canvas.width-page.width)/2+pose.x,top:(canvas.height-page.height)/2+pose.y,transform:[{scale:fit*pose.zoom}],backgroundColor:"white"}}>{paper}</View>}
+      </View>
+    </NativeSafeAreaView>
+   </Modal>}
+ </View>;
+}
+
 function PreviewTools({program,save,t,langs,language,setLanguage,paperSize,setPaperSize,half,setHalf,share,print}) {
   const {width,fontScale=1}=usePlannerDimensions();
   const [designOpen,setDesignOpen]=useState(false);
@@ -1541,6 +1628,11 @@ function HostContent(p) {
         })}
       </View>
     );
+  }
+  if(p["data-native-hymn-link"]&&tag==="a"){
+    const title=textOf(items).trim();
+    if(!OfficialHymns.isOfficial(p.href))return <Text style={txt}>{title}</Text>;
+    return <Text accessibilityRole="link" accessibilityLabel={title} onTouchStart={e=>e.stopPropagation?.()} onTouchEnd={e=>e.stopPropagation?.()} onPress={()=>Linking.openURL(p.href).catch(()=>Alert.alert("Ward Planner","Could not open the official hymn."))} style={[txt,{color:"#256185",fontFamily:"SourceSemibold",textDecorationLine:"underline",paddingVertical:5}]}>{title}</Text>;
   }
   if (tag === "button" || tag === "a") {
     const semanticLabel=parent==="week"?[textOf(items[0]),textOf(items[1])].filter(Boolean).join(" · "):items.some(x=>["draft","ready"].includes(x?.props?.className))?items.map(textOf).filter(Boolean).join(" · "):textOf(items).trim();
@@ -2413,6 +2505,7 @@ const runtime = {
   NotificationPanel,
   Design,
   PreviewTools:props=><TourTarget target="share"><PreviewTools {...props}/></TourTarget>,
+  HandoutPreview,
   AttendanceSummary,
   AppearancePanel,
   ProgramBrowser,

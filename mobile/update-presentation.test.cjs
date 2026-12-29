@@ -1,0 +1,15 @@
+const assert=require("node:assert/strict"),x=require("./update-presentation.cjs");
+let p={tag:"v0.2.99-rn-preview.1",stage:"downloading",received:null,total:100,verified:false};
+assert.equal(x.progress(p),null);
+assert.equal(x.nextProgress(p,{stage:"downloading",receivedBytes:25,totalBytes:99}),null);
+p=x.nextProgress(p,{stage:"downloading",receivedBytes:0,totalBytes:100});assert.equal(x.progress(p),0);
+p=x.nextProgress(p,{stage:"downloading",receivedBytes:37,totalBytes:100});assert.equal(x.progress(p),37);
+assert.equal(x.nextProgress(p,{stage:"downloading",receivedBytes:25,totalBytes:100}),null);
+assert.equal(x.nextProgress(p,{stage:"verifying",receivedBytes:90,totalBytes:100}),null);
+assert.equal(x.nextProgress(p,{stage:"ready",receivedBytes:100,totalBytes:100}),null);
+p=x.nextProgress(p,{stage:"verifying",receivedBytes:100,totalBytes:100});assert.equal(x.progress(p),null);
+assert.equal(x.nextProgress(p,{stage:"downloading",receivedBytes:100,totalBytes:100}),null);
+assert.equal(x.phase("ready"),2);assert.equal(x.phase("integrity"),-1);
+assert.equal(x.support("integrity","I6"),"I6");assert.equal(x.support("integrity","https://private.example/secret"),"I0");
+assert.equal(x.support("network"),"N1");assert.equal(x.support("storage"),"S1");assert.equal(x.support("installerError"),"A1");
+console.log("PASS measured-only monotonic progress, true stage order, rejection details and safe fixed codes");

@@ -1,0 +1,6 @@
+const assert=require("node:assert/strict"),h=require("./hymn-official.cjs"),m=require("./hymn-links.json"),b=require("./bikol-hymn-manifest.json");
+const cat=[[["1","The Morning Breaks"],["1","Umaga Na"],["1","Miabut nang Kabuntagon"]],[["1001","Come, Thou Fount of Every Blessing"],["1001","O Bukal ng Pagpapala"],["1001","Tinubdan sa Matag Grasya"]]];
+for(const i of [0,1,2]){const u=h.regularHref(i,...cat[0][i],cat);assert(h.isOfficial(u));assert(u.endsWith("?lang="+["eng","tgl","ceb"][i]));assert(h.regularHref(i,...cat[1][i],cat).includes("/music/hymns-for-home-and-church/"));}
+assert.equal(h.regularHref(1,"1","Incorrect manually entered title",cat),null);assert.equal(h.regularHref(3,"1","Test",cat),null);assert(!h.isOfficial("https://evil.example/study/manual/hymns/the-morning-breaks?lang=eng"));assert(!h.isOfficial("https://www.churchofjesuschrist.org/study/manual/hymns/the-morning-breaks?lang=bik"));assert(h.isOfficial(b.entries[0].source));
+assert.equal(Object.keys(m.links.eng).length,431);assert.equal(Object.keys(m.links.tgl).length,272);assert.equal(Object.keys(m.links.ceb).length,237);
+console.log("PASS exact official catalogue metadata, supported language, custom mismatch no guessed links, allowlisted Bikol");

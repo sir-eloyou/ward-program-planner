@@ -396,6 +396,23 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  for(const mode of ["Agenda","Handout"]){
   tap(mode);assert.ok(allText().join(" ").includes("#11 · Katotohanan ng Diyos"),mode+" changed selected hymn edition");
  }
+ // Only the exact catalogue-selected number/title is a safe direct official link.
+ let handoutSaved=JSON.stringify(JSON.parse(saved)),hymnLink=tree.root.findAllByType("Text").find(n=>n.props.accessibilityRole==="link"&&n.props.accessibilityLabel.includes("#11 · Katotohanan ng Diyos"));
+ assert(hymnLink,"actual Handout hymn hyperlink absent");
+ await act(async()=>hymnLink.props.onPress());assert.equal(footerLinkTargets.at(-1),"https://www.churchofjesuschrist.org/study/manual/hymns/truth-eternal?lang=tgl");
+ const paper=()=>tree.root.findAllByType("View").find(n=>n.props.testID==="ward-handout-paper");
+ act(()=>paper().props.onLayout({nativeEvent:{layout:{width:340,height:900}}}));
+ const touch={nativeEvent:{touches:[{pageX:50,pageY:120}]}},endTouch={nativeEvent:{touches:[],changedTouches:[{pageX:50,pageY:120}]}};
+ act(()=>{paper().props.onTouchStart(touch);paper().props.onTouchEnd(endTouch);paper().props.onTouchStart(touch);paper().props.onTouchEnd(endTouch);});
+ const fsModal=()=>tree.root.findAllByType("Modal").find(n=>n.props.testID==="ward-handout-fullscreen");
+ assert(fsModal(),"double-tap must open full-screen handout");
+ const canvas=()=>tree.root.findAllByType("View").find(n=>n.props.testID==="ward-handout-canvas");
+ act(()=>canvas().props.onLayout({nativeEvent:{layout:{width:360,height:500}}}));
+ const fitPaper=()=>tree.root.findAllByType("View").find(n=>n.props.testID==="ward-handout-fit-paper");
+ assert.equal(fitPaper().props.style.transform[0].scale,500/900);assert.equal(fitPaper().props.style.width,340);assert.equal(fitPaper().props.style.height,900);
+ tap("Zoom in");assert(fitPaper().props.style.transform[0].scale>500/900);tap("Fit");assert.equal(fitPaper().props.style.transform[0].scale,500/900);
+ act(()=>fsModal().props.onRequestClose());assert(!fsModal());assert(paper());
+ tap("Fullscreen handout");assert(fsModal());tap("Close");assert(!fsModal());assert.equal(JSON.stringify(JSON.parse(saved)),handoutSaved,"fullscreen, zoom and hymn link mutated stored program");
  tap("Share");copied=undefined;
  await act(async()=>{tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy text").props.onPress();});
  assert.ok(copied.includes("#11 · Katotohanan ng Diyos"),"handout share changed selected hymn edition");

@@ -1,15 +1,17 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.14",
-  "versionCode": 17,
+  "versionName": "0.2.15",
+  "versionCode": 18,
   "notes": {
     "en": [
-      "Fixed secure in-app APK certificate verification on Android 9 and Android 10.",
-      "APK checksum, package, version and signing-certificate checks remain strict. Existing local data stays on your device."
+      "New compact Update Center: real download progress, clear verification and install steps, safer retries and support references.",
+      "Double-tap the program handout to fit the whole page fullscreen, zoom in and return. Verified hymn titles open the official Church page.",
+      "Update signature, package, version and checksum checks remain strict. Your programs, members, attendance and templates stay saved."
     ],
     "tl": [
-      "Naayos ang ligtas na APK certificate verification sa in-app update para sa Android 9 at Android 10.",
-      "Mahigpit pa rin ang checksum, package, version at signing-certificate checks. Mananatili sa device ang iyong naka-save na data."
+      "Bagong compact Update Center na may aktuwal na download progress, malinaw na verification at install steps, at ligtas na retry.",
+      "I-double tap ang handout para sa buong screen at zoom. Ang verified na himno ay may link sa opisyal na Church page.",
+      "Mahigpit pa rin ang signature, package, version at checksum checks. Mananatili ang mga naka-save na programa at tala."
     ]
   }
 }

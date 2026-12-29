@@ -97,6 +97,7 @@ const installer={
  download:offer=>{downloadCount++;assert.equal(offer.apk.url,release.apk.url);assert.equal(offer.signerSha256,u.SIGNER);
    if(transferMode==="network")return Promise.reject({code:"E_NETWORK"});
    if(transferMode==="integrity")return Promise.reject({code:"E_INTEGRITY",message:"Unexpected download encoding"});
+   if(transferMode==="storage")return Promise.reject({code:"E_STORAGE",message:"raw private path"});
    return new Promise((resolve,reject)=>{resolveDL=resolve;rejectDL=reject;});},
  cancel:async()=>{rejectDL?.({code:"E_CANCELLED"});},
  discard:async()=>{},
@@ -148,23 +149,28 @@ const modal=id=>tree.root.findAllByType("Modal").some(x=>x.props.testID===id);
  assert(texts().some(t=>t==="Build "+u.CURRENT.versionCode),"native build missing");
  tap("What's new");assert(modal("ward-whats-new-dialog"));tap("Close");
  tap("Check for updates");await settle();assert(button("Update now"),"validated update missing");
- assert(texts().some(t=>t.includes("0.3.0")&&t.includes("66.9 MB")));
+ assert(texts().some(t=>t.includes("0.3.0")&&t.includes("66.9 MB")));assert(texts().includes("Update Center"));
+ tap("Release notes");assert(texts().includes("Synthetic future update."));tap("Release notes");assert(!texts().includes("Synthetic future update."));
  // Cancel the native download; no installer confirmation or external navigation.
- tap("Update now");await act(async()=>{progressListener({stage:"downloading",receivedBytes:30000000,totalBytes:release.apk.size});});
+ tap("Update now");assert(texts().includes("Waiting for download progress…"));assert(!texts().some(t=>t.includes("% ·")));
+ await act(async()=>{progressListener({stage:"downloading",receivedBytes:30000000,totalBytes:release.apk.size});});
  assert(button("Cancel download"));assert(texts().some(t=>t.includes("% ·")));
  tap("Cancel download");await settle();assert(texts().includes("Download cancelled."));assert.equal(installCount,0);assert.equal(openedUrl,"");
  // Network fallback is only the validated direct official APK; no other URL.
- transferMode="network";tap("Update now");await settle();assert(button("Open official download"));
+ transferMode="network";tap("Retry download");await settle();assert(button("Open official download"));assert(texts().some(t=>t.includes("N1")));
  tap("Open official download");await settle();assert.equal(openedUrl,release.apk.url);
  // Successful download invokes native installer once, OS settings only upon explicit tap.
- transferMode="pending";tap("Update now");await act(async()=>{resolveDL("ready");});await settle();
+ transferMode="pending";tap("Retry download");await act(async()=>{progressListener({stage:"verifying",receivedBytes:release.apk.size,totalBytes:release.apk.size});});
+ assert(texts().includes("Verifying downloaded APK…"));assert(!texts().some(t=>t.includes("% ·")));await act(async()=>{resolveDL("ready");});await settle();
+ assert(button("Install update"));assert(texts().includes("Verified update ready to install."));assert.equal(installCount,0);tap("Install update");await settle();
  assert(button("Allow installation"));assert.equal(installCount,1);assert.equal(permissionCount,0);
  tap("Allow installation");await settle();assert.equal(permissionCount,1);
  await act(async()=>{appStateListener("active");});await settle();assert.equal(installCount,2);assert(texts().some(t=>t.includes("Android installer opened")));
  tap("Later");await settle();
  // Integrity errors never expose browser fallback.
- transferMode="integrity";tap("Update now");await settle();assert(texts().includes("The APK could not be verified. Do not install it."));assert(!button("Open official download"));
- assert(texts().some(t=>t.includes("(I5)")));assert(button("Check again"));const callsBefore=metadataCalls;tap("Check again");await settle();assert.equal(metadataCalls,callsBefore+2,"retry must perform fresh metadata validation");assert(button("Update now"));assert.equal(downloadCount,4);assert(!button("Open official download"));
+ transferMode="storage";tap("Update now");await settle();assert(texts().some(t=>t.includes("S1")));assert(!texts().some(t=>t.includes("raw private path")));assert(!button("Open official download"));
+ transferMode="integrity";tap("Retry download");await settle();assert(texts().includes("The APK could not be verified. Do not install it."));assert(!button("Open official download"));
+ assert(texts().some(t=>t.includes("(I5)")));assert(button("Check again"));const callsBefore=metadataCalls;tap("Check again");await settle();assert.equal(metadataCalls,callsBefore+2,"retry must perform fresh metadata validation");assert(button("Update now"));assert.equal(downloadCount,5);assert(!button("Open official download"));
  act(()=>tree.unmount());
  console.log("PASS native Settings runtime version, installed What's New reopen, validated update notes, progress/cancel, network official fallback, user-only permission, installer request and integrity failure blocks fallback");
 })().catch(e=>{console.error(e);process.exitCode=1});
