@@ -13,7 +13,12 @@ raw_hierarchy=hierarchy
 content_bounds=None
 def hierarchy(p):
  global content_bounds
+ content_bounds=None
  t=raw_hierarchy(p)
+ # A previous blind top swipe can open Android Quick Settings on launch. Only
+ # dismiss this observed system overlay; never issue Back into the actual app.
+ if any(n.get('resource-id')=='com.android.systemui:id/quick_settings_panel' for n in t.iter('node')):
+  sh('cmd','statusbar','collapse');time.sleep(.6);t=raw_hierarchy(capture('system-shade-dismissed'))
  # Android tablet emulator may show a one-time launcher tutorial covering tabs.
  # Dismiss only the observed educational overlay on the disposable emulator.
  tutorial=any(n.get('text')=='Do more with the Taskbar' for n in t.iter('node'))
@@ -99,15 +104,19 @@ def top_page():
 def navigate(name):
  ids={'Home':'home','Programs':'list','Members':'members','Settings':'settings'}
  key='ward-bottom-'+ids[name]
- ime=sh('dumpsys','input_method')
- if re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.6)
- top_page()
- for attempt in range(6):
-  tree=hierarchy(capture('navigation-'+name+'-'+str(attempt)));target=matching(tree,key,resource=True)
-  if target is not None:click_box(rect(target));time.sleep(.7);top_page();return
+ for i in range(10):
+  # Primary destinations are fixed; do not scroll at all before observing one.
+  tree=hierarchy(capture('navigation-'+name+'-'+str(i)));target=matching(tree,key,resource=True)
+  if target is not None:
+   click_box(rect(target));time.sleep(.7);top_page();return
   back=matching(tree,'Back')
   if back is not None:click_box(rect(back));time.sleep(.7);continue
-  top_page();time.sleep(.4)
+  note=matching(tree,'Close')
+  if note is not None and (label(tree,"What's new") is not None or label(tree,"You're using the new version",True) is not None):click_box(rect(note));time.sleep(.5);continue
+  ime=sh('dumpsys','input_method')
+  if any((n.get('package') or '').startswith('com.google.android.inputmethod') for n in tree.iter('node')) and re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):
+   sh('input','keyevent','4');time.sleep(.6);continue
+  time.sleep(.7)
  raise AssertionError('Cannot find bottom destination '+name)
 
 def check(value,tag,**kw):return find(value,tag,**kw)
@@ -304,11 +313,15 @@ capture('selected-date-count-'+str(width))
 check('QA Program 01','agenda-first',partial=True);capture('agenda-first-'+str(width))
 check('QA Program 02','agenda-second',partial=True);capture('agenda-second-'+str(width))
 top_page();tapv('Next month','forward-month');capture('next-month-'+str(width))
-top_page();tapv('Previous month','back-month');tapv('ward-month-day-'+meta['day'],'return-day',resource=True)
+top_page();tapv('Previous month','back-month');
+# Previous month returns to the preserved selected day, possibly with its row
+# partly clipped. Use exact clipped-target location and bounded reverse search.
+try:tapv('ward-month-day-'+meta['day'],'return-day',resource=True,retries=5)
+except AssertionError:tapv('ward-month-day-'+meta['day'],'return-day-reverse',resource=True,forward=False,retries=12)
 check('2 programs','agenda-again',forward=not (width>=768 and width>height));capture('selected-date-return-'+str(width))
 top_page();tapv('Today','today',scrollable=True);capture('calendar-today-'+str(width))
 # Verify data persists after a normal app relaunch.
-sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(3)
+content_bounds=None;sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(4);dismiss_notes()
 navigate('Members');check('QA New Member','persisted-member');check('Synthetic Member','persisted-existing-member');capture('persisted-members-'+str(width))
 top_page();sh('input','keyevent','4');time.sleep(.6);top_page();check('Ward Program Planner','back-dashboard-after-relaunch',scrollable=False)
 navigate('Programs');check('24 programs','persisted-count');capture('persisted-programs-'+str(width))
