@@ -1,7 +1,7 @@
-name: Exact signed Android polish long editor large-font retry
+name: Exact signed Android polish observed scroll gutter large-font retry
 on:
   push:
-    branches: [qa/android-polish-long-editor-retry]
+    branches: [qa/android-polish-gutter-retry]
 permissions:
   contents: read
   actions: read

@@ -38,9 +38,26 @@ def statuses(mode):
    assert selected.get('selected')=='true','Actual selected status must be retained'
    capture('verified-status-'+mode+'-'+str(i));tapv('ward-program-sheet-close','status-close-'+mode+'-'+str(i),resource=True,scrollable=False)
  for i in [1,2,0]:choose(i)
+def actual_template_action(mode):
+ last=None;stuck=0
+ for attempt in range(45):
+  tree=hierarchy(capture('save-template-'+mode+'-gutter-'+str(attempt)))
+  node=matching(tree,'Save as template')
+  if node is not None:click_box(rect(node));return
+  sc=next((n for n in tree.iter('node') if n.get('class')=='android.widget.ScrollView' and n.get('scrollable')=='true' and rect(n)[2]-rect(n)[0]>=W),None)
+  assert sc is not None,'Actual editor scroll container missing'
+  x,y,x2,y2=rect(sc)
+  labels=tuple((n.get('text') or n.get('content-desc'),n.get('bounds')) for n in tree.iter('node') if n.get('text') or n.get('content-desc'))
+  stuck=stuck+1 if labels==last else 0;last=labels
+  assert stuck<6,'Actual editor did not scroll after alternating clear gutters'
+  # Large text screenshot proves prior x=155 crossed interactive inputs.
+  # Use only observed outer padding, alternate opposite gutter if no progress.
+  gx=x+22 if stuck%2==0 else x2-22
+  sh('input','swipe',str(gx),str(y2-80),str(gx),str(y+80),'520')
+ raise AssertionError('Save as template did not appear within bounded real form traversal')
 def template(mode):
  navigate('Programs');top_page();card=find('ward-program-open','open-template-program-'+mode,resource=True);assert 'QA Program 01' in (card.get('content-desc') or '')
- click_box(rect(card));hierarchy(capture('template-editor-'+mode));tapv('Save as template','save-template-'+mode,retries=72,forward=True)
+ click_box(rect(card));actual_template_action(mode)
  field=find('ward-prompt-input','template-name-'+mode,resource=True,scrollable=False);click_box(rect(field))
  name='QA '+mode.title()+' Template'
  sh('input','text',name.replace(' ','%s'));time.sleep(.5)
