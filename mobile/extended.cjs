@@ -86,7 +86,7 @@ let tree;
 const act = test.act;
 function tap(label) {
   let buttons = tree.root.findAllByType("Pressable");
-  if(["Dashboard","Programs","Templates","Settings"].includes(label)){
+  if(["Dashboard","Programs","Templates","Settings","Members"].includes(label)){
     const toggle=buttons.find(b=>b.props.testID==="ward-menu-toggle");
     if(toggle){act(()=>toggle.props.onPress());buttons=tree.root.findAllByType("Pressable");const item=buttons.find(b=>b.props.testID?.startsWith("ward-menu-option-")&&b.props.accessibilityLabel===label);assert.ok(item,"Missing menu route "+label);act(()=>item.props.onPress());return;}
   }
@@ -145,8 +145,8 @@ function accordion(text){
 enter('Search or add a name','Synthetic Member')
 tap('Save')
 assert.equal(data().members[0],'Synthetic Member')
-tap('Members')
-tap('List') // Members panel no longer replaces the selected view.
+tap('Programs')
+tap('List') // Return to the dedicated program browser.
 async function programAction(key){
  const menu=tree.root.findAllByType("Pressable").find(n=>n.props.testID==="ward-program-menu");
  assert.ok(menu,"Missing accessible program menu");

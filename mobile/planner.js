@@ -371,7 +371,7 @@ module.exports = function planner(runtime) {
       ]})
     ]});
   }
-  function _a({d:data,t,roles,labels,save,display,enter}) {
+  function _a({d:data,t,roles,labels,save,display,enter,standalone=false}) {
     const [query,setQuery]=Ca.useState(""),[selected,setSelected]=Ca.useState(""),[expanded,setExpanded]=Ca.useState(false);
     const saved=data.members||[], assignments=data.list.flatMap(program=>[
       ...program.roles.slice(0,4).map((name,index)=>({name,role:roles[index],program})),
@@ -390,7 +390,7 @@ module.exports = function planner(runtime) {
     const add=event=>{event?.preventDefault?.();if(query.trim()&&!isSaved(query)){commitName(query);setSelected(query.trim());setQuery("");setExpanded(true)}};
     const saveLabel=t("Save|I-save|Tipigi"),searchLabel=t("Search or add a name|Maghanap o magdagdag ng pangalan|Pangitaa o idugang ang ngalan"),historyLabel=t("Assignment history|Mga naitalagang gawain|Mga buluhaton");
     return W.jsxs("section",{className:"panel directory compact-directory",children:[
-      W.jsx("h2",{children:t("Member directory|Listahan ng mga miyembro|Lista sa mga miyembro")}),
+      W.jsx(standalone?"h1":"h2",{children:t("Member directory|Listahan ng mga miyembro|Lista sa mga miyembro")}),
       W.jsx("small",{children:t("Save names for autocomplete.|I-save ang mga pangalan para sa mga suhestiyon.|Tipigi ang mga ngalan para sa mga sugyot.")}),
       W.jsxs("form",{className:"directory-search",onSubmit:add,children:[
         W.jsx("input",{type:"search","aria-label":searchLabel,value:query,placeholder:searchLabel,"data-directory-input":true,onChange:event=>{setQuery(event.target.value);setSelected("");setExpanded(false)}}),
@@ -1590,8 +1590,9 @@ module.exports = function planner(runtime) {
           `Programs|Mga Programa|Mga Programa`,
           `Templates|Mga Template|Mga Template`,
           `Settings|Mga Setting|Mga Setting`,
+          ...(runtime.ProgramBrowser?[`Members|Mga miyembro|Mga miyembro`]:[]),
         ],
-        Te = [`home`, `list`, `templates`, `settings`],
+        Te = [`home`, `list`, `templates`, `settings`, ...(runtime.ProgramBrowser?[`members`]:[])],
         Ee = [
           `Edit|Baguhin|Usba`,
           `Duplicate|Kopyahin|Kopyaha`,
@@ -1993,13 +1994,13 @@ module.exports = function planner(runtime) {
                     ],
                   }),
                   n.jsx(`nav`, {
-                    children: [ir, gn, sr].map((e, t) =>
+                    children: [ir, gn, sr, ...(runtime.ProgramBrowser?[aa]:[])].map((e, t) =>
                       n.jsxs(
                         `button`,
                         {
-                          className: B === t ? `on` : ``,
-                          onClick: () => nt(Te[t]),
-                          children: [n.jsx(e, {}), F(Ce[t])],
+                          className: B === (t===3?4:t) ? `on` : ``,
+                          onClick: () => nt(Te[t===3?4:t]),
+                          children: [n.jsx(e, {}), F(Ce[t===3?4:t])],
                         },
                         t,
                       ),
@@ -2052,7 +2053,7 @@ module.exports = function planner(runtime) {
                       }),
                     ],
                   })
-                : B >= 0 &&
+                : B >= 0 && B !== 4 &&
                   n.jsxs(`div`, {
                     className: `bar`,
                     children: [
@@ -2091,6 +2092,7 @@ module.exports = function planner(runtime) {
                     mt(),
                   ],
                 }),
+              B === 4 && n.jsx(_a,{d:t,t:F,roles:l,labels:c,save:P,display:D,enter:it,standalone:true}),
               B === 2 &&
                 n.jsxs(n.Fragment, {
                   children: [
@@ -2162,8 +2164,7 @@ module.exports = function planner(runtime) {
                       onOpen:it,actions:programActions,
                       filterLabels:[F("Upcoming|Paparating|Umaabot"),F("Past|Nakalipas|Milabay"),F("Archived|Nakatago|Gitago")],
                       onFilter:ie,types:o.map(F),onAdd:(type,day)=>at({...x(type,t.ward),day}),
-                      headingLabel:F(`My programs|Mga programa ko|Akong mga programa`),membersLabel:F(`Members|Mga miyembro|Mga miyembro`),membersOpen:u===`members`,onMembers:()=>p(u===`members`?``:`members`),
-                      membersPanel:u === `members` ? n.jsx(_a,{d:t,t:F,roles:l,labels:c,save:P,display:D,enter:it}):null,
+                      headingLabel:F(`My programs|Mga programa ko|Akong mga programa`),
                     }),
                     !runtime.ProgramBrowser && n.jsxs(n.Fragment,{children:[
                     u === `week` && (runtime.MonthBrowser ? n.jsx(runtime.MonthBrowser,{

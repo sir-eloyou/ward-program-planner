@@ -86,7 +86,7 @@ let tree;
 const act = test.act;
 function tap(label) {
   let buttons = tree.root.findAllByType("Pressable");
-  if(["Dashboard","Programs","Templates","Settings"].includes(label)){
+  if(["Dashboard","Programs","Templates","Settings","Members"].includes(label)){
     const toggle=buttons.find(b=>b.props.testID==="ward-menu-toggle");
     if(toggle){act(()=>toggle.props.onPress());buttons=tree.root.findAllByType("Pressable");const item=buttons.find(b=>b.props.testID?.startsWith("ward-menu-option-")&&b.props.accessibilityLabel===label);assert.ok(item,"Missing menu route "+label);act(()=>item.props.onPress());return;}
   }

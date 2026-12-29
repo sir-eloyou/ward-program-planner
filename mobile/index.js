@@ -696,7 +696,7 @@ function Header({items,activeIndex,menuLabel="Navigation menu",navLabel="Go to",
   const menuTop=Math.min(Math.max(0,height-145),Math.ceil((insets.top||0)+Math.max(headerHeight,56)+4));
   const [open,setOpen]=useState(false);
   const entries=children(nav?.props?.children),toolEntries=children(tools?.props?.children);
-  const settings=toolEntries[1], options=settings?[...entries,settings]:entries;
+  const settings=toolEntries[1], options=settings?[...entries.slice(0,3),settings,...entries.slice(3)]:entries;
   const txt={...base,color:"white"};
   const current=Number.isInteger(activeIndex)?activeIndex:entries.findIndex(a=>a?.props?.className==="on");
   const menuIcon='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>';
