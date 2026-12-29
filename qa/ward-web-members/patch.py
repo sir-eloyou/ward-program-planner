@@ -31,6 +31,7 @@ s=once(s,'}),B===1&&n.jsxs("button",{type:"button",className:"outline wp-members
 s=once(s,'n.jsx(`h2`,{children:F(`My programs|Mga programa ko|Akong mga programa`)}),n.jsxs(`div`,{className:`buttons`,children:[n.jsxs(`button`,{className:`outline`,"aria-pressed":u===`members`,onClick:()=>p(u===`members`?``:`members`),children:[n.jsx(aa,{}),F(`Members|Mga miyembro|Mga miyembro`)]})]})]}),wpControls(),u===`members`&&n.jsx(_a,{d:t,t:F,roles:l,labels:c,save:P,display:D,enter:it}),','n.jsx(`h2`,{children:F(`My programs|Mga programa ko|Akong mga programa`)})]}),wpControls(),')
 s=once(s,'wpPagination()]})]}),B===3&&n.jsxs','wpPagination()]})]}),B===4&&n.jsx(_a,{d:t,t:F,roles:l,labels:c,save:P,display:D,enter:it}),B===3&&n.jsxs')
 s=once(s,'onClick:()=>nt(ye?`edit`:`home`)','onClick:()=>nt(ye?`edit`:wpEditorReturn)')
+s=once(s,'!L&&n.jsxs(`footer`,{children:', '!L&&E!==`home`&&n.jsxs(`footer`,{children:')
 s=once(s,'matchMedia("(max-width:767px)")','matchMedia("(max-width:980px)")')
 assert 'wp-members-button' not in s
 assert 'u===`members`' not in s

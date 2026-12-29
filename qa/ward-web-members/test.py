@@ -69,10 +69,11 @@ with sync_playwright() as pw:
    # Normal refresh updates the app shell, retaining the same persisted member and program stores.
    state['new']=True;p.reload(wait_until='domcontentloaded');ready(p);controlled(p,NEXT)
    expect(p.locator('meta[name=ward-release]')).to_have_attribute('content',NEXT)
-   assert_no_directory(p);bounds(p)
+   assert_no_directory(p);bounds(p);expect(p.locator('#root footer')).to_have_count(0)
    expect(p.locator('.wp-entry').filter(has_text='DEMO preserved program').locator('.wp-attendance-number')).to_have_text('17')
    p.screenshot(path=str(OUT/f'home-{w}-{mode}.png'))
-   nav(p,'Members');heading(p,'Members');bounds(p)
+   nav(p,'Members');heading(p,'Members');bounds(p);expect(p.locator('#root footer')).to_be_visible()
+   expect(p.locator('#android-download .apk-download')).to_have_attribute('href',re.compile('v0.2.11-rn-preview.1'))
    for name in ['Demo Alice Santos','Demo Ben Rivera','Demo Clara Reyes']:saved(p,name)
    expect(p.locator('.wp-controls')).to_have_count(0)
    p.locator('.directory-name').filter(has_text='Demo Alice Santos').click()
@@ -94,7 +95,7 @@ with sync_playwright() as pw:
    expect(p.locator('.directory-name').filter(has_text='Demo Derek Lopez')).to_have_count(0)
    p.locator('[data-directory-input]').fill('')
    # Remaining pages still accessible; no duplicate Members button inside main.
-   nav(p,'Programs');heading(p,'My programs');assert_no_directory(p);bounds(p)
+   nav(p,'Programs');heading(p,'My programs');assert_no_directory(p);bounds(p);expect(p.locator('#root footer')).to_be_visible()
    expect(p.locator('.wp-entry').filter(has_text='DEMO preserved program').locator('.wp-attendance-number')).to_have_text('17')
    p.locator('.wp-search input').fill('DEMO preserved');expect(p.locator('.wp-entry')).to_have_count(1)
    p.locator('.wp-toggle').get_by_role('button',name='Grid',exact=True).click()
@@ -103,8 +104,9 @@ with sync_playwright() as pw:
    expect(p.locator('.wp-calendar')).to_be_visible()
    p.locator('.wp-toggle').get_by_role('button',name='List',exact=True).click()
    p.locator('.wp-search input').fill('')
-   nav(p,'Templates');heading(p,'Templates');nav(p,'Settings');heading(p,'Settings')
-   nav(p,'Dashboard');assert_no_directory(p)
+   nav(p,'Templates');heading(p,'Templates');expect(p.locator('#root footer')).to_be_visible()
+   nav(p,'Settings');heading(p,'Settings');expect(p.locator('#root footer')).to_be_visible()
+   nav(p,'Dashboard');assert_no_directory(p);expect(p.locator('#root footer')).to_have_count(0)
    nav(p,'Members');heading(p,'Members')
    for name in ['Demo Alice Santos','Demo Ben Rivera','Demo Clara Reyes']:saved(p,name)
    # Offline reload still loads the new page/nav and retained data.
@@ -112,7 +114,7 @@ with sync_playwright() as pw:
    expect(p.locator('meta[name=ward-release]')).to_have_attribute('content',NEXT)
    nav(p,'Members');heading(p,'Members');saved(p,'Demo Alice Santos')
    assert not errors,errors
-   results.append({'width':w,'height':h,'theme':mode,'v6Migration':'one normal refresh + saved members and 17 attendance retained','dedicatedMembers':'Home and Programs shortcut removed; search/add/remove/history/back and offline verified','programs':'List/Grid/Calendar/search preserved','navigation':'Dashboard, Programs, Templates, Members, Settings all reachable','pageErrors':errors})
+   results.append({'width':w,'height':h,'theme':mode,'v6Migration':'one normal refresh + saved members and 17 attendance retained','dedicatedMembers':'Home and Programs shortcut removed; search/add/remove/history/back and offline verified','programs':'List/Grid/Calendar/search preserved','navigation':'Dashboard, Programs, Templates, Members, Settings all reachable','footer':'Only hidden at Home; retained elsewhere and exact APK link visible','pageErrors':errors})
    print('PASS',results[-1],flush=True)
    context.close()
  browser.close()
