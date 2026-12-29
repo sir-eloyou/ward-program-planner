@@ -63,7 +63,12 @@ route("Programs");expect_bg("#142336","dark-programs");tapv("Program actions: Sa
 top();tapv("Calendar","calendar");time.sleep(.7);expect_bg("#142336","dark-calendar");capture("appearance-dark-calendar-"+str(width))
 route("Dashboard");tapv("Sacrament Meeting","new-program");tapv("Preview","preview");expect_bg("#142336","dark-preview-controls");capture("appearance-white-paper-preview-"+str(width));scroll();capture("appearance-white-paper-detail-"+str(width))
 top();tapv("Back","preview-back");tapv("Conduct","conduct");expect_bg("#f7f9fa","conduct-light-independent")
-tapv("Toggle night mode","conduct-night",scrollable=False);expect_bg("#102d44","conduct-original-night");capture("appearance-conduct-night-"+str(width))
+try:tapv("Toggle night mode","conduct-night",scrollable=False)
+except AssertionError:
+ # Dynamic countdown prevents Android accessibility idle on some emulators.
+ # The existing approved screenshot glyph matcher identifies actual moon control.
+ icon("moon","conduct-night-glyph",True)
+expect_bg("#102d44","conduct-original-night");capture("appearance-conduct-night-"+str(width))
 tapv("Edit","conduct-edit",scrollable=False);expect_bg("#142336","return-to-dark-app")
 sh("am","force-stop",pkg);sh("am","start","-W","-n",pkg+"/.MainActivity");time.sleep(3);expect_bg("#142336","persisted-dark-restart")
 route("Settings");tapv("ward-appearance-system","system-setting",resource=True);expect_bg("#f7f9fa","system-light")

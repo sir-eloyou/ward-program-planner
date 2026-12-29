@@ -2122,7 +2122,7 @@ module.exports = function planner(runtime) {
               (B === 0 || B === 1) &&
                 n.jsxs(n.Fragment, {
                   children: [
-                    n.jsxs(`div`, {
+                    !runtime.ProgramBrowser && n.jsxs(`div`, {
                       className: `bar heading program-list-toolbar`,
                       children: [
                         n.jsx(`h2`, {
@@ -2162,6 +2162,7 @@ module.exports = function planner(runtime) {
                       onOpen:it,actions:programActions,
                       filterLabels:[F("Upcoming|Paparating|Umaabot"),F("Past|Nakalipas|Milabay"),F("Archived|Nakatago|Gitago")],
                       onFilter:ie,types:o.map(F),onAdd:(type,day)=>at({...x(type,t.ward),day}),
+                      headingLabel:F(`My programs|Mga programa ko|Akong mga programa`),membersLabel:F(`Members|Mga miyembro|Mga miyembro`),membersOpen:u===`members`,onMembers:()=>p(u===`members`?``:`members`),
                       membersPanel:u === `members` ? n.jsx(_a,{d:t,t:F,roles:l,labels:c,save:P,display:D,enter:it}):null,
                     }),
                     !runtime.ProgramBrowser && n.jsxs(n.Fragment,{children:[

@@ -63,6 +63,7 @@ module.exports = function createProgramBrowser(React, RN) {
     list: tr(lang, "List", "Listahan", "Listahan", "Listahan"),
     grid: tr(lang, "Grid", "Grid", "Grid", "Grid"),
     calendar: tr(lang, "Calendar", "Kalendaryo", "Kalendaryo", "Kalendaryo"),
+    filters: tr(lang,"Program status","Katayuan ng programa","Kahimtang sa programa","Estado kan programa"),
     query: tr(lang, "Search programs…", "Maghanap ng programa…", "Pangitaa ang programa…", "Maghanap nin programa…"),
     noResults: tr(lang, "No matching programs.", "Walang katugmang programa.", "Walay miangay nga programa.", "Mayong tugmang programa."),
     empty: tr(lang, "No programs here yet.", "Wala pang programa rito.", "Wala pay programa dinhi.", "Mayo pang programa digdi."),
@@ -373,12 +374,12 @@ module.exports = function createProgramBrowser(React, RN) {
       h(Text,{style:[strong,{fontSize:15,flex:1,color:danger?"#b34d4d":ink}]},label)
     )));
   }
-  function Segment({label,icon,selected,testID,onPress,expand,iconOnly=false}){
+  function Segment({label,icon,selected,testID,onPress,expand,iconOnly=false,weight=1,compact=false}){
     return h(Pressable,{testID,accessibilityRole:"button",accessibilityLabel:label,accessibilityState:{selected},onPress,
-      style:({pressed})=>({flex:expand?1:undefined,flexShrink:iconOnly?0:1,minWidth:iconOnly?48:0,minHeight:48,borderRadius:7,paddingHorizontal:7,paddingVertical:7,
+      style:({pressed})=>({flex:expand?weight:undefined,flexShrink:iconOnly?0:1,minWidth:48,minHeight:48,borderRadius:7,paddingHorizontal:compact?4:7,paddingVertical:7,
         borderWidth:1,borderColor:selected?edge:soft,
         backgroundColor:selected?white:soft,flexDirection:"row",flexWrap:"nowrap",alignContent:"center",alignItems:"center",justifyContent:"center",gap:4,opacity:pressed ? .72 : 1})},
-      icon&&glyph(icon,iconOnly?21:16,selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:13,color:selected?blue:ink,textAlign:"center",flexShrink:1}]},label));
+      icon&&glyph(icon,iconOnly?21:16,selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:compact?12:13,color:selected?blue:ink,textAlign:"center",flexShrink:1}]},label));
   }
   function ProgramBrowser({
     programs,
@@ -389,16 +390,21 @@ module.exports = function createProgramBrowser(React, RN) {
     describe,
     onOpen,
     actions,
-    filterLabels=[], onFilter, types=[], onAdd=()=>{}, membersPanel
+    filterLabels=[], onFilter, types=[], onAdd=()=>{}, membersPanel, headingLabel, membersLabel, membersOpen, onMembers
   }) {
     const L = labels(locale),
       {
-        fontScale = 1
+        fontScale = 1, width: windowWidth
       } = useWindowDimensions(),
       [width, setWidth] = useState(0),
       [query, setQuery] = useState(""),
       [page, setPage] = useState(1),
-      [menu, setMenu] = useState(null);
+      [menu, setMenu] = useState(null),
+      [filterMenu,setFilterMenu]=useState(false);
+    const available=width||Math.max(260,(windowWidth||390)-32);
+    const filterDropdown=available<342||fontScale>1.15||(locale!==0&&available<420);
+    const countLong=available>=350&&fontScale<=1.15;
+    const countInBar=available>=650&&fontScale<=1.2;
     const found = searchPrograms(programs, query, p => {
       const i = describe(p);
       return [i.title, p.ward, p.place, p.stake, p.day, dateText(p.day, locale), p.time, showTime(p.time), i.status, i.attendance];
@@ -422,22 +428,35 @@ module.exports = function createProgramBrowser(React, RN) {
         width: "100%",
         gap: 9
       }
-    }, h(View,{testID:"ward-program-toolbar",style:{gap:8}},
-      h(View,{style:{flexDirection:width>=650&&fontScale<=1.2?"row":"column",alignItems:width>=650&&fontScale<=1.2?"center":"stretch",gap:8}},
-        h(View,{style:[panel,{flex:width>=650&&fontScale<=1.2?1:undefined,minWidth:0,minHeight:46,flexDirection:"row",alignItems:"center",paddingHorizontal:10,gap:6}]},
-          glyph("search",18,muted),
-          h(TextInput,{testID:"ward-program-search",accessibilityLabel:L.query,value:query,onChangeText:v=>{setQuery(v);setPage(1);},placeholder:L.query,placeholderTextColor:muted,autoCorrect:false,returnKeyType:"search",style:[text,{flex:1,minWidth:0,minHeight:46,paddingVertical:8}]}),
-          !!query&&h(Action,{testID:"ward-program-search-clear",label:L.clear,onPress:()=>{setQuery("");setPage(1);},style:{borderWidth:0}},"×")
-        ),
-        h(View,{testID:"ward-program-view-segment",style:{alignSelf:width>=650&&fontScale<=1.2?"center":"flex-start",flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,borderRadius:10,padding:3,gap:2}},
-          ["list","grid","calendar"].map(v=>h(Segment,{key:v,label:L[v],icon:{list:"list",grid:"grid",calendar:"calendar-days"}[v],selected:view===v,testID:"ward-program-view-"+v,iconOnly:true,expand:false,onPress:()=>{setView(v);setPage(1);}}))
-        )
+    },h(View,{testID:"ward-program-list-toolbar",style:{width:"100%",flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}},
+      h(View,{style:{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",gap:6}},
+        headingLabel&&h(Text,{accessibilityRole:"header",style:[title,{fontSize:22,lineHeight:29,flexShrink:1}]},headingLabel),
+        !countInBar&&h(Text,{testID:"ward-program-count",accessibilityLabel:found.length+" "+(found.length===1?L.program:L.programs),accessibilityLiveRegion:"polite",
+          style:[text,{fontSize:12,color:muted,flexShrink:0,backgroundColor:soft,borderRadius:6,paddingHorizontal:5,paddingVertical:3}]},countLong||!headingLabel?found.length+" "+(found.length===1?L.program:L.programs):String(found.length))
       ),
-      h(View,{style:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:5}},
-        filterLabels.length>0&&h(View,{testID:"ward-program-filter-segment",style:{flexDirection:"row",backgroundColor:soft,padding:3,gap:2,borderRadius:9,flexShrink:1,minWidth:0}},
-          filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>onFilter(i),expand:false}))),
-        h(Text,{testID:"ward-program-count",accessibilityLiveRegion:"polite",style:[text,{color:muted,fontSize:13,marginLeft:"auto"}]},found.length+" "+(found.length===1?L.program:L.programs))
+      onMembers&&h(View,{testID:"ward-program-list-actions",style:{flexShrink:0,maxWidth:"48%",minWidth:96}},
+        h(Pressable,{accessibilityRole:"button",accessibilityLabel:membersLabel,accessibilityState:{selected:!!membersOpen},onPress:onMembers,
+          style:({pressed})=>({minHeight:48,minWidth:96,borderWidth:1,borderColor:edge,borderRadius:8,backgroundColor:membersOpen?soft:white,paddingHorizontal:8,paddingVertical:6,flexDirection:"row",alignItems:"center",alignContent:"center",justifyContent:"center",flexWrap:"nowrap",gap:5,opacity:pressed ? .72 : 1})},
+          glyph("users",19,blue),h(Text,{style:[strong,{fontSize:14,textAlign:"center",flexShrink:1}]},membersLabel))
       )
+    ), h(View,{testID:"ward-program-toolbar",style:{gap:8}},
+      h(View,{style:[panel,{minWidth:0,minHeight:46,flexDirection:"row",alignItems:"center",paddingHorizontal:10,gap:6}]},
+        glyph("search",18,muted),
+        h(TextInput,{testID:"ward-program-search",accessibilityLabel:L.query,value:query,onChangeText:v=>{setQuery(v);setPage(1);},placeholder:L.query,placeholderTextColor:muted,autoCorrect:false,returnKeyType:"search",style:[text,{flex:1,minWidth:0,minHeight:46,paddingVertical:8}]}),
+        !!query&&h(Action,{testID:"ward-program-search-clear",label:L.clear,onPress:()=>{setQuery("");setPage(1);},style:{borderWidth:0}},"×")
+      ),
+      h(View,{testID:"ward-program-one-bar",style:{width:"100%",flexDirection:"row",flexWrap:"nowrap",alignItems:"center",justifyContent:"flex-start",gap:5}},
+        h(View,{testID:"ward-program-view-segment",style:{flexShrink:0,flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,borderRadius:10,padding:3,gap:2}},
+          ["list","grid","calendar"].map(v=>h(Segment,{key:v,label:L[v],icon:{list:"list",grid:"grid",calendar:"calendar-days"}[v],selected:view===v,testID:"ward-program-view-"+v,iconOnly:true,expand:false,onPress:()=>{setView(v);setPage(1);}}))
+        ),
+        filterLabels.length>0&&h(View,{testID:"ward-program-filter-segment",style:{flex:available<500?1:undefined,minWidth:0,flexDirection:"row",backgroundColor:soft,padding:3,gap:2,borderRadius:9}},
+          filterDropdown?h(Pressable,{testID:"ward-program-filter-dropdown",accessibilityRole:"button",accessibilityLabel:L.filters+": "+filterLabels[filter],accessibilityState:{expanded:filterMenu},onPress:()=>setFilterMenu(true),style:({pressed})=>({flex:1,minHeight:48,minWidth:48,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:3,paddingHorizontal:4,paddingVertical:6,borderRadius:7,backgroundColor:white,borderWidth:1,borderColor:edge,opacity:pressed ? .72 : 1})},
+            h(Text,{style:[strong,{fontSize:13,textAlign:"center",flexShrink:1}]},filterLabels[filter]),glyph("chevron-down",16,ink)):
+          filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>onFilter(i),expand:available<500,weight:[1.2,.75,1.05][i],compact:available<500}))
+        ),countInBar&&h(Text,{testID:"ward-program-count",accessibilityLiveRegion:"polite",style:[text,{fontSize:13,color:muted,marginLeft:"auto",flexShrink:0}]},found.length+" "+(found.length===1?L.program:L.programs))
+      ),
+      filterMenu&&h(Sheet,{menuStyle:true,label:L.filters,visible:true,closeLabel:L.close,onClose:()=>setFilterMenu(false)},
+        filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>{setFilterMenu(false);onFilter(i);},expand:false})))
     ),membersPanel,view==="calendar" ? h(MonthBrowser,{programs:found,locale,types,describe,onOpen,actions,onAdd}) : h(React.Fragment,null,
     view === "grid" && !effectiveGrid && width > 0 && h(Text,{style:[text,{fontSize:13,color:muted}]},L.largeText),
     !result.count && /*#__PURE__*/React.createElement(View, {

@@ -14,6 +14,7 @@ act(()=>{tree=create(render());});
 act(()=>host("View","ward-compact-programs").props.onLayout({nativeEvent:{layout:{width:358}}}));
 assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-compact-program-list").length,6);
 assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-program-view-segment").length,1);for(const [v,label] of [["list","List"],["grid","Grid"],["calendar","Calendar"]]){const seg=host("Pressable","ward-program-view-"+v);assert.equal(seg.props.accessibilityLabel,label);assert.equal(seg.findAllByType("Text").length,0,"icon-only segment must retain a spoken label");}assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-program-filter-segment").length,1);
+const oneBar=host("View","ward-program-one-bar");assert.equal(oneBar.props.style.flexDirection,"row");assert.equal(oneBar.props.style.flexWrap,"nowrap");assert.ok(oneBar.findAllByType("View").some(n=>n.props.testID==="ward-program-view-segment"));assert.ok(oneBar.findAllByType("View").some(n=>n.props.testID==="ward-program-filter-segment"));
 assert.deepEqual(tree.root.findAllByType("Text").filter(x=>x.props.testID==="ward-program-attendance-count").slice(0,3).map(x=>x.props.children),["7","0","—"]);
 press("ward-program-filter-1");assert.ok(str().includes("0 programs"));press("ward-program-filter-2");assert.ok(str().includes("0 programs"));press("ward-program-filter-0");assert.ok(str().includes("24 programs"));
 press("ward-program-view-calendar");assert.ok(host("View","ward-month-browser"));assert.ok(host("TextInput","ward-program-search"));press("ward-program-view-list");assert.ok(!host("View","ward-month-browser"));
@@ -25,6 +26,7 @@ viewport={width:844,height:390,fontScale:1};act(()=>tree.update(render()));press
 act(()=>tree.root.findAllByType("Pressable").find(x=>x.props.accessibilityLabel==="Close").props.onPress());
 press("ward-program-open");assert.equal(opened,"0");
 viewport={width:390,height:844,fontScale:1.3};act(()=>tree.update(render()));assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-compact-program-list").length,6);assert.ok(str().includes("List layout for larger text"));
+act(()=>host("View","ward-compact-programs").props.onLayout({nativeEvent:{layout:{width:288}}}));assert.ok(host("Pressable","ward-program-filter-dropdown"));press("ward-program-filter-dropdown");press("ward-program-filter-1");assert.ok(str().includes("0 programs"));press("ward-program-filter-dropdown");press("ward-program-filter-0");assert.ok(str().includes("24 programs"));
 act(()=>tree.unmount());
 viewport={width:768,height:1024,fontScale:1};act(()=>{tree=create(React.createElement(MonthBrowser,{programs:data,locale:0,types:["Sacrament"],describe,onOpen:()=>{},actions,onAdd:()=>{}}));});
 act(()=>host("View","ward-month-browser").props.onLayout({nativeEvent:{layout:{width:720}}}));

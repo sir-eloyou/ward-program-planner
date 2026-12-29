@@ -61,7 +61,14 @@ dismiss_notes()
 # Import synthetic JSON through the real Settings restore action. This never
 # touches user data: start_home clears a disposable emulator first.
 adb('push','out/ward-program-fixture.json','/sdcard/Download/ward-program-fixture.json')
-navigate('Settings');tapv('Restore backup','restore-fixture',partial=True)
+navigate('Settings')
+# A text label may be visible while the actual restore button is below viewport.
+for attempt in range(12):
+ tree=hierarchy(capture('restore-actual-button-'+str(attempt)))
+ restore=next((n for n in tree.iter('node') if visible(n) and n.get('content-desc')=='Restore backup' and n.get('clickable')=='true'),None)
+ if restore is not None:click_box(rect(restore));break
+ scroll()
+else:raise AssertionError('Actual clickable Restore backup button unavailable')
 time.sleep(1.5)
 for attempt in range(8):
  tree=hierarchy(capture('file-picker-'+str(attempt)));item=next((n for n in tree.iter('node') if visible(n) and n.get('text')=='ward-program-fixture.json' and n.get('resource-id','').endswith('/title')),None)
@@ -81,12 +88,29 @@ check('Replace all programs?','replacement-dialog',partial=True,scrollable=False
 time.sleep(2);dismiss_notes()
 navigate('Programs')
 check('24 programs','fixture-count');capture('program-list-'+str(width))
-top_page();tapv('Past','filter-past');check('0 programs','past-count');top_page();tapv('Archived','filter-archived');check('0 programs','archived-count');top_page();tapv('Upcoming','filter-upcoming');check('24 programs','upcoming-count')
+def choose_filter(i):
+ top_page()
+ tree=hierarchy(capture('filter-controls-'+str(i)))
+ dropdown=matching(tree,'ward-program-filter-dropdown',resource=True)
+ if dropdown is not None:click_box(rect(dropdown))
+ tapv('ward-program-filter-'+str(i),'filter-select-'+str(i),resource=True)
+def verify_one_bar():
+ top_page();find('ward-program-one-bar','one-bar',resource=True)
+ tree=hierarchy(capture('one-bar-geometry-'+str(width)))
+ views=matching(tree,'ward-program-view-segment',resource=True)
+ filters=matching(tree,'ward-program-filter-segment',resource=True)
+ assert views is not None and filters is not None,('one bar controls not visible',width)
+ a,b=rect(views),rect(filters)
+ assert abs((a[1]+a[3])-(b[1]+b[3]))<=8 and a[2]<=b[0] and b[2]<=W*2,(a,b,'both segments must share one row without overlap')
+ if width==390 and scale<=1.15:assert matching(tree,'ward-program-filter-dropdown',resource=True) is None,'390dp must show direct filter tabs'
+ capture('verified-one-bar-'+str(width))
+verify_one_bar()
+choose_filter(1);check('0 programs','past-count');choose_filter(2);check('0 programs','archived-count');choose_filter(0);check('24 programs','upcoming-count')
 top_page();tapv('Members','members-open');check('Member directory','members-panel');top_page();tapv('Members','members-close');check('24 programs','post-members-count')
 top_page();check('Attendance: 7','attendance-recorded',partial=True);check('Attendance: 0','attendance-zero',partial=True);check('Attendance: not recorded','attendance-unrecorded',partial=True);capture('attendance-strip-'+str(width))
 # Accessible card name includes title, date, status and attendance; the list
 # may be below summary, scroll to the observed pagination control.
-check('QA Program 01','first-program',partial=True)
+top_page();check('QA Program 01','first-program',partial=True)
 check('1–6 of 24','range1');capture('pagination-page1-'+str(width))
 tapv('ward-program-next','page2',resource=True)
 top_page();check('QA Program 07','page2-first',partial=True);check('7–12 of 24','range2');capture('pagination-page2-'+str(width))
@@ -94,24 +118,40 @@ tapv('ward-program-next','page3',resource=True);tapv('ward-program-next','page4'
 # Search must cover all 24, including records not on current page.
 top_page();field=find('ward-program-search','search',resource=True);click_box(rect(field));sh('input','text','QA%sProgram%s01');time.sleep(.5);sh('input','keyevent','4');time.sleep(.5)
 check('1 program','search-count');check('QA Program 01','search-one',partial=True);capture('search-one-'+str(width))
-top_page();tapv('ward-program-search-clear','clear-search',resource=True);check('24 programs','search-restored');check('1–6 of 24','page-reset')
+top_page();tapv('ward-program-search-clear','clear-search',resource=True)
+# Clear can focus the text field and reopen IME; explicitly hide it before scrolling.
+ime=sh('dumpsys','input_method')
+if re.search(r'(?:mInputShown|isInputViewShown)\s*=\s*true',ime,re.I):sh('input','keyevent','4');time.sleep(.5)
+check('24 programs','search-restored');check('1–6 of 24','page-reset')
 top_page();tapv('Program actions: QA Program 01','list-menu')
 for action in ['Share','Edit','Conduct','Duplicate','Archive','Delete']:check(action,'list-action-'+action,scrollable=True)
 capture('list-menu-stack-'+str(width));tapv('ward-program-sheet-close','list-menu-close',resource=True,scrollable=False)
-top_page();tapv('ward-program-view-grid','grid',resource=True)
+top_page();tapv('ward-program-view-grid','grid',resource=True);verify_one_bar()
 check('QA Program 01','grid-first',partial=True);capture('program-grid-'+str(width))
 if scale>1.25:check('List layout for larger text','large-font-fallback',forward=False)
 # Verify menu labels are present on actual card and Cancel leaves records intact.
 tapv('Program actions: QA Program 01','program-menu')
 for action in ['Share','Edit','Conduct','Duplicate','Archive','Delete']:check(action,'action-'+action,scrollable=True)
 capture('grid-menu-stack-'+str(width));tapv('ward-program-sheet-close','menu-close',resource=True,scrollable=False)
-top_page();tapv('Calendar','calendar-open')
+top_page();tapv('Calendar','calendar-open');verify_one_bar()
 check('Month planner','month-header');capture('month-calendar-'+str(width))
 # Actual Android layout bounds of visible cells must be square; skip clipped cells.
-tree=hierarchy(capture('square-calendar-'+str(width)))
-cells=[rect(n) for n in tree.iter('node') if visible(n) and 'ward-month-day-' in (n.get('resource-id') or '')]
-assert len(cells)>=7,('calendar cells not visible',cells)
-assert all(abs((x2-x)-(y2-y))<=3 for x,y,x2,y2 in cells),('day cell is not square',cells)
+# Measure fully exposed cells only: accessibility bounds of a partially
+# scrolled bottom row are clipped, not its actual size. Scroll a little
+# until a complete week is rendered (the first week can have blank cells).
+for attempt in range(8):
+ tree=hierarchy(capture('square-calendar-'+str(width)+'-'+str(attempt)))
+ scrolls=[rect(n) for n in tree.iter('node') if n.get('scrollable')=='true' and n.get('bounds')]
+ scrolls=[b for b in scrolls if b[2]>b[0] and b[3]>b[1]]
+ viewport=max(scrolls,key=lambda b:(b[2]-b[0])*(b[3]-b[1]),default=(0,48,W*2,H*2-96))
+ cells=[rect(n) for n in tree.iter('node') if visible(n) and 'ward-month-day-' in (n.get('resource-id') or '')]
+ cells=[b for b in cells if b[1]>viewport[1]+2 and b[3]<viewport[3]-2]
+ if len(cells)>=7:
+  assert all(abs((x2-x)-(y2-y))<=3 for x,y,x2,y2 in cells),('fully visible day cell is not square',cells)
+  capture('verified-square-calendar-'+str(width));break
+ x=(viewport[0]+viewport[2])//2;a=int(viewport[1]+(viewport[3]-viewport[1])*.83);b=int(viewport[1]+(viewport[3]-viewport[1])*.57)
+ sh('input','swipe',str(x),str(a),str(x),str(b),'350')
+else:raise AssertionError(('calendar has fewer than seven visible full day cells',cells))
 today=datetime.date.today();target=datetime.date.fromisoformat(meta['day'])
 # The fixture starts one day ahead, so month navigation is exercised if needed.
 if (today.year,today.month)!=(target.year,target.month):
