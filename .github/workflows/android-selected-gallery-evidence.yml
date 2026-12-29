@@ -1,4 +1,4 @@
-name: Ward Planner selected member screenshot evidence
+name: Ward Planner passing dark theme screenshots
 on:
   push:
     branches: [qa/android-selected-gallery-evidence]
@@ -11,25 +11,24 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          run-id: 52472291239
+          run-id: 52472496882
           github-token: ${{ github.token }}
-          pattern: ward-remaining-gallery-*
+          name: ward-members-anchor-retry-phone320
           path: evidence
       - run: |
           pip install pillow
           python - <<'PY'
-          from PIL import Image,ImageOps,ImageDraw,ImageFont
+          from PIL import Image,ImageDraw,ImageFont
           import glob,base64,io
-          font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',24)
-          for device in ['phone390','tablet768','tablet1024landscape']:
-            canvas=Image.new('RGB',(1120,1120),'#e1ebef');draw=ImageDraw.Draw(canvas)
-            draw.text((20,20),'Actual selected member · '+device,fill='#16334a',font=font)
-            for i,(name,title) in enumerate([('member-selected','Saved member selected'),('member-checkmark','Selection checkmark')]):
-              path=glob.glob('evidence/ward-remaining-gallery-'+device+'/**/gallery-'+name+'.png',recursive=True)
-              if len(path)!=1:raise RuntimeError((device,name,path))
-              im=Image.open(path[0]).convert('RGB');im.thumbnail((540,1035))
-              x=20+i*555;draw.text((x,65),title,fill='#16334a',font=font);canvas.paste(im,(x+(540-im.width)//2,104))
-            b=io.BytesIO();canvas.save(b,'JPEG',quality=81,optimize=True)
-            encoded=base64.b64encode(b.getvalue()).decode()
-            for i in range(0,len(encoded),12000):print('SCREENSHOT',device,i//12000,encoded[i:i+12000])
+          canvas=Image.new('RGB',(1600,1200),'#e1ebef');draw=ImageDraw.Draw(canvas)
+          font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',26)
+          draw.text((20,20),'Actual passing phone320 • Deep Navy dark mode',fill='#16334a',font=font)
+          for i,name in enumerate(['home','programs','members','settings']):
+            ps=glob.glob('evidence/**/dark-'+name+'-nav-320.png',recursive=True)
+            assert len(ps)==1,(name,ps)
+            x=20+i*395;draw.text((x,65),name.title(),fill='#16334a',font=font)
+            im=Image.open(ps[0]).convert('RGB');im.thumbnail((390,1080));canvas.paste(im,(x+(390-im.width)//2,104))
+          out=io.BytesIO();canvas.save(out,'JPEG',quality=78,optimize=True)
+          b=base64.b64encode(out.getvalue()).decode()
+          for i in range(0,len(b),12000):print('SCREENSHOT dark-phone320',i//12000,b[i:i+12000])
           PY
