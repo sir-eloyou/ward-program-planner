@@ -2,6 +2,9 @@
 from pathlib import Path
 import os,time,re,hashlib,json
 src=Path('qa/release-v026-consolidated.py').read_text().split('def cy(rect):')[0]
+# Allow slow disposable-emulator baseline installation; actual target installation
+# remains the Android Package Installer UI, never adb.
+src=src.replace('stderr=sp.STDOUT,timeout=45)','stderr=sp.STDOUT,timeout=180 if args and args[0]=="install" else 45)',1)
 # Real network from startup, unlike the normal offline program-browser fixtures.
 src=src.replace('sh("svc","wifi","disable");sh("svc","data","disable");sh("cmd","connectivity","airplane-mode","enable")','sh("cmd","connectivity","airplane-mode","disable");sh("svc","wifi","enable");sh("svc","data","enable")')
 # The online startup can show the actual released Update available modal
