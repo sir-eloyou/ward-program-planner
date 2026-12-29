@@ -40,14 +40,14 @@ def dismiss_onboarding():
  raise AssertionError("Home not reached after genuine welcome/notes")
 def record(tag,cold):
  if cold:
-  shell("am","force-stop",PKG);shell("input","keyevent","3");time.sleep(.6)
+  shell("am","force-stop",PKG);shell("input","keyevent","3");time.sleep(1.6)
  else:shell("input","keyevent","3");time.sleep(.7)
  shell("rm","-f","/sdcard/ward-splash.mp4")
  # Record at 1 pixel/dp to make actual physical sizing objectively measurable.
- rec=subprocess.Popen(["adb","shell","screenrecord","--size",f"{W}x{H}","--bit-rate","6000000","--time-limit","7","/sdcard/ward-splash.mp4"],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
- time.sleep(1.5)
+ rec=subprocess.Popen(["adb","shell","screenrecord","--size",f"{W}x{H}","--bit-rate","3500000","--time-limit","10","/sdcard/ward-splash.mp4"],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+ time.sleep(2.2)
  shell("am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","-n",ACT)
- _,err=rec.communicate(timeout=18)
+ _,err=rec.communicate(timeout=24)
  assert rec.returncode==0,err.decode(errors="replace")
  target=OUT/(tag+".mp4");adb("pull","/sdcard/ward-splash.mp4",target)
  assert target.stat().st_size>10000,target
