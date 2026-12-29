@@ -1,0 +1,32 @@
+name: Inspect exact short landscape typed and saved template
+on:
+  push:
+    branches: [qa/android-polish-keyboard-evidence]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52540816610
+          github-token: ${{ github.token }}
+          name: ward-ui-polish-device-landscapelarge844
+          path: proof
+      - run: |
+          python -m pip install --disable-pip-version-check pillow==11.3.0
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import base64,io
+          for p in sorted(Path('proof').rglob('verified-template-*light.png')) + sorted(Path('proof').rglob('typed-template-light-844-*.png'))[-2:]:
+            print('FILE',p)
+            im=Image.open(p).convert('RGB');im.thumbnail((1500,800))
+            buf=io.BytesIO();im.save(buf,format='JPEG',quality=82)
+            data=base64.b64encode(buf.getvalue()).decode()
+            for i in range(0,len(data),12000): print('SCREENSHOT '+p.stem+' '+str(i//12000)+' '+data[i:i+12000])
+            for f in p.parent.glob(p.stem+'*.xml'):
+              print(f.read_text()[:16000])
+          PY
