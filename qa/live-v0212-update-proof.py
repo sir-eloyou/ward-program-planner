@@ -76,6 +76,8 @@ def route(name):
   if menu is not None:click_box(rect(menu));tapv(name,'destination-'+name,scrollable=False);return
   later=find_node(t,'Later')
   if later is not None and find_node(t,'Update available',True) is not None:click_box(rect(later));continue
+  if ime_visible(t):
+   sh('input','keyevent','4');time.sleep(.7);continue
   back=find_node(t,'Back')
   if back is not None:click_box(rect(back));continue
   if any(n.get('resource-id')=='com.android.systemui:id/quick_settings_panel' for n in t.iter('node')):sh('cmd','statusbar','collapse');continue
@@ -88,9 +90,17 @@ def close_notes():
    n=find_node(t,'Close')
    if n is not None:click_box(rect(n));return
   time.sleep(.3)
+def ime_visible(t):
+ # Some Android API29/34/35 hierarchy dumps omit visible system IME nodes.
+ # Confirm the actual OS input-method shown state, not keyboard text or guesses.
+ if any('inputmethod' in (n.get('package') or '') for n in t.iter('node')):return True
+ info=sh('dumpsys','input_method')
+ return bool(re.search(r'(?:mInputShown|mInputViewShown|isInputViewShown)\s*=\s*true',info,re.I))
 def dismiss_keyboard():
- t=observe('keyboard-check')
- if any('inputmethod' in (n.get('package') or '') for n in t.iter('node')):sh('input','keyevent','4');time.sleep(.5)
+ for i in range(3):
+  t=observe('keyboard-check-'+str(i))
+  if not ime_visible(t):return
+  sh('input','keyevent','4');time.sleep(.7)
 start_home(baseline,W,H,1.0)
 close_notes()
 # Allow real startup update check/modal; dismiss only the observed optional offer.
@@ -107,7 +117,7 @@ assert 'versionName=0.2.12' in sh('dumpsys','package',pkg)
 assert re.search(r'versionCode=15\b',sh('dumpsys','package',pkg))
 # Create only synthetic data, inside the old public app, before real update.
 route('Members');find('Member directory','baseline-members')
-field=find('Search or add a name','member-input',edit=True);click_box(rect(field));sh('input','text','Synthetic%sUpdater%sName');time.sleep(.5);dismiss_keyboard();tapv('Save','member-save');find('Synthetic Updater Name','member-saved')
+field=find('Search or add a name','member-input',edit=True);click_box(rect(field));sh('input','text','Synthetic%sUpdater%sName');time.sleep(.5);dismiss_keyboard();tapv('Save','member-save');find('Synthetic Updater Name','member-saved');dismiss_keyboard()
 route('Home');tapv('Sacrament Meeting','new-program')
 field=find('Not recorded','attendance-input',partial=True,edit=True);click_box(rect(field));sh('input','text','17');time.sleep(.5);dismiss_keyboard();find('17','attendance-entered',edit=True,scrollable=False)
 tapv('Back','editor-back',forward=False);route('Programs');find('2 programs','baseline-two-programs');find('Attendance: 17','baseline-retained',partial=True);capture('baseline-record-retained')
