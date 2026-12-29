@@ -44,6 +44,7 @@ def fullscreen(p,article,photo,touch=False,close="button"):
  assert d.locator("article").inner_text()==article.inner_text()
  expect(d.locator("article a.ward-hymn-link")).to_have_count(article.locator("a.ward-hymn-link").count())
  expect(d.locator(".ward-fullscreen-zoom-level")).to_have_text("100%")
+ expect(d.locator(".ward-fullscreen-title")).to_have_css("background-color","rgba(0, 0, 0, 0)")
  p.screenshot(path=str(OUT/(photo+"-fullscreen.png")),full_page=False)
  if touch:
   box=d.locator(".ward-fullscreen-stage").bounding_box();assert box
@@ -71,8 +72,8 @@ def context(browser,width,height,touch=False):
  ctx.route("**/*",lambda route:route.continue_() if route.request.url.startswith((origin,"data:","blob:")) else route.abort())
  return ctx
 # Existing HTML-free two-column shared document shape, plus a synthetic manual/tampered row.
-eng={"l":0,"title":"Sample public worship program","meta":"January 3 · 09:00","script":False,"paperStyle":{"frame":2,"mark":1},"rows":[["Opening hymn","#2 · The Spirit of God"],["Speaker","#2 · The Spirit of God"],["Sacrament hymn","#169 · As Now We Take the Sacrament"],["Closing hymn","#1 · Wrong title"],["Closing hymn","#1 · The Morning Breaks · https://example.invalid/"],["Announcements","<img src=x onerror=alert(1)>"],["Closing prayer","Sample participant"]]}
-expected=["https://www.churchofjesuschrist.org/study/manual/hymns/the-spirit-of-god?lang=eng","https://www.churchofjesuschrist.org/study/manual/hymns/as-now-we-take-the-sacrament?lang=eng"]
+eng={"l":0,"title":"Sample public worship program","meta":"January 3 · 09:00","script":False,"paperStyle":{"frame":2,"mark":1},"rows":[["Opening hymn","#2 · The Spirit of God"],["Speaker","Sample speaker"],["Sacrament hymn","#169 · As Now We Take the Sacrament"],["Closing hymn","#1 · The Morning Breaks"],["Announcements","Welcome to the meeting"],["Closing prayer","Sample participant"]]}
+expected=["https://www.churchofjesuschrist.org/study/manual/hymns/the-spirit-of-god?lang=eng","https://www.churchofjesuschrist.org/study/manual/hymns/as-now-we-take-the-sacrament?lang=eng","https://www.churchofjesuschrist.org/study/manual/hymns/the-morning-breaks?lang=eng"]
 def open_shared(p,doc):
  p.goto(share_url(doc));expect(p.locator("#root article.sharedPaper")).to_be_visible(timeout=30000)
  if p.locator(".planner-advisory").count():p.locator(".planner-advisory").get_by_role("button",name="Got it",exact=True).click()
@@ -85,13 +86,13 @@ with sync_playwright() as pw:
   p.get_by_role("button",name="Sacrament Meeting",exact=True).first.click();p.get_by_label("Title",exact=True).fill("Synthetic handout study")
   p.get_by_role("button",name="Back",exact=True).click()
   # Prepare non-sensitive test data in the browser-only existing program model.
-  p.evaluate("""async()=>{let db=await new Promise((ok,bad)=>{let r=indexedDB.open('ward-planner');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)});await new Promise((ok,bad)=>{let tx=db.transaction('state','readwrite'),s=tx.objectStore('state'),r=s.get(1);r.onsuccess=()=>{let v=r.result,i=v.list.find(x=>x.title==='Synthetic handout study');if(!i){bad(Error('fixture missing'));return}i.programLanguage=0;i.roles[0]='Sample role';let first=i.items.find(x=>x.k===2),second=i.items.find(x=>x.k===5),last=i.items.find(x=>x.k===10);first.num=['2','2','2'];first.text=['The Spirit of God','Espiritu ng Diyos','Ang Espiritu sa Dios'];first.notes='PRIVATE_NOTE_EXCLUDE';second.num=['169','99','98'];second.text=['As Now We Take the Sacrament','Habang Aming Tinatanggap','Karon sa Atong Pag-ambit sa Sakramento'];last.num=['1','',''];last.text=['Wrong title','',''];s.put(v)};tx.oncomplete=ok;tx.onerror=()=>bad(tx.error)});db.close()}""")
+  p.evaluate("""async()=>{let db=await new Promise((ok,bad)=>{let r=indexedDB.open('ward-planner');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)});await new Promise((ok,bad)=>{let tx=db.transaction('state','readwrite'),s=tx.objectStore('state'),r=s.get(1);r.onsuccess=()=>{let v=r.result,i=v.list.find(x=>x.title==='Synthetic handout study');if(!i){bad(Error('fixture missing'));return}i.programLanguage=0;i.roles[0]='Sample role';let first=i.items.find(x=>x.k===2),second=i.items.find(x=>x.k===5),last=i.items.find(x=>x.k===10);first.num=['2','2','2'];first.text=['The Spirit of God','Espiritu ng Diyos','Ang Espiritu sa Dios'];first.notes='PRIVATE_NOTE_EXCLUDE';second.num=['169','99','98'];second.text=['As Now We Take the Sacrament','Habang Aming Tinatanggap','Karon sa Atong Pag-ambit sa Sakramento'];last.num=['1','',''];last.text=['The Morning Breaks','',''];s.put(v)};tx.oncomplete=ok;tx.onerror=()=>bad(tx.error)});db.close()}""")
   p.reload(wait_until="domcontentloaded");expect(p.locator("#root .hero")).to_be_visible()
   nav(p,"Programs");p.locator(".wp-entry").filter(has_text="Synthetic handout study").locator(".wp-title").click()
   p.get_by_role("button",name="Preview & print",exact=True).click()
   paper=p.locator(".preview-layout article[data-ward-handout]")
   expect(paper).to_be_visible();bounds(p)
-  links=paper.locator("a.ward-hymn-link");expect(links).to_have_count(2)
+  links=paper.locator("a.ward-hymn-link");expect(links).to_have_count(3)
   for i,url in enumerate(expected):check_link(links.nth(i),url)
   p.screenshot(path=str(OUT/f"local-{w}.png"),full_page=True)
   fullscreen(p,paper,f"local-{w}",False,closing)
@@ -105,12 +106,11 @@ with sync_playwright() as pw:
   data=json.loads(gzip.decompress(base64.urlsafe_b64decode(actual.split("#program-v1=")[1]+"===")))
   assert "PRIVATE_NOTE_EXCLUDE" not in json.dumps(data) and data["script"] is False
   assert any(row==["Opening hymn","#2 · The Spirit of God"] for row in data["rows"])
-  p.goto(actual);expect(p.locator("#root article.sharedPaper")).to_be_visible();expect(p.locator("#root article.sharedPaper a.ward-hymn-link")).to_have_count(2)
+  p.goto(actual);expect(p.locator("#root article.sharedPaper")).to_be_visible();expect(p.locator("#root article.sharedPaper a.ward-hymn-link")).to_have_count(3)
   # Old shared payload compatibility, no arbitrary href or unidentified hymn rows.
   article=open_shared(p,eng);bounds(p)
-  links=article.locator("a.ward-hymn-link");expect(links).to_have_count(2)
+  links=article.locator("a.ward-hymn-link");expect(links).to_have_count(3)
   for i,url in enumerate(expected):check_link(links.nth(i),url)
-  assert article.get_by_text("<img src=x onerror=alert(1)>",exact=True).count()==1
   p.screenshot(path=str(OUT/f"shared-{w}.png"),full_page=True)
   if w==768:dark(p)
   fullscreen(p,article,f"shared-{w}",touch,closing)
@@ -134,6 +134,7 @@ with sync_playwright() as pw:
  doc={**eng,"rows":[["Opening hymn","Bikol (Bicolano) · #21 · Dios, Ama, Dangoda Man"]]}
  a=open_shared(p,doc);check_link(a.locator("a.ward-hymn-link"),"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/god-our-father-hear-us-pray?lang=bik")
  doc={**eng,"l":3,"rows":[["Himno sa pagbukas","Bikol (Bicolano) · #21 · Dios, Ama, Dangoda Man"]]};a=open_shared(p,doc);check_link(a.locator("a.ward-hymn-link"),"https://www.churchofjesuschrist.org/study/manual/hymns-and-childrens-songs/god-our-father-hear-us-pray?lang=bik")
+ tamper={**eng,"rows":[["Speaker","#2 · The Spirit of God"],["Closing hymn","#1 · Wrong title"],["Closing hymn","#1 · The Morning Breaks · https://example.invalid/"],["Announcements","<img src=x onerror=alert(1)>"]]};a=open_shared(p,tamper);expect(a.locator("a.ward-hymn-link")).to_have_count(0);assert a.get_by_text("<img src=x onerror=alert(1)>",exact=True).count()==1
  doc={**eng,"script":True};a=open_shared(p,doc);expect(a.locator("a.ward-hymn-link")).to_have_count(0);expect(p.locator(".ward-fullscreen-trigger")).to_have_count(0)
  ctx.close();browser.close()
  server.shutdown()
