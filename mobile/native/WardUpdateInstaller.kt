@@ -85,6 +85,10 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
     @Suppress("DEPRECATION")
     private fun packageFlags(): Int = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
     @Suppress("DEPRECATION")
+    private fun archiveFlags(): Int = if (Build.VERSION.SDK_INT >= 28)
+        PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+    else PackageManager.GET_SIGNATURES
+    @Suppress("DEPRECATION")
     private fun installedInfo(): PackageInfo {
         if (context.packageName != PACKAGE_ID) reject("E_INTEGRITY", "Unexpected installed package")
         val current = context.packageManager.getPackageInfo(PACKAGE_ID, packageFlags())
@@ -192,7 +196,7 @@ class WardUpdateInstaller(private val context: ReactApplicationContext) : ReactC
             }
             if (hex(digest.digest()) != offer.sha) reject("E_INTEGRITY", "APK checksum mismatch")
         }
-        val parsed = context.packageManager.getPackageArchiveInfo(file.absolutePath, packageFlags())
+        val parsed = context.packageManager.getPackageArchiveInfo(file.absolutePath, archiveFlags())
         android.util.Log.i("WardUpdateDiag", "modern archive parsed=${parsed != null}, identity=${parsed?.packageName == PACKAGE_ID}, version=${parsed?.let { code(it) == offer.versionCode && it.versionName == offer.versionName }}, signer=${parsed?.let { signers(it) == listOf(SIGNER) }}")
         if (parsed == null || parsed.packageName != PACKAGE_ID || code(parsed) != offer.versionCode || parsed.versionName != offer.versionName || signers(parsed) != listOf(SIGNER)) {
             try {
