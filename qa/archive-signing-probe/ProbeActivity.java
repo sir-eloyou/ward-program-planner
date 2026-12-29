@@ -68,14 +68,14 @@ public class ProbeActivity extends Activity {
       Log.i(TAG,"SUMMARY api="+Build.VERSION.SDK_INT+" installedOldStrict="+old+" installedOldBothStrict="+oldBoth+" modernOnlyStrict="+only+" bothFlagsStrict="+both);
       if(!old||!oldBoth||!both)throw new IllegalStateException("Strict expected current signer/identity missing");
       Log.i(TAG,"RESULT PASS");
-      runOnUiThread(()->text.setText("Platform certificate probe passed"));
+      runOnUiThread(new Runnable(){public void run(){text.setText("Platform certificate probe passed");}});
     } catch(Exception e) {
       Log.e(TAG,"RESULT FAIL "+e.getClass().getSimpleName()+": "+e.getMessage());
-      runOnUiThread(()->text.setText("Platform certificate probe failed"));
+      runOnUiThread(new Runnable(){public void run(){text.setText("Platform certificate probe failed");}});
     }
   }
   @Override public void onCreate(Bundle state){
     super.onCreate(state);TextView text=new TextView(this);text.setText("Running platform certificate probe");setContentView(text);
-    new Thread(()->runProbe(text),"ward-signature-probe").start();
+    new Thread(new Runnable(){public void run(){runProbe(text);}},"ward-signature-probe").start();
   }
 }
