@@ -66,14 +66,33 @@ def actual_shade(message,tag,timeout=620):
  end=time.time()+timeout
  while time.time()<end:
   sh('cmd','statusbar','expand-notifications');time.sleep(1.5)
-  t=raw_hierarchy(capture(tag+'-shade-current'))
-  hit=next((n for n in t.iter('node') if message in (n.get('text') or '') or message in (n.get('content-desc') or '')),None)
-  if hit is not None:
-   assert not any('QA Starting Program' in (n.get('text') or '') or 'Synthetic Member' in (n.get('text') or '') or 'QA Upcoming Program' in (n.get('text') or '') for n in t.iter('node')),'Private content exposed on Android shade'
-   capture('verified-'+tag+'-notification-shade')
-   return hit
+  # Android may auto-group simultaneous alerts. A collapsed child text can
+  # appear in the XML even though only the summary is clickable. Never tap
+  # such a summary; expand the actual group and select its individual row.
+  for i in range(5):
+   t=raw_hierarchy(capture(tag+'-shade-current-'+str(i)))
+   parents={child:parent for parent in t.iter() for child in parent}
+   hit=next((n for n in t.iter('node') if message in (n.get('text') or '') or message in (n.get('content-desc') or '')),None)
+   if hit is None:break
+   n=hit;row=None
+   while n in parents:
+    n=parents[n]
+    if n.get('resource-id','').endswith('/expandableNotificationRow'):
+     row=n;break
+   if row is None:break
+   if row.get('clickable')=='true':
+    assert not any('QA Starting Program' in (n.get('text') or '') or 'Synthetic Member' in (n.get('text') or '') or 'QA Upcoming Program' in (n.get('text') or '') for n in t.iter('node')),'Private content exposed on Android shade'
+    capture('verified-'+tag+'-notification-shade')
+    return row
+   outer=row
+   while outer in parents:
+    outer=parents[outer]
+    if outer.get('resource-id','').endswith('/expandableNotificationRow') and outer.get('clickable')=='true':break
+   expand=next((n for n in outer.iter('node') if n.get('resource-id','').endswith('/expand_button') and n.get('content-desc')=='Expand' and n.get('clickable')=='true'),None)
+   assert expand is not None,'Collapsed individual notification has no observed group expand action'
+   click_box(rect(expand));time.sleep(.6)
   sh('cmd','statusbar','collapse');time.sleep(12)
- raise AssertionError('Actual inexact Android notification not observed within window: '+message)
+ raise AssertionError('Actual inexact Android clickable notification row not observed within window: '+message)
 hit=actual_shade('A scheduled program is starting. Open Ward Planner.','ongoing')
 click_box(rect(hit));time.sleep(2)
 check('QA Starting Program','notification-deep-link',partial=True,scrollable=True);capture('verified-start-notification-opened-program')

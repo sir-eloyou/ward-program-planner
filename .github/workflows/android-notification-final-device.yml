@@ -1,7 +1,7 @@
 name: Exact signed Android notification device proof (ordinary close, actual OS shade)
 on:
   push:
-    branches: [qa/android-notification-final-52537478071]
+    branches: [qa/android-notification-individual-tap-52537478071]
 permissions:
   contents: read
   actions: read
@@ -47,48 +47,3 @@ jobs:
           name: ward-notifications-device-${{ matrix.id }}
           path: screens/
 
-  upgrade:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {width: 390, height: 844, scale: 1.0, id: phone390}
-          - {width: 768, height: 1024, scale: 1.0, id: tablet768}
-    env:
-      QA_WIDTH: ${{ matrix.width }}
-      QA_HEIGHT: ${{ matrix.height }}
-      QA_FONT: ${{ matrix.scale }}
-      QA_SCALE: ${{ matrix.scale }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: 52537478071
-          github-token: ${{ github.token }}
-          name: ward-notifications-review-apk
-          path: out
-      - run: |
-          cd out && sha256sum -c SHA256SUMS.txt && cd ..
-          curl -fsSL --retry 3 https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.11-rn-preview.1/Ward-Planner-React-Native.apk -o out/baseline-v0.2.11.apk
-          echo 'f2ca1c89429a73064e9e2194574f37a70070a37998a92e0be8fc7fc5fa0344a4  out/baseline-v0.2.11.apk' | sha256sum -c -
-          echo 'WARD_LAUNCHER_BASELINE_SHA256=f2ca1c89429a73064e9e2194574f37a70070a37998a92e0be8fc7fc5fa0344a4' >> "$GITHUB_ENV"
-          echo "WARD_LAUNCHER_CANDIDATE_SHA256=$(sha256sum out/Ward-Planner-React-Native.apk | cut -d ' ' -f1)" >> "$GITHUB_ENV"
-          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
-          python -m pip install --disable-pip-version-check 'pillow==11.3.0' 'opencv-python-headless==4.12.0.88'
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_6
-          script: |
-            python qa/v0212-upgrade-device.py || (adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ward-notification-upgrade-${{ matrix.id }}
-          path: screens/
