@@ -12,9 +12,15 @@ function publicDocument(d){
     ![0,1,2,3].includes(d.l)||!Array.isArray(d.rows)||!d.rows.every(r=>Array.isArray(r)&&r.length===2&&r.every(x=>typeof x==="string")))
     throw Error("Invalid share document.");
   // The verified current public reader accepts language 3 (Bikol).
-  const validStyle=n=>Number.isInteger(n)&&n>=0&&n<=6?n:0;
-  const frame=validStyle(d.paperStyle?.frame),mark=validStyle(d.paperStyle?.mark);
-  return {paperStyle:{frame,mark},title:d.title,meta:d.meta,script:d.script,l:d.l,rows:d.rows.map(r=>[r[0],r[1]])};
+  const {styleOf}=require("./design");
+  const paperStyle=styleOf(d);
+  const result={paperStyle,title:d.title,meta:d.meta,script:d.script,l:d.l,rows:d.rows.map(r=>[r[0],r[1]])};
+  // Optional structured public fields are already present in legacy meta.
+  // Bound them and explicitly allowlist fields to exclude local/private values.
+  const info=d.paperInfo;
+  if(info&&["ward","stake","details"].every(k=>typeof info[k]==="string"&&info[k].length<=8000))
+    result.paperInfo={ward:info.ward,stake:info.stake,details:info.details};
+  return result;
 }
 function serializeDocument(d){return strToU8(JSON.stringify(publicDocument(d)))}
 function offlineLink(raw,origin=SHARE_ORIGIN){

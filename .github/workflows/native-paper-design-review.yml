@@ -1,0 +1,123 @@
+name: Native expanded paper design review only (no publish)
+on:
+  push:
+    branches: [review/native-paper-design-20261230]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      EXPO_NO_TELEMETRY: 1
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Recover original approved artwork and fonts
+        run: |
+          cp assets/{valley.webp,church-symbol.png} mobile/
+          git fetch --depth=1 origin e57e64f131d0f9b980ef9f54c483ff9eea296bd6
+          git archive FETCH_HEAD assets/fonts assets/Lucide-LICENSE.txt | tar -x -C mobile --strip-components=1
+          cp mobile/fonts/*.ttf mobile/
+          python -m pip install --disable-pip-version-check 'fonttools==4.61.1'
+          (cd mobile && python font_instances.py)
+          sudo apt-get update -qq && sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 1024 -h 1024 assets/icon.svg -o mobile/launcher.png
+      - name: Verify exact paper schema and native regression
+        working-directory: mobile
+        run: |
+          npm ci --legacy-peer-deps --include=dev --no-audit
+          node notification-plan.test.cjs
+          NODE_ENV=test node notifications-ui.test.cjs
+          node prepare-assets.cjs
+          node responsive-scale.test.cjs
+          node verify.cjs
+          node web-scripts.cjs
+          node update-presentation.test.cjs
+          node handout-geometry.test.cjs
+          node hymn-official.test.cjs
+          node update-archive-flags.test.cjs
+          node update-check.test.cjs
+          NODE_ENV=test node update-controls.test.cjs
+          NODE_ENV=test node flow.cjs
+          NODE_ENV=test node native-smoke.cjs
+          NODE_ENV=test node extended.cjs
+          NODE_ENV=test node responsive-hymns.cjs
+          NODE_ENV=test node compact-review.cjs
+          node guided-tour.test.cjs
+          NODE_ENV=test node guided-tour-native.test.cjs
+          node ../qa/program-browser.test.cjs
+          NODE_ENV=test node program-browser-ui.test.cjs
+          node appearance.test.cjs
+          NODE_ENV=test node appearance-ui.test.cjs
+          NODE_ENV=test node share-controls.test.cjs
+          node share-link.test.cjs
+          node paper-design.test.cjs
+          PDF_CAPTURE_DIR=/tmp/ward-native-paper-print NODE_ENV=test node pdf-proof.cjs
+          npx expo prebuild -p android --no-install
+          sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
+          echo 'reactNativeArchitectures=arm64-v8a,x86_64' >> android/gradle.properties
+      - name: Compile review-only APK for emulators
+        working-directory: mobile/android
+        run: ./gradlew --max-workers=2 :app:assembleRelease
+      - name: Verify exact package and signer (review only)
+        run: |
+          mkdir out
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk out/Ward-Planner-React-Native.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs out/*.apk | tee out/signer.txt
+          grep -F "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" out/signer.txt
+          "$tools/aapt" dump badging out/*.apk > out/manifest.txt
+          grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='19' versionName='0.2.16'" out/manifest.txt
+          (cd out && sha256sum *.apk > SHA256SUMS.txt)
+          cp -a /tmp/ward-native-paper-print out/print-fixtures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ward-native-paper-design-review-only
+          path: out/
+  device:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 29, width: 360, height: 800, id: api29-phone}
+          - {api: 34, width: 768, height: 1024, id: api34-tablet}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-native-paper-design-review-only
+          path: out
+      - run: |
+          cd out && sha256sum -c SHA256SUMS.txt && cd ..
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            python qa/paper-design-device.py || (mkdir -p screens; adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-native-paper-preview-${{ matrix.id }}
+          path: screens/

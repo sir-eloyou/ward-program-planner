@@ -1442,6 +1442,7 @@ module.exports = function planner(runtime) {
         ).map(b),
         archived: !1,
         combineTalks: !0,
+        paperStyle: runtime.newPaperStyle ? runtime.newPaperStyle() : {frame:7,mark:1,header:1,columns:0},
       };
     }
     var C = (e) => [2, 5, 10].includes(e),
@@ -1859,6 +1860,7 @@ module.exports = function planner(runtime) {
         return n.jsxs(`article`, {
           lang: i[be],
           program: I,
+          paperInfo:{ward:I.ward||"",stake:I.stake||"",title:D(I,be),details:[gt(I,be),I.time,I.place].filter(Boolean).join(" · "),attendance:attendanceOutput(I,be)||"",notice:be===3?"Bikol wording draft · "+bikolDraft.strings.draftReviewNotice:"",script:se===0,half:!!ge},
           className: ge ? `half` : ``,
           children: [
             n.jsx(v, { program: I }),
@@ -1957,6 +1959,7 @@ module.exports = function planner(runtime) {
                   );
                 return {
                   paperStyle: runtime.styleOf(n),
+                  paperInfo:{ward:n.ward||"",stake:n.stake||"",details:[gt(n,t),n.time,n.place,attendanceOutput(n,t),t===3?"Bikol wording draft · "+bikolDraft.strings.draftReviewNotice:""].filter(Boolean).join(" · ")},
                   title: i,
                   meta: o,
                   script: e,

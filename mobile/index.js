@@ -1792,8 +1792,18 @@ function HostContent(p) {
         {textOf(items)}
       </Text>
     );
-  if (tag === "article")
+  if (tag === "article") {
+    const style=styleOf(p.program),info=p.paperInfo;
+    if(info&&(style.header||style.columns!==1||style.frame>6||style.mark>6)){
+      // Retain exact original role, section, hymn link, notes and language nodes.
+      const content=items.slice(2).filter(Boolean);
+      return <Paper program={p.program} modern>
+        {style.header?<ProgramPaperHeader program={p.program} info={info}/>:mix(items.slice(0,2),{...txt,color:ink},"article")}
+        <PaperColumns program={p.program} rows={content} textOfRow={textOf} renderRow={(part,i)=><View key={i} style={{minWidth:0,flexShrink:1}}>{mix([part],{...txt,color:ink,fontSize:15},"article")}</View>} info={info}/>
+      </Paper>;
+    }
     return <Paper program={p.program}>{mix(items, txt, "article")}</Paper>;
+  }
   const panel =
     cls.includes("panel") ||
     c === "entry" ||
@@ -1926,7 +1936,7 @@ const jsx = (type, props = {}, key) => {
     return React.createElement(Host, { ...rest, key, tag: type });
   return React.createElement(type, { ...rest, key });
 };
-const { frames, marks, styleOf, corners, logos } = require("./design");
+const { frames, marks, headers, columnOptions, churchName, newPaperStyle, styleOf, corners, logos, useTwoColumns, splitRows, rowWeight } = require("./design");
 function SymbolMark({ program }) {
   const { mark } = styleOf(program),night=useContext(Night);
   if (mark === 6) return null;
@@ -2079,7 +2089,42 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
     </View>
   );
 }
-function Paper({ children, program }) {
+function ProgramPaperHeader({program,info}){
+ const {header}=styleOf(program),{ward="",stake="",title="",details="",attendance="",notice=""}=info||{};
+ const compact=header===2,editorial=header===3,center=!compact;
+ const line={height:1,backgroundColor:"#b58a46",alignSelf:center?"center":"stretch",width:center?"24%":"100%",marginVertical:7};
+ const titleStyle={...heading,color:navy,fontSize:compact?24:25,textAlign:center?"center":"left",lineHeight:32};
+ const church=<Text style={[base,{fontSize:14,fontFamily:"SourceBold",color:navy,textAlign:center?"center":"left"}]}>{churchName}</Text>;
+ const unit=<View style={{gap:3,minWidth:0,flexShrink:1}}>
+  {!!ward&&<Text style={titleStyle}>{ward}</Text>}
+  {!!stake&&<Text style={[base,{fontSize:14,color:"#52697a",textAlign:center?"center":"left"}]}>{stake}</Text>}
+ </View>;
+ return <View testID="ward-paper-header" style={{gap:8,minWidth:0}}>
+  {compact?<View style={{flexDirection:"row",alignItems:"center",gap:14,minWidth:0}}><SymbolMark program={program}/><View style={{flex:1,minWidth:0,gap:6}}>{church}{unit}</View></View>:<>
+    {!editorial&&<SymbolMark program={program}/>}
+    {church}
+    {!editorial&&<View style={line}/>}
+    {unit}
+    {editorial&&<SymbolMark program={program}/>}
+  </>}
+  {compact&&<View style={line}/>}
+  <Text style={[heading,{color:navy,fontSize:compact?23:21,textAlign:center?"center":"left"}]}>{title}</Text>
+  {!!details&&<Text style={[base,{fontSize:14,color:"#52697a",lineHeight:19,textAlign:center?"center":"left"}]}>{details}</Text>}
+  {!!attendance&&<Text style={[base,{fontSize:14,textAlign:center?"center":"left",fontFamily:"SourceSemibold",color:navy}]}>{attendance}</Text>}
+  {!!notice&&<Text style={[base,{fontSize:12,color:"#52697a",textAlign:center?"center":"left"}]}>{notice}</Text>}
+  <View style={{height:1,backgroundColor:"#d7c399",marginVertical:6}}/>
+ </View>;
+}
+function PaperColumns({program,rows,textOfRow,renderRow,info}){
+ const style=styleOf(program),weights=rows.map(textOfRow);
+ const two=useTwoColumns(style,weights,info);
+ if(!two) return <View testID="ward-paper-columns-one" style={{gap:8,minWidth:0}}>{rows.map(renderRow)}</View>;
+ const parts=splitRows(rows,row=>rowWeight(textOfRow(row)));
+ return <View testID="ward-paper-columns-two" style={{flexDirection:"row",alignItems:"stretch",gap:11,minWidth:0}}>
+  {parts.map((part,i)=><View key={i} style={{flex:1,minWidth:0,gap:9,borderLeftWidth:i?1:0,borderColor:"#d7c399",paddingLeft:i?10:0}}>{part.map(renderRow)}</View>)}
+ </View>;
+}
+function Paper({ children, program, modern=false }) {
   const { frame } = styleOf(program),
     night = useContext(Night),
     corner = frame ? corners[frame] : original;
@@ -2091,15 +2136,15 @@ function Paper({ children, program }) {
           borderWidth: 1,
           borderColor: frame === 6 ? gold : navy,
           borderRadius: 0,
-          borderLeftWidth: frame === 6 ? 0 : 1,
-          borderRightWidth: frame === 6 ? 0 : 1,
-          paddingHorizontal: 14,
-          paddingVertical: 22,
-          backgroundColor: night ? "#192c3d" : "white",
+          borderLeftWidth: frame === 6 || frame===9 ? 0 : 1,
+          borderRightWidth: frame === 6 || frame===9 ? 0 : 1,
+          paddingHorizontal: modern?Math.max(19,frame>6?24:19):14,
+          paddingVertical: modern?28:22,
+          backgroundColor: modern?"#fffefa":night ? "#192c3d" : "white",
         },
       ]}
     >
-      {frame !== 1 && frame !== 6 && (
+      {![1,6,8,9,10].includes(frame) && (
         <View
           pointerEvents="none"
           style={{
@@ -2110,6 +2155,7 @@ function Paper({ children, program }) {
           }}
         />
       )}
+      {(frame===9||frame===10)&&[0,1].map(i=><SvgXml key={i} xml={'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="14" viewBox="0 0 400 14" preserveAspectRatio="none"><path d="'+(frame===9?'M0 3H400M0 9H400':'M0 3Q25 0 50 3T100 3T150 3T200 3T250 3T300 3T350 3T400 3M0 9Q25 6 50 9T100 9T150 9T200 9T250 9T300 9T350 9T400 9')+'" fill="none" stroke="#b58a46" stroke-width="1"/></svg>'} width="90%" height={14} style={{position:"absolute",left:"5%",[i?"bottom":"top"]:5}}/>)}
       {!!corner &&
         [0, 1, 2, 3].map((i) => (
           <View
@@ -2127,97 +2173,43 @@ function Paper({ children, program }) {
             <SvgXml xml={corner} width={31} height={31} />
           </View>
         ))}
-      {children}
+      {modern?<Night.Provider value={false}>{children}</Night.Provider>:children}
     </View></PaintScope>
   );
 }
 function Design({ program, save, t, expanded, hideTrigger=false }) {
-  const [open, set] = useState(false);
-  return (
-    <View style={box}>
-      {!hideTrigger&&<Action
-        outline
-        label={t("Program design|Disenyo ng programa|Disenyo sa programa")}
-        onPress={() => set(!open)}
-      />}
-      {(expanded??open) &&
-        ["frame", "mark"].map((key, k) => (
-          <View key={key}>
-            <Text style={heading}>
-              {k
-                ? t("Decorative symbol|Simbolo|Simbolo")
-                : t("Border|Bordura|Bordura")}
-            </Text>
-            <View style={row}>
-              {(k ? marks : frames).map((name, i) => {
-                const active = styleOf(program)[key] === i,
-                  art = k ? logos[i] : i ? corners[i] : original;
-                return (
-                  <Pressable
-                    key={i}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={name}
-                    onPress={() => {
-                      program.paperStyle = { ...program.paperStyle, [key]: i };
-                      save();
-                    }}
-                    style={[
-                      box,
-                      {
-                        width: "47%",
-                        minHeight: 96,
-                        alignItems: "center",
-                        justifyContent:"center",
-                        padding: 8,
-                        backgroundColor: active ? "#e7f1fb" : "white",
-                        borderColor: active ? blue : border,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={{
-                        width: 36,
-                        height: 42,
-                        borderWidth: k ? 0 : 1,
-                        borderColor: navy,
-                        borderLeftWidth: k || i === 6 ? 0 : 1,
-                        borderRightWidth: k || i === 6 ? 0 : 1,
-                      }}
-                    >
-                      {!k && i !== 1 && i !== 6 && (
-                        <View
-                          style={{
-                            position: "absolute",
-                            inset: 3,
-                            borderWidth: 1,
-                            borderColor: gold,
-                          }}
-                        />
-                      )}
-                      {art ? (
-                        <SvgXml
-                          xml={art}
-                          width={k ? 36 : 23}
-                          height={k ? 40 : 23}
-                        />
-                      ) : k && i === 0 ? (
-                        <Image
-                          source={require("./church-symbol.png")}
-                          style={{ width: 36, height: 40 }}
-                          resizeMode="contain"
-                        />
-                      ) : null}
-                    </View>
-                    <Text style={[base, { fontSize: 14,textAlign:"center",textAlignVertical:"center",lineHeight:18 }]}>{name}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ))}
-    </View>
-  );
+ const [open,set]=useState(false),[tab,selectTab]=useState("header"),[,refresh]=useState(0);
+ const {width,fontScale=1}=usePlannerDimensions(),night=useContext(Night);
+ const cats=[["header","Header"],["frame","Border"],["mark","Icon"],["columns","Columns"]];
+ const options=({header:headers,frame:frames,mark:marks,columns:columnOptions})[tab],style=styleOf(program);
+ const count=width>=680&&fontScale<=1.25?4:width>=340&&fontScale<=1.3?3:2;
+ const rows=[];for(let i=0;i<options.length;i+=count)rows.push(options.slice(i,i+count));
+ const select=i=>{program.paperStyle={...styleOf(program),[tab]:i};refresh(x=>x+1);save()};
+ const thumb=i=>{
+  if(tab==="header")return <View style={{width:44,height:46,borderColor:navy,borderWidth:1,backgroundColor:"white",padding:4,gap:3,alignItems:i===2?"flex-start":"center",justifyContent:"center"}}>{[26,17,30,21].map((w,j)=><View key={j} style={{width:w,height:j===1?3:1,backgroundColor:j===1?navy:"#b58a46"}}/>)}</View>;
+  if(tab==="columns")return <View style={{width:44,height:46,borderColor:navy,borderWidth:1,backgroundColor:"white",padding:4,gap:3,flexDirection:"row",justifyContent:"center"}}>{Array.from({length:i===2?2:1},(_,k)=><View key={k} style={{flex:1,gap:4,justifyContent:"center"}}>{[1,2,3,4].map(j=><View key={j} style={{height:1,backgroundColor:navy}}/>)}</View>)}</View>;
+  const a=tab==="mark"?logos[i]:(i?corners[i]:original),isMark=tab==="mark";
+  return <View style={{width:42,height:48,alignItems:"center",justifyContent:"center",backgroundColor:"white",borderWidth:isMark?0:1,borderColor:navy,borderLeftWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1,borderRightWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1}}>
+   {!isMark&&![1,6,8,9,10].includes(i)&&<View style={{position:"absolute",inset:3,borderWidth:1,borderColor:"#b58a46"}}/>}
+   {a?<SvgXml xml={a} width={isMark?35:25} height={isMark?40:25}/>:isMark&&i===0?<Image source={require("./church-symbol.png")} style={{width:32,height:42}} resizeMode="contain"/>:isMark?<Text style={[base,{color:navy}]}>—</Text>:<View style={{width:28,height:1,backgroundColor:"#b58a46"}}/>}
+  </View>;
+ };
+ return <View style={{...box,gap:8}} testID="ward-compact-paper-design">
+  {!hideTrigger&&<Action outline label={t("Program design|Disenyo ng programa|Disenyo sa programa")} onPress={()=>set(!open)}/>}
+  {(expanded??open)&&<>
+   <View style={{flexDirection:"row",alignItems:"center",gap:10,padding:8,backgroundColor:night?"#274054":"#e7eff2",borderRadius:8}}>
+    <View style={{width:70,height:85,padding:7,backgroundColor:"white",borderColor:"#b58a46",borderWidth:1,alignItems:"center",justifyContent:"center",gap:4}}>{style.mark===0?<Image source={require("./church-symbol.png")} resizeMode="contain" style={{width:34,height:48}}/>:style.mark===6?null:<SvgXml xml={logos[style.mark]} width={34} height={34}/>}<View style={{width:39,height:2,backgroundColor:"#294e63"}}/><View style={{width:44,height:1,backgroundColor:"#b58a46"}}/><View style={{width:42,height:1,backgroundColor:"#b58a46"}}/></View>
+    <View style={{flex:1,minWidth:0,gap:3}}><Text style={[base,{fontFamily:"SourceBold"}]}>{t("Live preview|Live na preview|Live nga preview")}</Text><Text style={base}>{headers[style.header]}</Text><Text style={[base,{fontSize:13,lineHeight:18}]}>{frames[style.frame]} · {marks[style.mark]} · {columnOptions[style.columns]}</Text><Text style={[base,{fontSize:12}]}>{t("Changes appear on the paper below.|Makikita sa papel sa ibaba.|Makita sa papel sa ubos.")}</Text></View>
+   </View>
+   <View style={{flexDirection:"row",flexWrap:fontScale>1.3?"wrap":"nowrap",gap:4}}>{cats.map(([key,label])=><Pressable key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected:tab===key}} onPress={()=>selectTab(key)} style={{flex:1,minWidth:fontScale>1.3?100:0,minHeight:46,borderRadius:7,backgroundColor:tab===key?blue:"white",borderWidth:1,borderColor:border,justifyContent:"center",paddingHorizontal:3}}><Text style={[base,{fontSize:14,color:tab===key?"white":ink,fontFamily:"SourceSemibold",textAlign:"center"}]}>{label}</Text></Pressable>)}</View>
+   <Text style={[base,{fontSize:14,fontFamily:"SourceBold"}]}>{options[style[tab]]} · {options.length} options</Text>
+   <View style={{gap:5}}>{rows.map((r,ri)=><View key={ri} style={{flexDirection:"row",gap:5}}>{Array.from({length:count},(_,ci)=>{
+    const option=ri*count+ci,label=r[ci],active=style[tab]===option;
+    return label?<Pressable key={ci} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{selected:active}} onPress={()=>select(option)} style={{flex:1,minWidth:0,minHeight:fontScale>1.25?104:88,borderRadius:8,borderWidth:active?2:1,borderColor:active?"#286d74":border,backgroundColor:active?"#e0ede8":"white",padding:5,alignItems:"center",justifyContent:"center",gap:4}}>{thumb(option)}<NativeText style={{fontFamily:"SourceSemibold",fontSize:13,lineHeight:16,textAlign:"center",color:navy,flexShrink:1}}>{label}</NativeText>{active&&<NativeText style={{color:"#286d74",fontSize:11}}>Selected</NativeText>}</Pressable>:<View key={ci} style={{flex:1,minWidth:0}}/>;
+   })}</View>)}</View>
+   {tab==="columns"&&<Text style={[base,{fontSize:13,lineHeight:19}]}>{t("Auto uses two columns for longer agendas. Half-page and conductor scripts stay in one column for readability.|Awtomatikong dalawang kolum para sa mahahabang agenda. Isang kolum para sa kalahating pahina at iskrip.|Duha ka kolum alang sa taas nga agenda. Usa ka kolum alang sa katunga sa panid ug iskrip.")}</Text>}
+  </>}
+ </View>;
 }
 async function saveFile(name, uri, mime) {
   const saf = FS.StorageAccessFramework,
@@ -2261,12 +2253,24 @@ function markup(node) {
     ">"
   );
 }
-async function printable(content, size = "A4", half = false, program) {
+function paperHeaderHtml(info,style,markHtml){
+ const ward=esc(info.ward),stake=esc(info.stake),title=esc(info.title),details=esc(info.details),notice=esc(info.notice),attendance=esc(info.attendance);
+ const church='<div class="paper-church">'+esc(churchName)+'</div>';
+ const unit=(ward?'<div class="paper-unit">'+ward+'</div>':'')+(stake?'<div class="paper-stake">'+stake+'</div>':'');
+ const meta='<h2 class="paper-title">'+title+'</h2><div class="paper-meta">'+details+'</div>'+ (attendance?'<div class="paper-meta">'+attendance+'</div>':'')+(notice?'<div class="paper-meta">'+notice+'</div>':'');
+ if(!style.header)return '<header class="paper-head paper-head-0">'+markHtml+'<div class="paper-stake">'+[ward,stake].filter(Boolean).join(' ')+'</div>'+meta+'</header>';
+ return '<header class="paper-head paper-head-'+style.header+'">'+(style.header===2?'<div class="paper-head-horizontal">'+markHtml+'<div>'+church+unit+'</div></div>'+meta:style.header===3?church+unit+markHtml+meta:markHtml+church+'<hr>'+unit+meta)+'</header>';
+}
+function modernPrintContents(info,style,markHtml,rows,half){
+ const values=rows.map(x=>x.text),two=useTwoColumns(style,values,{...info,half});
+ const sec=rows.map(x=>'<div class="paper-row">'+x.html+'</div>').join("");
+ return paperHeaderHtml(info,style,markHtml)+'<div class="paper-body'+(two?' paper-two':'')+'">'+sec+'</div>';
+}
+async function printable(content, size = "A4", half = false, program,modernData) {
   // Bundled Android drawables are not file URIs. This module is generated
   // from the exact approved PNG during build and is available offline.
   const img = require("./print-logo");
-  const { frame, mark } = styleOf(program),
-    corner = frame ? corners[frame] : original;
+  const style=styleOf(program),{frame,mark}=style,corner=frame?corners[frame]:original;
   const pieces = corner
     ? [0, 1, 2, 3]
         .map(
@@ -2290,30 +2294,26 @@ async function printable(content, size = "A4", half = false, program) {
         .join("")
     : "";
   const borderStyle =
-    frame === 6
+    frame === 6 || frame===9
       ? "border-inline:0"
-      : frame === 1
+      : [1,8,10].includes(frame)
         ? "border-color:#244a61"
         : "border-color:#244a61;outline:1px solid #bb924d;outline-offset:-5px";
+  const markHtml=mark===6?"":mark?logos[mark]:'<img height="66" src="data:image/png;base64,'+img+'"/>';
+  const useModern=!!modernData&&(style.header||style.columns!==1||frame>6||mark>6);
+  const modernContent=useModern&&modernPrintContents(modernData.info,style,markHtml,modernData.rows,half);
   const copy =
-    '<article style="position:relative;padding:38px 24px;' +
+    '<article class="'+(useModern?'paper-modern':'paper-legacy')+'" style="position:relative;padding:38px 24px;' +
     borderStyle +
     '">' +
     pieces +
-    "<center>" +
-    (mark === 6
-      ? ""
-      : mark
-        ? logos[mark]
-        : '<img height="66" src="data:image/png;base64,' + img + '"/>') +
-    "</center>" +
-    content +
+    (useModern?modernContent:"<center>"+markHtml+"</center>"+content) +
     "</article>";
   const html =
     '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:' +
     size +
     (half ? " landscape" : " portrait") +
-    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:flex;gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}</style></head><body>" +
+    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{font:bold 11pt Arial,sans-serif;color:#173651;line-height:1.3}.paper-unit{font-size:19pt;font-weight:bold;line-height:1.3}.paper-stake,.paper-meta{font:10pt Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font-size:16pt;margin:8px 0}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}</style></head><body>" +
     copy +
     (half ? copy : "") +
     "</body></html>";
@@ -2393,6 +2393,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
       "A4",
       false,
       doc,
+      {info:{...doc.paperInfo,title:doc.title,details:doc.paperInfo?.details||doc.meta,script:doc.script},rows:doc.rows.map(([a,b])=>({text:a+" "+b,html:"<section><b>"+esc(a)+"</b><div>"+esc(b)+"</div></section>"}))},
     );
     const file = await Print.printToFileAsync(opts);
     if (share)
@@ -2470,16 +2471,9 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
           <Action label="QR PNG" glyph="download" onPress={()=>code.current?.toDataURL(data=>act(async()=>{const uri=FS.cacheDirectory+"program-qr.png";await FS.writeAsStringAsync(uri,data,{encoding:"base64"});await saveFile("program-qr.png",uri,"image/png");}))}/>
         </View>
       )}
-      <Paper program={doc}>
-        <SymbolMark program={doc} />
-        <Text style={heading}>{doc.title}</Text>
-        <Text style={base}>{doc.meta}</Text>
-        {doc.rows.map(([a, b], i) => (
-          <View key={i}>
-            <Text style={[base, { fontFamily:"SourceBold" }]}>{a}</Text>
-            <Text style={base}>{b}</Text>
-          </View>
-        ))}
+      <Paper program={doc} modern={!!styleOf(doc).header}>
+        {styleOf(doc).header?<ProgramPaperHeader program={doc} info={{...doc.paperInfo,title:doc.title,details:doc.paperInfo?.details||doc.meta}}/>:<><SymbolMark program={doc}/><Text style={heading}>{doc.title}</Text><Text style={base}>{doc.meta}</Text></>}
+        <PaperColumns program={doc} rows={doc.rows} textOfRow={row=>row.join(" ")} renderRow={([a,b],i)=><View key={i} style={{minWidth:0}}><Text style={[base,{fontFamily:"SourceBold"}]}>{a}</Text><Text style={base}>{b}</Text></View>} info={{script:doc.script}}/>
       </Paper>
     </Dialog>
   );
@@ -2512,6 +2506,7 @@ const runtime = {
   SavedTemplateCard,
   MonthBrowser,
   styleOf,
+  newPaperStyle,
   React,
   jsx: { jsx, jsxs: jsx, Fragment: React.Fragment },
   icon,
@@ -2562,7 +2557,7 @@ const runtime = {
   v: SymbolMark,
   print: async (node, size, half) =>
     Print.printAsync(
-      await printable(markup(node), size, half, node.props.program),
+      await printable(markup(node), size, half, node.props.program, node.props.paperInfo&&{info:node.props.paperInfo,rows:children(node.props.children).slice(2).filter(Boolean).map(part=>({text:textOf(part),html:markup(part)}))}),
     ),
 };
 const { Planner, Advisory, initial } = require("./planner")(runtime);

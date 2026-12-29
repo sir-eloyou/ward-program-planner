@@ -123,12 +123,12 @@ function field(label) {
  if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Skip for now"))await press("Skip for now");else if(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Got it"))await press("Got it");await press("Sacrament Meeting");
  const frames=require("./design").frames,marks=require("./design").marks;
  const rows=[];
- for(let i=0;i<7;i++){
+ for(let i=0;i<12;i++){
   const value=["","0","10"][i%3];
   await act(async()=>field("Not recorded").props.onChangeText(value));
   await press("Preview");await press("Program design");
-  await press(frames[i]);await press(marks[i]);
-  assert.deepEqual(JSON.parse(saved).list[0].paperStyle,{frame:i,mark:i});
+  await press("Border");await press(frames[i]);await press("Icon");await press(marks[i]);
+  assert.deepEqual(JSON.parse(saved).list[0].paperStyle,{frame:i,mark:i,header:1,columns:0});
   await press("Print / PDF");
   assert.ok(captured.length, "Print adapter didn't deliver HTML");
   let opts=captured.pop();
@@ -153,5 +153,5 @@ function field(label) {
  fs.writeFileSync(output+"/bikol-share.html",bikol.html);await press("Close");await press("Back");
  fs.writeFileSync(output+"/cases.json",JSON.stringify(rows));
  await act(async()=>tree.unmount());
- console.log("16 exact native print / share HTML cases captured (including two Bikol paths)");
+ console.log("26 exact native print / share HTML cases captured (including two Bikol paths)");
 })().catch(e=>{console.error(e);process.exitCode=1;});

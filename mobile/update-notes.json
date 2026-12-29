@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.15",
-  "versionCode": 18,
+  "versionName": "0.2.16",
+  "versionCode": 19,
   "notes": {
     "en": [
-      "New compact Update Center: real download progress, clear verification and install steps, safer retries and support references.",
-      "Double-tap the program handout to fit the whole page fullscreen, zoom in and return. Verified hymn titles open the official Church page.",
-      "Update signature, package, version and checksum checks remain strict. Your programs, members, attendance and templates stay saved."
+      "Three new heading layouts with the full Church name and ward or branch name. Original program choices are retained.",
+      "Five new borders and five new symbols with compact design tabs and live preview.",
+      "Choose Auto, One column or Two columns for program handouts, with printable paper and shared view support."
     ],
     "tl": [
-      "Bagong compact Update Center na may aktuwal na download progress, malinaw na verification at install steps, at ligtas na retry.",
-      "I-double tap ang handout para sa buong screen at zoom. Ang verified na himno ay may link sa opisyal na Church page.",
-      "Mahigpit pa rin ang signature, package, version at checksum checks. Mananatili ang mga naka-save na programa at tala."
+      "Tatlong bagong disenyo ng heading na may buong pangalan ng Simbahan at ward o branch. Nananatili ang lumang disenyo.",
+      "Limang bagong bordura at limang simbolo, compact na mga tab at live preview.",
+      "Pumili ng Auto, isang kolum o dalawang kolum sa handout."
     ]
   }
 }
