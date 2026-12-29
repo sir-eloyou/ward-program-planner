@@ -155,7 +155,7 @@ module.exports = function createProgramBrowser(React, RN) {
     onClose,
     children,
     closeLabel,
-    menuStyle=false
+    menuStyle=false,statusMenu=false
   }) {
     const {width,height}=useWindowDimensions();
     // Landscape Android navigation bars may overlay a transparent Modal. Reserve
@@ -176,7 +176,7 @@ module.exports = function createProgramBrowser(React, RN) {
         padding: 20
       }
     }, /*#__PURE__*/React.createElement(View, {
-      testID: menuStyle ? "ward-program-status-sheet" : "ward-program-action-sheet",
+      testID: statusMenu ? "ward-program-status-sheet" : "ward-program-action-sheet",
       style: [panel, {
         width: "100%",
         maxWidth: menuStyle ? 300 : 420,
@@ -195,7 +195,7 @@ module.exports = function createProgramBrowser(React, RN) {
         minHeight: 0
       },
       contentContainerStyle: {
-        gap: menuStyle ? 10 : 7
+        gap: statusMenu ? 10 : menuStyle ? 0 : 7
       }
     }, children), /*#__PURE__*/React.createElement(Action, {
       testID: "ward-program-sheet-close",
@@ -349,7 +349,7 @@ module.exports = function createProgramBrowser(React, RN) {
           filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>onFilter(i),expand:available<500,weight:[1.2,.75,1.05][i],compact:available<500}))
         ),countInBar&&h(Text,{testID:"ward-program-count",accessibilityLiveRegion:"polite",style:[text,{fontSize:13,color:muted,marginLeft:"auto",flexShrink:0}]},found.length+" "+(found.length===1?L.program:L.programs))
       ),
-      filterMenu&&h(Sheet,{menuStyle:true,label:L.filters,visible:true,closeLabel:L.close,onClose:()=>setFilterMenu(false)},
+      filterMenu&&h(Sheet,{menuStyle:true,statusMenu:true,label:L.filters,visible:true,closeLabel:L.close,onClose:()=>setFilterMenu(false)},
         filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>{setFilterMenu(false);onFilter(i);},expand:false,menuOption:true})))
     ),membersPanel,view==="calendar" ? h(MonthBrowser,{programs:found,locale,types,describe,onOpen,actions,onAdd}) : h(React.Fragment,null,
     view === "grid" && !effectiveGrid && width > 0 && h(Text,{style:[text,{fontSize:13,color:muted}]},L.largeText),
