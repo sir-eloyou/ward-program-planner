@@ -1,0 +1,78 @@
+name: Ward actual Android 10 API29 public v0.2.12 to v0.2.13 updater proof
+on:
+  push:
+    branches: [qa/live-v0212-v0213-api29]
+permissions:
+  contents: read
+jobs:
+  live-updater:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 29, width: 360, height: 800, id: api29-phone}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+      PUBLIC_REPO: sir-eloyou/ward-program-planner
+      PUBLIC_TAG: v0.2.13-rn-preview.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Public unauthenticated release, canonical asset and native signing preflight
+        run: |
+          mkdir -p out
+          curl -fsSL --retry 3 --retry-all-errors --retry-max-time 45 "https://github.com/$PUBLIC_REPO/releases/download/v0.2.12-rn-preview.1/Ward-Planner-React-Native.apk" -o out/baseline-v0.2.12.apk
+          echo '86a6fbbe1f80184643acf955b83cae311b0b42b516abe87fb198d679dac306d7  out/baseline-v0.2.12.apk' | sha256sum -c -
+          # Public API discovery + asset digests already independently passed at publication 52575229015 and the API34/API35 runners of 52575754506. This runner verifies direct canonical bytes and signature again; the actual installed app MUST still discover the real public release over HTTPS itself.
+          curl -fsSL --retry 3 --retry-all-errors --retry-max-time 45 "https://github.com/$PUBLIC_REPO/releases/download/$PUBLIC_TAG/ward-planner-update.json" -o /tmp/ward-public-update.json
+          curl -fsSL --retry 3 --retry-all-errors --retry-max-time 45 "https://github.com/$PUBLIC_REPO/releases/download/$PUBLIC_TAG/Ward-Planner-React-Native.apk" -o /tmp/ward-public-target.apk
+          python - <<'PY'
+          import json,hashlib,re
+          from pathlib import Path
+          repo='sir-eloyou/ward-program-planner';tag='v0.2.13-rn-preview.1'
+          package='com.angelocaringal.wardplanner.nativepreview'
+          signer='fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c'
+          base=f'https://github.com/{repo}/releases/download/{tag}/'
+          canonical=base+'Ward-Planner-React-Native.apk'
+          ready=json.loads(Path('qa/live-v0212-update-proof-ready.json').read_text())
+          assert ready['canonicalUrl']==canonical and ready['versionName']=='0.2.13' and ready['versionCode']==16
+          assert re.fullmatch(r'[a-f0-9]{64}',ready['apkSha256'])
+          raw=Path('/tmp/ward-public-update.json').read_bytes();manifest=json.loads(raw.decode('ascii'))
+          assert manifest['schemaVersion']==1 and manifest['repository']==repo and manifest['package']==package
+          assert manifest['versionName']=='0.2.13' and manifest['versionCode']==16 and manifest['tag']==tag
+          assert manifest['signerSha256']==signer and manifest['releaseUrl']==f'https://github.com/{repo}/releases/tag/{tag}'
+          apk=Path('/tmp/ward-public-target.apk').read_bytes()
+          assert manifest['apk']=={'fileName':'Ward-Planner-React-Native.apk','url':canonical,'size':len(apk),'sha256':ready['apkSha256']}
+          assert hashlib.sha256(apk).hexdigest()==ready['apkSha256']
+          print('PASS public canonical HTTPS APK, manifest and exact approved SHA256 (public listing independently verified; real in-app lookup still required)')
+          PY
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs /tmp/ward-public-target.apk | tee /tmp/ward-target-signer.txt
+          grep -F 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' /tmp/ward-target-signer.txt
+          "$tools/aapt" dump badging /tmp/ward-public-target.apk | grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='16' versionName='0.2.13'"
+          # Never sideload or inject the candidate. Remove preflight copy before emulator.
+          rm /tmp/ward-public-target.apk
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check pillow==11.3.0 opencv-python-headless==4.12.0.88
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_3a
+          script: |
+            python qa/live-v0212-update-proof.py || (adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-actual-v0213-updater-${{ matrix.id }}
+          path: screens/
