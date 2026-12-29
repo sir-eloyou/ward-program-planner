@@ -15,6 +15,7 @@ main=re.search(r'(?s)E: activity \(line=\d+\)\n(?:(?!\n\s*E: activity ).)*?andro
 assert main and "@"+theme_id in main.group(0), "MainActivity must start in verified splash theme"
 assert "ward_splash_legacy" in theme and "(v31)" in theme and "ward_splash_mark" in theme and "ward_splash_navy" in theme,theme
 assert "ic_launcher_background" not in theme and "splashscreen_logo" not in theme,theme
+_,app_theme=block(new,"style/AppTheme");assert "ward_splash_legacy" in app_theme,app_theme
 _,navy=block(new,"color/ward_splash_navy");assert "#ff153650" in navy,navy
 _,mark=block(new,"drawable/ward_splash_mark")
 markfile=re.search(r"\(file\) (res/\S+)",mark).group(1)

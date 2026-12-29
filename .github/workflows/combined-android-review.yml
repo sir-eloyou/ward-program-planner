@@ -65,6 +65,7 @@ jobs:
           npx expo prebuild -p android --no-install
           grep -F 'WardNotificationStore.captureActivityIntent(this, intent)' android/app/src/main/java/com/angelocaringal/wardplanner/nativepreview/MainActivity.kt
           grep -F 'WardNotificationStore.captureActivityIntent(this, newIntent)' android/app/src/main/java/com/angelocaringal/wardplanner/nativepreview/MainActivity.kt
+          grep -F 'window.setBackgroundDrawableResource(R.drawable.ward_splash_legacy)' android/app/src/main/java/com/angelocaringal/wardplanner/nativepreview/MainActivity.kt
           sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
           echo 'reactNativeArchitectures=arm64-v8a,armeabi-v7a,x86,x86_64' >> android/gradle.properties
       - name: Compile signed release-mode APK/AAB for combined review

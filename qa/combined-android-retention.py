@@ -32,9 +32,25 @@ def dismiss_notes():
    tapv('Close','notes-close',scrollable=False);return
   time.sleep(.3)
 def route(name):
- top();tree=hierarchy(capture('upgrade-route-'+name));target=next((n for n in tree.iter('node') if n.get('resource-id')=='ward-bottom-'+{'Dashboard':'home','Home':'home','Programs':'list','Members':'members','Settings':'settings'}[name] and visible(n)),None)
- if target is not None:click_box(rect(target));time.sleep(.6);return
- tapv('Navigation menu','open-nav',scrollable=False);tapv(name,'route-'+name,scrollable=False)
+ dest={'Dashboard':'home','Home':'home','Programs':'list','Members':'members','Settings':'settings'}[name];key='ward-bottom-'+dest
+ for attempt in range(12):
+  t=hierarchy(capture('upgrade-route-'+name+'-'+str(attempt)))
+  target=next((n for n in t.iter('node') if n.get('resource-id')==key and visible(n)),None)
+  if target is not None:
+   click_box(rect(target));time.sleep(.5)
+   confirmed=hierarchy(capture('upgrade-route-'+name+'-selected-'+str(attempt)))
+   tab=next((n for n in confirmed.iter('node') if n.get('resource-id')==key and visible(n)),None)
+   if tab is not None and tab.get('selected')=='true':return
+   continue
+  ime=sh('dumpsys','input_method')
+  if re.search(r'(?:mInputShown|mShowRequested|isInputViewShown)\s*=\s*true',ime,re.I):
+   sh('input','keyevent','4');time.sleep(.7);continue
+  back=next((n for n in t.iter('node') if visible(n) and n.get('content-desc')=='Back' and n.get('clickable')=='true'),None)
+  if back is not None:click_box(rect(back));time.sleep(.6);continue
+  close=next((n for n in t.iter('node') if visible(n) and n.get('content-desc')=='Close' and n.get('clickable')=='true'),None)
+  if close is not None and (label(t,"What's new") is not None or label(t,"You're using the new version",True) is not None):click_box(rect(close));continue
+  time.sleep(.5)
+ raise AssertionError('Missing observed fixed bottom destination '+name)
 start_home(baseline,W,H,scale)
 dismiss_notes()
 assert 'versionName=0.2.12' in sh('dumpsys','package',pkg)
@@ -42,6 +58,10 @@ assert re.search(r'versionCode=15\b',sh('dumpsys','package',pkg))
 route('Members')
 member=find('Search or add a name','baseline-directory-input',edit=True);click_box(rect(member));sh('input','text','Synthetic%sRetained%sName');time.sleep(.6);sh('input','keyevent','4');time.sleep(.5);tapv('Save','baseline-member-save')
 find('Synthetic Retained Name','baseline-member-persisted')
+# Verify the baseline data persisted across a normal process restart before
+# creating the attendance fixture; this also removes stale baseline IME focus.
+sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(4);dismiss_notes()
+route('Members');find('Synthetic Retained Name','baseline-member-retained-before-upgrade')
 route('Dashboard');tapv('Sacrament Meeting','create-baseline')
 # Only a synthetic attendance record is created inside the disposable app.
 field=find('Not recorded','attendance-field',partial=True,edit=True)
@@ -72,12 +92,18 @@ route('Programs');updated_record=find('Attendance: 17','updated-record',partial=
 route('Members');find('Synthetic Retained Name','retained-member-after-upgrade');capture('upgrade-member-retained')
 route('Settings');find('App version 0.2.12','exact-version');find('Build 15','exact-build')
 capture('upgrade-version-settings')
-# New notification categories must remain off after upgrading real local data.
-for i in range(20):
+# New categories default off after upgrading. Restart the Settings route so
+# notification preferences above App updates are actually visible.
+route('Home');route('Settings')
+observed=set()
+for i in range(30):
  t=hierarchy(capture('upgrade-notification-preferences-'+str(i)))
- n=next((n for n in t.iter('node') if n.get('resource-id')=='ward-notification-upcoming' and visible(n)),None)
- if n is not None:
-  assert n.get('checked')=='false','New notifications must never opt-in existing users';capture('upgrade-notifications-off');break
+ for kind in ['upcoming','ongoing','suggestion','updates']:
+  n=next((n for n in t.iter('node') if n.get('resource-id')=='ward-notification-'+kind and visible(n)),None)
+  if n is not None:
+   assert n.get('checked')=='false','New notifications must never opt-in existing users'
+   observed.add(kind)
+ if len(observed)==4: capture('upgrade-notifications-off');break
  scroll()
-else:raise AssertionError('Notification category control not found in combined Settings')
+else:raise AssertionError('Actual combined notification preferences missing: '+str(observed))
 print('PASS real Android signed install -r 0.2.12→combined review preserved synthetic member and attendance; exact package version/build and app entry verified',W,H,flush=True)
