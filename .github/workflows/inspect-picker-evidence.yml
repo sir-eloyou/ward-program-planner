@@ -1,12 +1,12 @@
-name: Inspect final editor Back and tablet search evidence (read only)
+name: Assemble actual verified Android component gallery (read only)
 on:
   push:
     branches: [qa/picker-device-evidence]
 permissions:
-  actions: read
   contents: read
+  actions: read
 jobs:
-  inspect:
+  assemble:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -19,21 +19,23 @@ jobs:
           python -m pip install pillow==11.3.0
           python - <<'PY'
           from pathlib import Path
-          from PIL import Image
-          import io,base64,xml.etree.ElementTree as ET
+          from PIL import Image,ImageDraw,ImageFont
+          import io,base64
+          groups=[('programs',[('program-list','List'),('program-grid','Grid'),('month-calendar','Calendar')]),('members-settings',[('members-dedicated-page','Members'),('settings-attribution','Settings & attribution'),('member-picker-open','Member name popup')]),('dark',[('dark-home-nav','Dark Home'),('dark-programs-nav','Dark Programs'),('dark-members-nav','Dark Members')])]
+          font='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
           for folder in Path('evidence').glob('*'):
-              if not any(folder.name.endswith(x) for x in ('large320','tablet768')):continue
-              print('DEVICE',folder)
-              for p in sorted(folder.rglob('*.xml')):
-                  if not any(z in p.name for z in ('navigation-Members-0','navigation-Members-3','manual-name-saved','clear-search-768-0','search-restored-768-0','search-restored-768-14')):continue
-                  print('EVIDENCE',p.name)
-                  for n in ET.parse(p).getroot().iter('node'):
-                      t=n.get('text','') or n.get('content-desc','');r=n.get('resource-id','')
-                      if t or r.startswith('ward-') or n.get('scrollable')=='true':print(t,r,n.get('bounds'),n.get('scrollable'),n.get('clickable'),n.get('focused'))
-                  path=p.with_suffix('.png')
-                  if path.exists():
-                      image=Image.open(path).convert('RGB');image.thumbnail((850,1100))
-                      b=io.BytesIO();image.save(b,format='JPEG',quality=80,optimize=True)
-                      source=base64.b64encode(b.getvalue()).decode()
-                      for i in range(0,len(source),1200):print('SCREENSHOT '+folder.name+'-'+p.stem.replace(' ','_')+' '+str(i//1200)+' '+source[i:i+1200])
+              if not folder.name.endswith('phone390'):continue
+              for name,entries in groups:
+                  chosen=[]
+                  for tag,title in entries:
+                      matches=list(folder.rglob(tag+'-390.png'))
+                      if matches:chosen.append((matches[0],title))
+                  if not chosen:continue
+                  sheet=Image.new('RGB',(1320,1000),'#e2ebf0');d=ImageDraw.Draw(sheet);d.text((20,20),'Ward Planner · Actual Android review · '+name,font=ImageFont.truetype(font,26),fill='#153650')
+                  for i,(p,title) in enumerate(chosen):
+                      d.text((20+i*440,70),title,font=ImageFont.truetype(font,20),fill='#153650')
+                      im=Image.open(p).convert('RGB');im.thumbnail((415,880));sheet.paste(im,(20+i*440,105))
+                  b=io.BytesIO();sheet.save(b,format='JPEG',quality=82,optimize=True)
+                  source=base64.b64encode(b.getvalue()).decode()
+                  for i in range(0,len(source),1200):print('SCREENSHOT '+name+' '+str(i//1200)+' '+source[i:i+1200])
           PY
