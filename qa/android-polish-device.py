@@ -40,7 +40,7 @@ def statuses(mode):
  for i in [1,2,0]:choose(i)
 def template(mode):
  navigate('Programs');top_page();card=find('ward-program-open','open-template-program-'+mode,resource=True);assert 'QA Program 01' in (card.get('content-desc') or '')
- click_box(rect(card));hierarchy(capture('template-editor-'+mode));top_page();tapv('Save as template','save-template-'+mode,forward=False)
+ click_box(rect(card));hierarchy(capture('template-editor-'+mode));tapv('Save as template','save-template-'+mode,retries=72,forward=True)
  field=find('ward-prompt-input','template-name-'+mode,resource=True,scrollable=False);click_box(rect(field))
  name='QA '+mode.title()+' Template'
  sh('input','text',name.replace(' ','%s'));time.sleep(.5)

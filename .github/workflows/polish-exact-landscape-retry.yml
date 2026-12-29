@@ -1,7 +1,7 @@
-name: Exact signed Android polish large-font phone retry
+name: Exact signed Android polish long editor large-font retry
 on:
   push:
-    branches: [qa/android-polish-large-phone-retry]
+    branches: [qa/android-polish-long-editor-retry]
 permissions:
   contents: read
   actions: read
@@ -12,6 +12,7 @@ jobs:
       matrix:
         include:
           - {width: 390, height: 844, scale: 1.3, id: large390}
+          - {width: 844, height: 390, scale: 1.3, id: landscapelarge844}
     env:
       QA_WIDTH: ${{ matrix.width }}
       QA_HEIGHT: ${{ matrix.height }}
