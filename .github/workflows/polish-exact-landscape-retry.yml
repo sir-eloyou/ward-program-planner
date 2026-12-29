@@ -1,0 +1,48 @@
+name: Exact signed Android polish short-landscape retry
+on:
+  push:
+    branches: [qa/android-polish-landscape-retry]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  programs:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 844, height: 390, scale: 1.3, id: landscapelarge844}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+      QA_SCALE: ${{ matrix.scale }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52527396183
+          github-token: ${{ github.token }}
+          name: ward-ui-polish-review-apk
+          path: out
+      - run: |
+          cd out && sha256sum -c SHA256SUMS.txt && cd ..
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check 'pillow==11.3.0' 'opencv-python-headless==4.12.0.88'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            python qa/android-polish-device.py || (adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-ui-polish-device-${{ matrix.id }}
+          path: screens/
+

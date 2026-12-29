@@ -138,6 +138,18 @@ def start_home(apk,width,height,scale=1):
   if namespace["find"](tree,"Sacrament Meeting") is not None or namespace["find"](tree,"Home") is not None or (namespace["find"](tree,"Navigation menu") is not None and namespace["find"](tree,"New program") is not None):ready=True;break
   close=namespace["find"](tree,"Close")
   if close is not None and any("What's new" in x or "You're using the new version" in x for x in ls):namespace["click"](close);time.sleep(1);continue
+  # Short landscape with larger text can require scrolling actual What's New.
+  if any("What's new" in x or "You're using the new version" in x for x in ls):
+   for j in range(6):
+    t=hierarchy(capture(name+"-notes-scroll-"+str(j)))
+    close=next((n for n in t.iter("node") if (n.get("content-desc")=="Close" or n.get("text")=="Close") and n.get("clickable")=="true"),None)
+    if close is not None:
+     click_box(rect(close));time.sleep(.7);break
+    sc=next((n for n in t.iter("node") if n.get("resource-id")=="ward-dialog-scroll" and n.get("scrollable")=="true"),None)
+    if sc is None:break
+    x,y,x2,y2=rect(sc);cx=(x+x2)//2
+    sh("input","swipe",str(cx),str(y2-35),str(cx),str(y+35),"550")
+   continue
   print("App not visible yet; bounded relaunch",ls,flush=True)
   sh("am","force-stop",pkg)
  assert ready,"Android test app not visible after bounded startup retries"
