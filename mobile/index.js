@@ -1941,25 +1941,27 @@ const jsx = (type, props = {}, key) => {
   return React.createElement(type, { ...rest, key });
 };
 const { frames, marks, headers, columnOptions, typographyOptions, churchName, churchLines, newPaperStyle, styleOf, corners, logos, useTwoColumns, splitRows, rowWeight } = require("./design");
-function SymbolMark({ program }) {
+const {SCREEN:headerMetrics,compactHeaderCss}=require('./paper-header-metrics.cjs');
+function SymbolMark({ program, compactHeader=false }) {
   const { mark } = styleOf(program),night=useContext(Night);
+  const metric=value=>compactHeader?Math.round(value*headerMetrics.symbolScale):value;
   if (mark === 6) return null;
   if (mark)
     return (
       <View style={{ alignSelf: "center" }}>
-        <SvgXml xml={logos[mark]} width={58} height={58} />
+        <SvgXml xml={logos[mark]} width={metric(58)} height={metric(58)} />
       </View>
     );
   if(night)return (
-    <View testID="ward-dark-logo-backing" style={{alignSelf:"center",backgroundColor:"#fffdf7",borderWidth:1,borderColor:"#d9d4c6",borderRadius:6,padding:8,overflow:"hidden"}}>
-      <Image accessibilityLabel="Church symbol" resizeMode="contain" resizeMethod="scale" source={require("./church-symbol.png")} style={{width:76,height:108}}/>
+    <View testID="ward-dark-logo-backing" style={{alignSelf:"center",backgroundColor:"#fffdf7",borderWidth:1,borderColor:"#d9d4c6",borderRadius:6,padding:metric(8),overflow:"hidden"}}>
+      <Image accessibilityLabel="Church symbol" resizeMode="contain" resizeMethod="scale" source={require("./church-symbol.png")} style={{width:metric(76),height:metric(108)}}/>
     </View>
   );
   return (
     <Image
       resizeMode="contain"
       source={require("./church-symbol.png")}
-      style={{ alignSelf: "center", width: 62, height: 88 }}
+      style={{ alignSelf: "center", width: metric(62), height: metric(88) }}
     />
   );
 }
@@ -2094,27 +2096,28 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
   );
 }
 function ProgramPaperHeader({program,info}){
+ const hm=headerMetrics;
  const {header,typography}=styleOf(program),{ward="",stake="",title="",details="",attendance="",notice=""}=info||{};
  const {width,fontScale=1}=usePlannerDimensions(),wide=width>=680&&fontScale<=1.25,modern=header===2,editorial=header===3,compact=header===4,first=header===5;
  const horizontal=modern&&width>=340&&fontScale<=1.25,center=!(modern&&horizontal);
  const titleFamily=typography===1?"SourceBold":"Lora",outerFamily=typography===2?"Lora":typography===0?"SourceSemibold":"Source";
  const titleText=(value,size,align="center")=><Text style={[heading,{fontFamily:titleFamily,color:navy,fontSize:size,lineHeight:Math.round(size*1.3),textAlign:align}]}>{value}</Text>;
- const minor=(value,align="center",size=14)=>!!value&&<Text style={[base,{fontSize:size,lineHeight:Math.round(size*1.4),color:"#52697a",textAlign:align}]}>{value}</Text>;
- const rule=(small=false)=><View style={{height:1,backgroundColor:"#b58a46",alignSelf:small?"center":"stretch",width:small?"24%":"100%",marginVertical:5}}/>;
- const church=(align="center",small=false)=><View accessible accessibilityLabel={churchName} testID="ward-paper-church-name" style={{gap:2,minWidth:0}}>
- {churchLines(typography).map((line,j)=><Text key={j} style={[base,{fontFamily:j===1?titleFamily:outerFamily,fontSize:j===1?(small?21:26):(small?11:13),lineHeight:j===1?(small?28:34):(small?16:18),color:navy,textAlign:align}]}>{line}</Text>)}</View>;
- const unit=(align="center")=><View style={{gap:3,minWidth:0,flexShrink:1}}>{!!ward&&titleText(ward,compact?22:25,align)}{minor(stake,align)}</View>;
- const meta=(align="center",big=false)=><View style={{gap:3,minWidth:0}}>{titleText(title,big?27:modern?23:21,align)}{minor(details,align)}{!!attendance&&<Text style={[base,{fontSize:14,textAlign:align,fontFamily:"SourceSemibold",color:navy}]}>{attendance}</Text>}{minor(notice,align,12)}</View>;
- const identity=(align="center",side=false)=><View style={{flexDirection:side?"row":"column",alignItems:side?"center":"stretch",gap:side?12:6,minWidth:0}}>
-  {side?<><SymbolMark program={program}/><View style={{flex:1,minWidth:0,gap:6}}>{church(align,true)}{unit(align)}</View></>:<>{church(align,compact||first)}<SymbolMark program={program}/>{unit(align)}</>}</View>;
- return <View testID="ward-paper-header" style={{gap:8,minWidth:0}}>
+ const minor=(value,align="center",size=hm.metadata)=>!!value&&<Text style={[base,{fontSize:size,lineHeight:Math.round(size*1.4),color:"#52697a",textAlign:align}]}>{value}</Text>;
+ const rule=(small=false)=><View style={{height:1,backgroundColor:"#b58a46",alignSelf:small?"center":"stretch",width:small?"24%":"100%",marginVertical:hm.ruleGap}}/>;
+ const church=(align="center",small=false)=><View accessible accessibilityLabel={churchName} testID="ward-paper-church-name" style={{gap:hm.smallGap,minWidth:0}}>
+ {churchLines(typography).map((line,j)=><Text key={j} style={[base,{fontFamily:j===1?titleFamily:outerFamily,fontSize:j===1?(small?hm.middleSmall:hm.middle):(small?hm.outerSmall:hm.outer),lineHeight:j===1?(small?hm.middleSmallLine:hm.middleLine):(small?hm.outerSmallLine:hm.outerLine),color:navy,textAlign:align}]}>{line}</Text>)}</View>;
+ const unit=(align="center")=><View style={{gap:hm.smallGap,minWidth:0,flexShrink:1}}>{!!ward&&titleText(ward,compact?hm.unitCompact:hm.unit,align)}{minor(stake,align)}</View>;
+ const meta=(align="center",big=false)=><View style={{gap:hm.smallGap,minWidth:0}}>{titleText(title,big?hm.titleFirst:modern?hm.titleModern:hm.title,align)}{minor(details,align)}{!!attendance&&<Text style={[base,{fontSize:hm.metadata,textAlign:align,fontFamily:"SourceSemibold",color:navy}]}>{attendance}</Text>}{minor(notice,align,hm.notice)}</View>;
+ const identity=(align="center",side=false)=><View style={{flexDirection:side?"row":"column",alignItems:side?"center":"stretch",gap:side?hm.sideGap:hm.identityGap,minWidth:0}}>
+  {side?<><SymbolMark program={program} compactHeader/><View style={{flex:1,minWidth:0,gap:hm.identityGap}}>{church(align,true)}{unit(align)}</View></>:<>{church(align,compact||first)}<SymbolMark program={program} compactHeader/>{unit(align)}</>}</View>;
+ return <View testID="ward-paper-header" style={{gap:hm.headerGap,minWidth:0}}>
  {modern?<>{identity(center?"center":"left",horizontal)}{rule()}{meta(center?"center":"left")}</>:
- compact?wide?<View style={{flexDirection:"row",alignItems:"center",gap:13,minWidth:0}}><View style={{flex:1.13,minWidth:0}}>{identity("left",true)}</View><View style={{flex:1,minWidth:0,borderLeftWidth:1,borderColor:"#b58a46",paddingLeft:12}}>{meta("right")}</View></View>:<>{identity()}{rule()}{meta()}</>:
- first?<>{meta("center",true)}{rule()}{wide?<View style={{flexDirection:"row",alignItems:"center",gap:14,minWidth:0}}><View style={{flex:1,minWidth:0}}>{church("left",true)}</View><SymbolMark program={program}/><View style={{flex:1,minWidth:0}}>{unit("left")}</View></View>:identity()}</>:
- <>{!editorial&&<SymbolMark program={program}/>}
- {church()}{!editorial&&rule(true)}{unit()}{editorial&&<SymbolMark program={program}/>}
+ compact?wide?<View style={{flexDirection:"row",alignItems:"center",gap:hm.splitGap,minWidth:0}}><View style={{flex:1.13,minWidth:0}}>{identity("left",true)}</View><View style={{flex:1,minWidth:0,borderLeftWidth:1,borderColor:"#b58a46",paddingLeft:hm.splitInset}}>{meta("right")}</View></View>:<>{identity()}{rule()}{meta()}</>:
+ first?<>{meta("center",true)}{rule()}{wide?<View style={{flexDirection:"row",alignItems:"center",gap:hm.firstGap,minWidth:0}}><View style={{flex:1,minWidth:0}}>{church("left",true)}</View><SymbolMark program={program} compactHeader/><View style={{flex:1,minWidth:0}}>{unit("left")}</View></View>:identity()}</>:
+ <>{!editorial&&<SymbolMark program={program} compactHeader/>}
+ {church()}{!editorial&&rule(true)}{unit()}{editorial&&<SymbolMark program={program} compactHeader/>}
  {meta()}</>}
- <View style={{height:1,backgroundColor:"#d7c399",marginVertical:6}}/>
+ <View style={{height:1,backgroundColor:"#d7c399",marginVertical:hm.lastRuleGap}}/>
  </View>;
 }
 function PaperColumns({program,rows,textOfRow,renderRow,info}){
@@ -2320,7 +2323,7 @@ async function printable(content, size = "A4", half = false, program,modernData)
     '<!doctype html><html><head><meta charset="utf-8"><style>'+fontCss+'@page{size:' +
     size +
     (half ? " landscape" : " portrait") +
-    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:WardSans,Arial,sans-serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{color:#173651;line-height:1.3;min-width:0}.paper-church-line{display:block;font:10.5pt WardSemi,Arial,sans-serif}.paper-church-line.line-2{font:20pt WardLora,Georgia,serif}.paper-type-1 .paper-church-line{font-family:WardSans,Arial,sans-serif}.paper-type-1 .line-2{font-family:WardBold,Arial,sans-serif}.paper-type-2 .paper-church-line{font-family:WardLora,Georgia,serif}.paper-unit{font:19pt WardLora,Georgia,serif;line-height:1.3}.paper-stake,.paper-meta{font:10pt WardSans,Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font:16pt WardLora,Georgia,serif;margin:8px 0}.paper-type-1 .paper-title,.paper-type-1 .paper-unit{font-family:WardBold,Arial,sans-serif}.paper-head-split,.paper-head-first{display:flex;align-items:center;gap:12px}.paper-head-split>.paper-head-horizontal,.paper-head-split>.paper-meta-block,.paper-head-first>.paper-church,.paper-head-first>.paper-unit-block{flex:1;min-width:0}.paper-head-split>.paper-meta-block{text-align:right;border-left:1px solid #b58a46;padding-left:10px}.paper-head-4 .paper-church,.paper-head-4 .paper-unit-block,.paper-head-5 .paper-church,.paper-head-5 .paper-unit-block{text-align:left}.paper-head-4 .line-2,.paper-head-5 .line-2{font-size:15pt}.paper-head-5 .paper-title{font-size:22pt}.paper-head-5 hr{width:100%}body.paper-half .paper-head-split,body.paper-half .paper-head-first{display:block;text-align:center}body.paper-half .paper-head-split>.paper-meta-block{border-left:0;padding-left:0;text-align:center}body.paper-half .paper-head-4 .paper-church,body.paper-half .paper-head-4 .paper-unit-block,body.paper-half .paper-head-5 .paper-church,body.paper-half .paper-head-5 .paper-unit-block{text-align:center}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}</style></head><body class='" + (half ? "paper-half" : "") + "'>" +
+    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:WardSans,Arial,sans-serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{color:#173651;line-height:1.3;min-width:0}.paper-church-line{display:block;font:10.5pt WardSemi,Arial,sans-serif}.paper-church-line.line-2{font:20pt WardLora,Georgia,serif}.paper-type-1 .paper-church-line{font-family:WardSans,Arial,sans-serif}.paper-type-1 .line-2{font-family:WardBold,Arial,sans-serif}.paper-type-2 .paper-church-line{font-family:WardLora,Georgia,serif}.paper-unit{font:19pt WardLora,Georgia,serif;line-height:1.3}.paper-stake,.paper-meta{font:10pt WardSans,Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font:16pt WardLora,Georgia,serif;margin:8px 0}.paper-type-1 .paper-title,.paper-type-1 .paper-unit{font-family:WardBold,Arial,sans-serif}.paper-head-split,.paper-head-first{display:flex;align-items:center;gap:12px}.paper-head-split>.paper-head-horizontal,.paper-head-split>.paper-meta-block,.paper-head-first>.paper-church,.paper-head-first>.paper-unit-block{flex:1;min-width:0}.paper-head-split>.paper-meta-block{text-align:right;border-left:1px solid #b58a46;padding-left:10px}.paper-head-4 .paper-church,.paper-head-4 .paper-unit-block,.paper-head-5 .paper-church,.paper-head-5 .paper-unit-block{text-align:left}.paper-head-4 .line-2,.paper-head-5 .line-2{font-size:15pt}.paper-head-5 .paper-title{font-size:22pt}.paper-head-5 hr{width:100%}body.paper-half .paper-head-split,body.paper-half .paper-head-first{display:block;text-align:center}body.paper-half .paper-head-split>.paper-meta-block{border-left:0;padding-left:0;text-align:center}body.paper-half .paper-head-4 .paper-church,body.paper-half .paper-head-4 .paper-unit-block,body.paper-half .paper-head-5 .paper-church,body.paper-half .paper-head-5 .paper-unit-block{text-align:center}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}"+compactHeaderCss()+"</style></head><body class='" + (half ? "paper-half" : "") + "'>" +
     copy +
     (half ? copy : "") +
     "</body></html>";
