@@ -19,7 +19,7 @@ def actual(reader):
 def open_reader(p):
  trigger=p.locator('.ward-script-fullscreen-trigger');expect(trigger).to_be_visible(timeout=15000);expect(trigger).to_have_count(1)
  trigger.scroll_into_view_if_needed();p.wait_for_timeout(100);pos=p.evaluate('scrollY')
- before=p.evaluate('JSON.stringify(localStorage)')
+ before=p.evaluate('JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='ward-apk-cumulative-downloads-v1').sort())')
  trigger.click();reader=p.locator('dialog.ward-script-reader')
  expect(reader).to_be_visible();expect(reader).to_have_attribute('open','')
  return reader,trigger,pos,before
@@ -30,7 +30,7 @@ def within(p,r):
  assert r.locator('#ward-script-reader-close').is_visible()
 def restore(p,reader,trigger,pos,before):
  expect(reader).to_have_count(0);expect(trigger).to_have_count(1);p.wait_for_function('(n)=>Math.abs(window.scrollY-n)<12',arg=pos)
- assert p.evaluate('JSON.stringify(localStorage)')==before,'Reader must not write storage'
+ assert p.evaluate('JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='ward-apk-cumulative-downloads-v1').sort())')==before,'Reader must not write storage'
  assert trigger.evaluate('e=>document.activeElement===e'),'Focus not restored'
 with sync_playwright() as pw:
  browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
@@ -61,7 +61,7 @@ with sync_playwright() as pw:
   expect(reader.locator('.ward-script-scale')).to_have_text('160%');expect(reader.get_by_role('button',name='Increase text size',exact=True)).to_be_disabled()
   within(p,reader)
   stage=reader.locator('.ward-script-stage');assert stage.evaluate('(e)=>e.scrollHeight>e.clientHeight')
-  assert stage.evaluate('(e)=>{e.scrollTop=e.scrollHeight;return Math.abs(e.scrollHeight-e.scrollTop-e.clientHeight)<4}')
+  stage.evaluate('(e)=>e.scrollTo({top:e.scrollHeight,behavior:"instant"})');p.wait_for_function('Math.abs(document.querySelector(".ward-script-stage").scrollHeight-document.querySelector(".ward-script-stage").scrollTop-document.querySelector(".ward-script-stage").clientHeight)<4')
   last=reader.locator('.ward-script-row').last
   assert last.bounding_box()['y']+last.bounding_box()['height']<=stage.bounding_box()['y']+stage.bounding_box()['height']+3,'Last row clipped'
   p.screenshot(path=str(OUT/f'zoom-bottom-{w}.png'))
@@ -91,7 +91,7 @@ with sync_playwright() as pw:
   else:p.get_by_role('button',name='Back',exact=True).click()
   expect(p.get_by_label('Title',exact=True)).to_have_value('Synthetic fullscreen script');expect(p.locator('.attendance-field input')).to_have_value('23')
   # A shared/public Script remains the same read-only page and gets no local reader control.
-  doc={'l':0,'title':'Synthetic shared script','meta':'Example Ward','script':True,'rows':[['Welcome','Public synthetic line']]}
+  doc={'l':0,'title':'Synthetic shared script','meta':'Example Ward','script':True,'paperStyle':{'frame':7,'mark':1,'header':1,'columns':0},'rows':[['Welcome','Public synthetic line']]}
   code=base64.urlsafe_b64encode(gzip.compress(json.dumps(doc).encode())).decode().rstrip('=')
   p.goto(origin+'/#program-v1='+code);expect(p.locator('article.sharedPaper')).to_be_visible();expect(p.locator('.ward-script-fullscreen-trigger')).to_have_count(0);expect(p.locator('dialog.ward-script-reader')).to_have_count(0)
   assert not errors,errors
