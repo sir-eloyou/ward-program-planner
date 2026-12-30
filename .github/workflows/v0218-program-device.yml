@@ -87,3 +87,5 @@ jobs:
           name: ward-v0218-program-tabs-device-${{ matrix.id }}
           path: evidence/
           retention-days: 3
+
+# QA fixture: avoid redundant old picker state assertions, keep exact candidate unchanged.
