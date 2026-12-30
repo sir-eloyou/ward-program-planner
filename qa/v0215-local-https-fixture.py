@@ -3,7 +3,7 @@ Exact production 0.2.14 validates the same official HTTPS hostnames, using a CA 
 only in this isolated emulator system trust. The signed APK bytes and verifier are unchanged."""
 import ssl,socketserver,hashlib,json,re,time,os
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit,parse_qsl
 ROOT=Path(os.environ['WARD_FIXTURE_ROOT']);CA=Path(os.environ['WARD_FIXTURE_CA'])
 repo="sir-eloyou/ward-program-planner";origin="https://github.com/"+repo
 canonical="Ward-Planner-React-Native.apk";signer="fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c";pkg="com.angelocaringal.wardplanner.nativepreview"
@@ -52,11 +52,12 @@ class Proxy(socketserver.StreamRequestHandler):
     target=req[1] if req else ""
     u=urlsplit(target);assert not u.netloc or u.hostname==host
     path=u.path;query=u.query
-    if host=="api.github.com" and path.lower()==("/repos/"+repo+"/releases").lower() and (query=="per_page=15" or not query):data=listing(raw)
+    pairs=parse_qsl(query,keep_blank_values=True);cache=[v for k,v in pairs if k=='_'];params=[(k,v) for k,v in pairs if k!='_'];cache_ok=len(cache)<=1 and all(re.fullmatch(r'[0-9]{1,20}',v) is not None for v in cache)
+    if host=="api.github.com" and path.lower()==("/repos/"+repo+"/releases").lower() and cache_ok and params==[("per_page","15")]:data=listing(raw)
     elif host=="github.com" and raw:
      manifest=json.loads(raw);base="/"+repo+"/releases/download/"+manifest['tag']+"/"
-     if path==base+"ward-planner-update.json":data=raw
-     elif path==base+canonical:
+     if path==base+"ward-planner-update.json" and cache_ok and not params:data=raw
+     elif path==base+canonical and cache_ok and not params:
       if mode=="network16":status=503;data=b""
       else:data=apk;mime="application/octet-stream"
      else:status=404
