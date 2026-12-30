@@ -43,7 +43,7 @@ def pdfcheck(p,name,rows):
  path=OUT/name;p.emulate_media(media="print");p.pdf(path=str(path),format="A4",print_background=True,prefer_css_page_size=True);p.emulate_media(media="screen")
  proc=subprocess.run(["pdftotext",str(path),"-"],check=True,capture_output=True,text=True)
  txt=proc.stdout
- compact=" ".join(txt.split());assert "The Church of Jesus Christ of Latter-day Saints" in compact and "Sample Ward" in compact and "Sacrament Meeting" in compact,compact[:500]
+ compact=" ".join(txt.split());assert all(line.casefold() in compact.casefold() for line in ["The Church of","Jesus Christ","of Latter-day Saints"]) and "Sample Ward" in compact and "Sacrament Meeting" in compact,compact[:500]
  for i in range(1,rows+1):assert f"ITEM{i:02d}" in txt,(i,txt[-500:])
  return txt.count("\f")
 with sync_playwright() as pw:
@@ -53,19 +53,33 @@ with sync_playwright() as pw:
   initial(p);p.get_by_role("button",name="Sacrament Meeting",exact=True).first.click()
   p.get_by_label("Title",exact=True).fill("Synthetic paper preview")
   p.get_by_role("button",name="Back",exact=True).click()
-  p.evaluate("""async()=>{let db=await new Promise((ok,bad)=>{let r=indexedDB.open('ward-planner');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)});await new Promise((ok,bad)=>{let tx=db.transaction('state','readwrite'),s=tx.objectStore('state'),r=s.get(1);r.onsuccess=()=>{let v=r.result,i=v.list.find(x=>x.title==='Synthetic paper preview');if(!i){bad(Error('fixture missing'));return}if(JSON.stringify(i.paperStyle)!==JSON.stringify({frame:7,mark:1,header:1,columns:0})){bad(Error('new style missing: '+JSON.stringify(i.paperStyle)));return}i.ward='Sample Ward';i.stake='Example Stake';i.roles[0]='Sample role';let hymn=i.items.find(x=>x.k===2);hymn.num=['2','2','2'];hymn.text=['The Spirit of God','Espiritu ng Diyos','Ang Espiritu sa Dios'];hymn.notes='PRIVATE_NOTE_EXCLUDE';s.put(v)};tx.oncomplete=ok;tx.onerror=()=>bad(tx.error)});db.close()}""")
+  p.evaluate("""async()=>{let db=await new Promise((ok,bad)=>{let r=indexedDB.open('ward-planner');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)});await new Promise((ok,bad)=>{let tx=db.transaction('state','readwrite'),s=tx.objectStore('state'),r=s.get(1);r.onsuccess=()=>{let v=r.result,i=v.list.find(x=>x.title==='Synthetic paper preview');if(!i){bad(Error('fixture missing'));return}if(JSON.stringify(i.paperStyle)!==JSON.stringify({frame:7,mark:1,header:1,columns:0,typography:0})){bad(Error('new style missing: '+JSON.stringify(i.paperStyle)));return}i.ward='Sample Ward';i.stake='Example Stake';i.roles[0]='Sample role';let hymn=i.items.find(x=>x.k===2);hymn.num=['2','2','2'];hymn.text=['The Spirit of God','Espiritu ng Diyos','Ang Espiritu sa Dios'];hymn.notes='PRIVATE_NOTE_EXCLUDE';s.put(v)};tx.oncomplete=ok;tx.onerror=()=>bad(tx.error)});db.close()}""")
   p.reload(wait_until="domcontentloaded");expect(p.locator("#root .hero")).to_be_visible()
   nav(p,"Programs");p.locator(".wp-entry").filter(has_text="Synthetic paper preview").locator(".wp-title").click()
-  p.get_by_role("button",name="Preview & print",exact=True).click()
+  p.get_by_role("button",name="Preview & print",exact=True).or_(p.get_by_role("button",name="Preview",exact=True)).click()
   paper=p.locator(".preview-layout article[data-ward-handout]")
-  expect(paper).to_be_visible();expect(paper.locator(".paper-church-name")).to_have_text(church)
+  expect(paper).to_be_visible();expect(paper.locator(".paper-church-name")).to_have_attribute("aria-label",church);expect(paper.locator(".paper-church-line")).to_have_count(3)
   expect(paper.locator(".paper-ward-name")).to_have_text("Sample Ward")
   p.screenshot(path=str(OUT/f"default-A-{w}.png"),full_page=True)
   expect(paper.locator("a.ward-hymn-link").first).to_be_visible();bounds(p,paper)
   p.locator(".preview-layout .preview-design").click()
   picker=p.locator(".preview-layout .ward-compact-picker");expect(picker).to_be_visible()
   expect(picker.locator(".paper-picker-grid button").filter(has_text="Reverent Classic")).to_have_attribute("aria-pressed","true")
-  picker.get_by_role("button",name="Modern Ward",exact=True).click()
+  expect(picker.locator(".paper-picker-grid button")).to_have_count(6)
+  layouts=["Reverent Classic","Modern Ward","Quiet Editorial","Compact Program","Program First"];types=["Classic Serif","Modern Sans","Editorial"]
+  for header,name in enumerate(layouts,1):
+   picker.get_by_role("tab",name="Header").click();picker.get_by_role("button",name=name,exact=False).click()
+   expect(paper.locator(".paper-heading-"+str(header))).to_have_count(1)
+   for typography,label in enumerate(types):
+    picker.get_by_role("tab",name="Type").click();expect(picker.locator(".paper-picker-grid button")).to_have_count(3)
+    picker.get_by_role("button",name=label,exact=False).click()
+    expect(paper.locator(".paper-type-"+str(typography))).to_have_count(1);expect(paper.locator(".paper-church-line")).to_have_count(3);bounds(p,paper)
+    if typography==1:expect(paper.locator(".paper-church-line.line-2")).to_have_css("font-weight","700")
+    else:assert "Lora" in paper.locator(".paper-church-line.line-2").evaluate("(e)=>getComputedStyle(e).fontFamily")
+    if w in [390,1024] and header in [4,5] and typography==0:p.screenshot(path=str(OUT/f"layout-{header}-type-{typography}-{w}.png"),full_page=True)
+  p.screenshot(path=str(OUT/f"typography-picker-{w}.png"),full_page=True)
+  picker.get_by_role("tab",name="Header").click();picker.get_by_role("button",name="Modern Ward",exact=True).click()
+  picker.get_by_role("tab",name="Type").click();picker.get_by_role("button",name="Classic Serif",exact=False).click()
   expect(paper.locator(".paper-heading-2")).to_have_count(1)
   picker.get_by_role("tab",name="Border").click();expect(picker.locator(".paper-picker-grid button")).to_have_count(12)
   p.screenshot(path=str(OUT/f"picker-{w}.png"),full_page=True)
@@ -93,19 +107,20 @@ with sync_playwright() as pw:
   with p.expect_download() as dl:pdfbutton.click()
   downloaded=dl.value;downloaded.save_as(str(OUT/f"share-download-{w}.pdf"))
   pdftext=subprocess.run(["pdftotext",str(OUT/f"share-download-{w}.pdf"),"-"],check=True,capture_output=True,text=True).stdout
-  assert "Sample Ward" in pdftext and "The Church of Jesus Christ" in pdftext and "PRIVATE_NOTE_EXCLUDE" not in pdftext,pdftext
+  assert "Sample Ward" in pdftext and all(line.casefold() in " ".join(pdftext.split()).casefold() for line in ["The Church of","Jesus Christ","of Latter-day Saints"]) and "PRIVATE_NOTE_EXCLUDE" not in pdftext,pdftext
   p.get_by_role("button",name="Copy link",exact=True).click()
   p.wait_for_function("async()=>((await navigator.clipboard.readText()).includes('#program-v1='))",timeout=30000)
   actual=p.evaluate("navigator.clipboard.readText()");data=json.loads(gzip.decompress(base64.urlsafe_b64decode(actual.split("#program-v1=")[1]+"===")))
-  assert data["paperStyle"]=={"frame":11,"mark":11,"header":2,"columns":2},data["paperStyle"]
+  assert data["paperStyle"]=={"frame":11,"mark":11,"header":2,"columns":2,"typography":0},data["paperStyle"]
   assert data["paperInfo"]["ward"]=="Sample Ward" and "PRIVATE_NOTE_EXCLUDE" not in json.dumps(data)
   p.goto("about:blank");p.goto(actual);a=p.locator("#root article.sharedPaper")
   expect(a.locator(".paper-ward-name")).to_have_text("Sample Ward");expect(a.locator("a.ward-hymn-link").first).to_be_visible()
   # Old and new share links still render, exact full text and layout.
   a=open_shared(p,old);expect(a.locator("h2")).to_have_text("Legacy program");expect(a.locator(".paper-heading")).to_have_count(0);bounds(p,a)
-  a=open_shared(p,short);expect(a.locator(".paper-church-name")).to_have_text(church);expect(a.locator(".ward-paper-body")).to_have_attribute("data-paper-columns","1");bounds(p,a)
+  a=open_shared(p,short);expect(a.locator(".paper-church-name")).to_have_attribute("aria-label",church);expect(a.locator(".paper-church-line")).to_have_count(3);expect(a.locator(".ward-paper-body")).to_have_attribute("data-paper-columns","1");bounds(p,a)
   p.screenshot(path=str(OUT/f"shared-short-{w}.png"),full_page=True)
-  a=open_shared(p,long);expect(a.locator(".ward-paper-body")).to_have_attribute("data-paper-columns","2");expect(a.locator(".ward-paper-item")).to_have_count(60);bounds(p,a)
+  long_variant={**long,"paperStyle":{**long["paperStyle"],"header":4 if w in (390,1024) else 5,"typography":(0 if w==390 else 1 if w==768 else 2)}}
+  a=open_shared(p,long_variant);expect(a.locator(".ward-paper-body")).to_have_attribute("data-paper-columns","2");expect(a.locator(".ward-paper-item")).to_have_count(60);bounds(p,a)
   if w==768:p.evaluate("document.documentElement.setAttribute('data-ward-theme','dark')")
   p.get_by_role("button",name="Fullscreen handout",exact=True).click();dialog=p.locator("dialog.ward-fullscreen-handout");expect(dialog).to_be_visible()
   p.wait_for_function("""()=>{let d=document.querySelector('.ward-fullscreen-handout'),s=d?.querySelector('.ward-fullscreen-stage'),a=d?.querySelector('article');if(!s||!a)return false;let r=a.getBoundingClientRect(),v=s.getBoundingClientRect();return r.width<=v.width+1&&r.height<=v.height+1&&r.left>=v.left-1&&r.right<=v.right+1&&r.top>=v.top-1&&r.bottom<=v.bottom+1}""")

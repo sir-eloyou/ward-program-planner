@@ -19,18 +19,28 @@ const marks = [
   "No symbol",
   "Chapel outline", "Candle", "Wheat sprig", "Music note", "Peace dove",
 ];
-const headers=["Original layout","Reverent Classic","Modern Ward","Quiet Editorial"];
+const headers=["Original layout","Reverent Classic","Modern Ward","Quiet Editorial","Compact Program","Program First"];
+const typographyOptions=["Classic Serif","Modern Sans","Editorial"];
 const columnOptions=["Auto","One column","Two columns"];
-const newPaperStyle=()=>({frame:7,mark:1,header:1,columns:0});
+const newPaperStyle=()=>({frame:7,mark:1,header:1,columns:0,typography:0});
 const churchName="The Church of Jesus Christ of Latter-day Saints";
+const churchLines=type=>type===2?["The Church of","Jesus Christ","of Latter-day Saints"]:["THE CHURCH OF","JESUS CHRIST","OF LATTER-DAY SAINTS"];
 function choice(i, set, fallback=0) {
   return Number.isInteger(i) && i >= 0 && i < set.length ? i : fallback;
 }
 function styleOf(program = {}) {
   const p = program.paperStyle || {};
-  return { frame: choice(p.frame, frames), mark: choice(p.mark, marks),header:choice(p.header,headers),columns:choice(p.columns,columnOptions,1) };
+  return { frame: choice(p.frame, frames), mark: choice(p.mark, marks),header:choice(p.header,headers),columns:choice(p.columns,columnOptions,1),typography:choice(p.typography,typographyOptions) };
 }
 function svg(size, content) {
+  // react-native-svg has inconsistent inherited paint on some Android closed
+  // paths. Keep the same artwork but make paint explicit on every primitive.
+  content=content.replace(/<(path|circle|ellipse|line|rect|polyline|polygon)\b([^>]*?)(\/?)>/g,(_,tag,attrs,end)=>{
+    for(const [key,value] of [["fill","none"],["stroke","#294e63"],["stroke-width","2"],["stroke-linecap","round"],["stroke-linejoin","round"]]){
+      if(!new RegExp("(?:^|\\s)"+key+"\\s*=").test(attrs))attrs+=' '+key+'="'+value+'"';
+    }
+    return "<"+tag+attrs+end+">";
+  });
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
     size +
@@ -130,7 +140,7 @@ const logos = [
   svg(80, petals + ring(40, 40, 6)),
   svg(
     80,
-    '<path d="M40 4L46 34L76 40L46 46L40 76L34 46L4 40L34 34Z"/>' +
+    '<path d="M40 4L46 34L76 40L46 46L40 76L34 46L4 40L34 34L40 4"/>' +
       ring(40, 40, 4) +
       [45, 135, 225, 315].map((i) => beam(40, 40, i, 15, 26)).join(""),
   ),
@@ -138,10 +148,10 @@ const logos = [
 ];
 logos.push(
  svg(80,'<path d="M12 65V36L27 24V16L40 4L53 16V24L68 36V65H12M22 65V38L40 24L58 38V65M34 65V49Q40 37 46 49V65"/><path d="M40 9V20M6 71H74" stroke="#b58a46"/>'),
- svg(80,'<path d="M30 34H50V67H30ZM18 67H62"/><path d="M40 8Q60 22 40 31Q20 22 40 8ZM40 31V37M11 72H69" stroke="#b58a46"/>'),
+ svg(80,'<path d="M30 34H50V67H30V34M18 67H62"/><path d="M40 8Q60 22 40 31Q20 22 40 8ZM40 31V37M11 72H69" stroke="#b58a46"/>'),
  svg(80,'<path d="M18 74L61 11" stroke="#b58a46"/><path d="M29 57L16 43L19 35L35 43M38 45L59 43L65 30L48 30M43 33L34 20L38 12L49 25M54 20H67L73 10L61 11"/>'),
  svg(80,'<path d="M34 56V18L61 10V48M34 26L61 18M12 69H69" stroke="#b58a46"/><ellipse cx="25" cy="56" rx="9" ry="6"/><ellipse cx="52" cy="48" rx="9" ry="6"/>'),
- svg(80,'<path d="M8 42L24 47L40 36L23 12L41 17L57 33L66 30L75 36L65 45L62 54L47 61L31 60L16 69L23 54Z"/><path d="M64 46L74 52L78 46" stroke="#b58a46"/>')
+ svg(80,'<path d="M8 42L24 47L40 36L23 12L41 17L57 33L66 30L75 36L65 45L62 54L47 61L31 60L16 69L23 54L8 42"/><path d="M64 46L74 52L78 46" stroke="#b58a46"/>')
 );
 function rowWeight(text) {const str=String(text||"");return Math.max(1,1+Math.ceil(str.length/65)+Math.min(100,str.split("\n").length-1));}
 function useTwoColumns(style,rows,{half=false,script=false}={}){
@@ -154,4 +164,4 @@ function splitRows(rows,weight=rowWeight){
  for(let i=1;i<rows.length;i++){running+=weight(rows[i-1]);let diff=Math.abs(target-running);if(diff<delta){delta=diff;best=i;}}
  return [rows.slice(0,best),rows.slice(best)];
 }
-module.exports={frames,marks,headers,columnOptions,churchName,newPaperStyle,styleOf,corners,logos,rowWeight,useTwoColumns,splitRows};
+module.exports={frames,marks,headers,columnOptions,typographyOptions,churchName,churchLines,newPaperStyle,styleOf,corners,logos,rowWeight,useTwoColumns,splitRows};
