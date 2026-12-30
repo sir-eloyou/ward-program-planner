@@ -1,0 +1,88 @@
+name: Ward Planner exact released .15 to signed .16 review retention only
+on:
+  push:
+    branches: [qa/v0216-paper-inplace]
+    paths: ['.github/workflows/v0216-paper-inplace.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 29, width: 360, height: 800, id: api29-phone}
+          - {api: 34, width: 768, height: 1024, id: api34-tablet}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+      QA_SCALE: 1
+      WARD_LAUNCHER_BASELINE_SHA256: 872ff14bcdb06d27213337d23f729082233346e152d86f022e420ee7c2030914
+      WARD_LAUNCHER_CANDIDATE_SHA256: f2f5c78d41e8a99e29747ef67257ed7290f04684d3cd313b300a6113908e65d5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify immutable review build identity and passing exact build/device gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52643527930" > run.json
+          jq -e '.head_sha=="f8f9d3b9cdcf9cf8b2bf6157434ef2ef2afc53f9" and .status=="completed"' run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52643527930/jobs" | jq -e '(.jobs | map(select(.name=="build" and .conclusion=="success"))|length)==1 and (.jobs|map(select(.name|contains("api34-tablet"))|select(.conclusion=="success"))|length)==1'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52645178900" | jq -e '.conclusion=="success"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52643527930/artifacts" | jq -e '(.artifacts|map(select(.id==18195613772 and .digest=="sha256:6c1a487d0557daa1b0c7ea38917ec713e8169902e6de46a4a2d6b976bc9a645e" and .workflow_run.head_sha=="f8f9d3b9cdcf9cf8b2bf6157434ef2ef2afc53f9" and .expired==false))|length)==1'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-native-paper-design-review-only
+          path: out
+          run-id: 52643527930
+          github-token: ${{ github.token }}
+      - name: Verify exact live predecessor and signed review candidate
+        run: |
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          curl -fsSL --retry 3 --retry-all-errors https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.15-rn-preview.1/Ward-Planner-v0.2.15.apk -o out/baseline.apk
+          echo "$WARD_LAUNCHER_BASELINE_SHA256  out/baseline.apk" | sha256sum -c -
+          echo "$WARD_LAUNCHER_CANDIDATE_SHA256  out/Ward-Planner-React-Native.apk" | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in out/baseline.apk out/Ward-Planner-React-Native.apk; do "$tools/apksigner" verify --print-certs "$apk" | grep -F "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c"; done
+          "$tools/aapt" dump badging out/baseline.apk | grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='18' versionName='0.2.15'"
+          "$tools/aapt" dump badging out/Ward-Planner-React-Native.apk | grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='19' versionName='0.2.16'"
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check pillow==11.3.0 opencv-python-headless==4.12.0.88
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: python qa/v0216-paper-retention.py || (mkdir -p screens; adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-qa-log.txt; exit 1)
+      - name: Keep bounded synthetic test evidence only
+        if: always()
+        run: |
+          mkdir -p evidence
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          p=Path("screens");q=Path("evidence")
+          names=["baseline-legacy-selection","upgrade-record-retained","upgrade-member-retained","upgrade-template-retained","upgrade-version-settings","upgrade-legacy-style-retained","upgrade-new-default-selected"]
+          selected={f for f in p.glob("*.png") if any(f.name.startswith(n) for n in names)}
+          selected.update(sorted(p.glob("*.png"),key=lambda f:f.stat().st_mtime)[-10:])
+          for f in sorted(selected):shutil.copy2(f,q/f.name)
+          for pattern in ["*.json","*.log","*.txt"]:
+           for f in p.glob(pattern):shutil.copy2(f,q/f.name)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-v0216-retention-${{ matrix.id }}
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: error
