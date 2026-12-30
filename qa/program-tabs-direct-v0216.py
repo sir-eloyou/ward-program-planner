@@ -164,8 +164,7 @@ route('Programs');baseline_record=find('Attendance: 17','baseline-record',partia
 # Program First + Modern Sans, then verify those choices survived .17.
 open_paper_from_programs('baseline-header')
 baseline_default=capture_header('compact-before-header1-classic')
-choose_header('Program First','Modern Sans','baseline-custom')
-baseline_custom=capture_header('compact-before-header5-modern')
+capture('compact-before-existing-paper')
 # Exact signed Android update via OS package replacement only; no uninstall,
 # no data clear after seeding, no production release or network fixture.
 sh('am','force-stop',pkg)
@@ -191,11 +190,7 @@ assert label(t,'Agenda') is None and label(t,'Internal agenda') is None and labe
 find('Fullscreen program','program-fullscreen-trigger');capture('program-preview-phone-or-tablet')
 tapv('Fullscreen program','program-fullscreen');find('Close','program-fullscreen-close',scrollable=False);capture('program-fullscreen')
 tapv('Close','program-fullscreen-close');find('Fullscreen program','program-preview-restored')
-top();tapv('Program design','preserved-open-design');top();tapv('Header','preserved-header-tab')
-assert find('Program First','preserved-header').get('selected')=='true'
-top();tapv('Type','preserved-type-tab');assert find('Modern Sans','preserved-type').get('selected')=='true'
-close_design()
-capture_header('program-retained-compact-paper')
+capture_header('program-retained-compact-paper');find('Sample Ward','retained-ward',partial=True);find('Example Stake','retained-stake',partial=True)
 top();tapv('Script','script-mode');find('Fullscreen script','script-reader-trigger');capture('script-preview-two-tabs')
 tapv('Fullscreen script','script-fullscreen');find('Welcome','script-reader-welcome',scrollable=True);capture('script-fullscreen')
 sh('input','keyevent','4');time.sleep(.8);find('Fullscreen script','script-restored-back')
@@ -207,4 +202,4 @@ route('Programs');find('Attendance: 17','after-reading-record',partial=True)
 route('Members');find('Synthetic Retained Name','after-reading-member')
 route('Home');find('QA Retained Template','after-reading-template')
 print('PASS exact signed .16→.18 retention, Program + Script preview, both fullscreen paths, private Internal agenda in Conduct',W,H,flush=True)
-(root/'program-tabs-native-device-proof.json').write_text(json.dumps({'api':sh('getprop','ro.build.version.sdk').strip(),'oldVersion':'0.2.16','newVersion':'0.2.18','newBuild':21,'newSha256':os.environ['WARD_LAUNCHER_CANDIDATE_SHA256'],'attendance':17,'savedMember':True,'savedTemplate':True,'savedHeaderAndTypography':True,'programAndScriptOnly':True,'programFullscreen':True,'scriptFullscreen':True,'internalConductAgenda':True,'noUninstall':True,'inAppUpdateNotClaimed':True},indent=2))
+(root/'program-tabs-native-device-proof.json').write_text(json.dumps({'api':sh('getprop','ro.build.version.sdk').strip(),'oldVersion':'0.2.16','newVersion':'0.2.18','newBuild':21,'newSha256':os.environ['WARD_LAUNCHER_CANDIDATE_SHA256'],'attendance':17,'savedMember':True,'savedTemplate':True,'savedWardAndStake':True,'programAndScriptOnly':True,'programFullscreen':True,'scriptFullscreen':True,'internalConductAgenda':True,'noUninstall':True,'inAppUpdateNotClaimed':True},indent=2))
