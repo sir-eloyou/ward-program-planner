@@ -102,3 +102,5 @@ jobs:
         with:
           name: ward-v0218-program-tabs-signed-review
           path: out/
+
+# Keep installed release notes aligned with .18 manifest.

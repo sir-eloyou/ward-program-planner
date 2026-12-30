@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.17",
-  "versionCode": 20,
+  "versionName": "0.2.18",
+  "versionCode": 21,
   "notes": {
     "en": [
-      "Fullscreen Script reading from Preview: larger reflowing text, adjustable size, continuous scroll and Back or Close.",
-      "Keeps the original Script headings, cues, notes, language, program data and existing Conduct, print and share workflows.",
-      "More compact modern program headers across all five layouts: smaller symbols, headings and gaps while keeping full names, readable print and original layouts."
+      "Simplified Preview: Script for the conductor and Program for the public handout. No duplicate Agenda tab.",
+      "Internal agenda and private notes remain available in Conduct and Script; public Program previews, PDF and shared copies keep the existing privacy rules.",
+      "Retains fullscreen reading, hymn links, compact paper layouts, design choices and local data."
     ],
     "tl": [
-      "Buong screen na pagbasa ng Iskrip mula sa Preview: mas malaking teksto, adjustable na laki, tuloy-tuloy na scroll at Back o Close.",
-      "Nananatili ang mga heading, cue, notes, wika, programa at kasalukuyang Conduct, print at share.",
-      "Mas compact ang limang modernong heading: mas maliit ang simbolo at pagitan, buo ang pangalan, malinaw pa rin ang print at orihinal na layout."
+      "Mas simple ang Preview: Iskrip para sa nangangasiwa at Programa para sa pampublikong polyeto.",
+      "Nananatili ang panloob na agenda at pribadong tala sa Conduct at Iskrip. Hindi nagbabago ang privacy ng pampublikong Programa, PDF at share.",
+      "Nananatili ang fullscreen, hymn links, compact paper layouts, disenyo at lokal na data."
     ]
   }
 }
