@@ -159,7 +159,7 @@ function field(label) {
   fs.writeFileSync(output+`/header-${header}-type-${typography}.html`,o.html);
  }
  await press("Header");await press(design.headers[0]);
- await press("Print / PDF");const legacy=captured.pop();assert.ok(legacy.html.includes("paper-head-0"));fs.writeFileSync(output+"/legacy-original-header.html",legacy.html);
+ await press("Print / PDF");const legacy=captured.pop();assert.ok(legacy.html.includes('<header class="paper-head paper-head-0">'));fs.writeFileSync(output+"/legacy-original-header.html",legacy.html);
  await press("Back");
  for(const [label,value] of Object.entries(previousFields))await act(async()=>field(label).props.onChangeText(value));
  await press("Program language · Use app defaults");await press("Bikol (Bicolano)");
