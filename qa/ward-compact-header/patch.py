@@ -20,7 +20,7 @@ def once(v,a,b):
 # Keep the existing body writer, pagination, non-Latin fallback, and legacy branch byte-for-byte.
 for a,b in [
  ('const sizes=small?[9.5,15,9.5]:[10.5,20,10.5]','const sizes=small?[9,12.5,9]:[9,16,9]'),
- ('return pos+6;','return pos+4;'),
+ 
  ('top=write(info.ward,19,','top=write(info.ward,16,'),
  ('return write(info.stake,10.5,','return write(info.stake,9.5,'),
  ('function writeMeta(left,top,width,align,size=16)','function writeMeta(left,top,width,align,size=14)'),

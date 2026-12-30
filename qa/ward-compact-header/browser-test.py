@@ -39,13 +39,17 @@ def geometry(p,a,header,ty):
   for y in data['rects'][i+1:]:
    assert min(x['r'],y['r'])-max(x['x'],y['x'])<=2 or min(x['b'],y['b'])-max(x['y'],y['y'])<=2,(header,ty,x,y)
  return {'height':data['height'],'bodyfont':a.locator('.ward-paper-body').evaluate('(e)=>getComputedStyle(e).fontSize'),'rows':a.locator('.ward-paper-item').all_text_contents()}
-def bbox_pdf(file,required):
+def bbox_pdf(file,required,header=None):
  txt=subprocess.run(['pdftotext',str(file),'-'],check=True,capture_output=True,text=True).stdout
  norm=' '.join(txt.split()).casefold();assert all(x.casefold() in norm for x in required),norm[:400]
  for i in range(1,61):assert txt.count(f'ITEM{i:02d}')==1,(i,txt.count(f'ITEM{i:02d}'))
  xml=subprocess.run(['pdftotext','-bbox-layout',str(file),'-'],check=True,capture_output=True,text=True).stdout
  root=ET.fromstring(xml);ns={'x':'http://www.w3.org/1999/xhtml'};pages=root.findall('.//x:page',ns);assert pages
- for page in pages:
+ for page_i,page in enumerate(pages):
+  if page_i==0 and header in (1,2,3,4):
+   words=page.findall('.//x:word',ns)
+   saints=next((x for x in words if (x.text or '').casefold()=='saints'),None);ward=next((x for x in words if (x.text or '').casefold()=='sample'),None)
+   assert saints is not None and ward is not None and float(ward.attrib['yMin'])>=float(saints.attrib['yMax'])+.5,('Church-to-ward PDF baseline clearance',file,saints.attrib if saints is not None else None,ward.attrib if ward is not None else None)
   pw=float(page.attrib['width']);ph=float(page.attrib['height']);lines=page.findall('.//x:line',ns)
   boxes=[]
   for l in lines:
@@ -82,6 +86,20 @@ def long_pdf(browser):
  f=OUT/'compact-long-share.pdf';dl.value.save_as(str(f))
  print('Long downloaded Share PDF pages',bbox_pdf(f,['The Church of','Jesus Christ','of Latter-day Saints','Sample Ward','Synthetic 60-section handout']),flush=True)
  assert 'PRIVATE_NOTE_EXCLUDE' not in subprocess.run(['pdftotext',str(f),'-'],capture_output=True,text=True,check=True).stdout
+ p.locator('dialog.share').get_by_role('button',name='Close',exact=True).click()
+ # Exercise the actual Download PDF implementation with every approved layout/type and a 60-item list.
+ for header,name in enumerate(['Reverent Classic','Modern Ward','Quiet Editorial','Compact Program','Program First'],1):
+  for ty,label in enumerate(['Classic Serif','Modern Sans','Editorial']):
+   p.locator('.preview-layout .preview-design').click();picker=p.locator('.preview-layout .ward-compact-picker');expect(picker).to_be_visible()
+   picker.get_by_role('tab',name='Header').click();picker.get_by_role('button',name=name,exact=False).click()
+   picker.get_by_role('tab',name='Type').click();picker.get_by_role('button',name=label,exact=False).click()
+   p.locator('.preview-layout .preview-design').click()
+   p.locator('.preview-layout .preview-share').click();d=p.locator('dialog.share');button=d.get_by_role('button',name='PDF',exact=True);expect(button).to_be_enabled(timeout=30000)
+   with p.expect_download() as dl:button.click()
+   path=OUT/f'compact-share-header{header}-type{ty}.pdf';dl.value.save_as(str(path))
+   count=bbox_pdf(path,['The Church of','Jesus Christ','of Latter-day Saints','Sample Ward','Synthetic 60-section handout'],header=header)
+   d.get_by_role('button',name='Close',exact=True).click()
+   print('PASS Download PDF 60 sections',name,label,count,'pages',flush=True)
  assert not errs,errs;c.close()
 with sync_playwright() as pw:
  browser=pw.chromium.launch(headless=True,args=['--no-sandbox']);stats=[]
