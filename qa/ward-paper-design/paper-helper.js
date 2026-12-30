@@ -6,7 +6,7 @@ function wardShareInfo(doc){const p=doc.paperInfo;return {title:doc.title,ward:p
 function wardPaperHead(j,program,info,legacy){
  const s=Paper.styleOf(program);
  if(!s.header)return legacy;
- const mark=j.jsx(v,{program,part:"mark"}),church=j.jsx("div",{className:"paper-church-name","aria-label":Paper.churchName,children:Paper.churchLines(s.typography).map((line,i)=>j.jsx("span",{className:"paper-church-line line-"+(i+1),children:line},i))});
+ const mark=j.jsx(v,{program,part:"mark"}),church=j.jsx("div",{className:"paper-church-name",role:"group","aria-label":Paper.churchName,children:Paper.churchLines(s.typography).map((line,i)=>j.jsx("span",{className:"paper-church-line line-"+(i+1),"aria-hidden":true,children:line},i))});
  const unit=j.jsxs("div",{className:"paper-unit-name",children:[info.ward&&j.jsx("div",{className:"paper-ward-name",children:info.ward}),info.stake&&j.jsx("div",{className:"paper-stake-name",children:info.stake})]});
  const meta=j.jsxs("div",{className:"paper-meta-block",children:[j.jsx("h2",{className:"paper-actual-title",children:info.title}),info.details&&j.jsx("div",{className:"paper-date-meta",children:info.details}),info.attendance&&j.jsx("div",{className:"attendance-output",children:info.attendance}),info.notice&&j.jsx("small",{children:info.notice})]});
  const identity=j.jsxs("div",{className:"paper-head-horizontal",children:[mark,j.jsxs("div",{className:"paper-head-identity",children:[church,unit]})]});
@@ -60,7 +60,13 @@ async function wardPaperPdf(doc){
  const titleFont=style.typography===1?"WardBold":"WardLora",outerFont=style.typography===2?"WardLora":style.typography===1?"WardSans":"WardSemi";
  function writeChurch(left,top,width,align,small=false){
   const sizes=small?[9.5,15,9.5]:[10.5,20,10.5];
-  return Paper.churchLines(style.typography).reduce((pos,line,k)=>write(line,sizes[k],"#173651",left,pos,width,align,k===1?titleFont:outerFont),top);
+  const lines=Paper.churchLines(style.typography);
+  let pos=write(lines[0],sizes[0],"#173651",left,top,width,align,outerFont);
+  // jsPDF places each text at its baseline, not the top of its font box.
+  // Add explicit ascent clearance going from small to large type.
+  pos=write(lines[1],sizes[1],"#173651",left,pos+sizes[1]*.6+2,width,align,titleFont);
+  pos=write(lines[2],sizes[2],"#173651",left,pos,width,align,outerFont);
+  return pos+6;
  }
  function writeUnit(left,top,width,align){top=write(info.ward,19,"#173651",left,top,width,align,titleFont);return write(info.stake,10.5,"#52697a",left,top,width,align,"WardSans")}
  function writeMeta(left,top,width,align,size=16){top=write(doc.title,size,"#173651",left,top,width,align,titleFont);return write(info.details,10.5,"#52697a",left,top,width,align,"WardSans")}

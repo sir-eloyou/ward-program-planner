@@ -1,5 +1,5 @@
 """Paper review: actual browser, synthetic local records and old/new shared links; no production writes."""
-import base64,gzip,json,pathlib,threading,subprocess,re
+import base64,gzip,json,pathlib,threading,subprocess,re,xml.etree.ElementTree as ET
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from playwright.sync_api import sync_playwright,expect
 R=pathlib.Path(__file__).resolve().parent
@@ -108,6 +108,13 @@ with sync_playwright() as pw:
   downloaded=dl.value;downloaded.save_as(str(OUT/f"share-download-{w}.pdf"))
   pdftext=subprocess.run(["pdftotext",str(OUT/f"share-download-{w}.pdf"),"-"],check=True,capture_output=True,text=True).stdout
   assert "Sample Ward" in pdftext and all(line.casefold() in " ".join(pdftext.split()).casefold() for line in ["The Church of","Jesus Christ","of Latter-day Saints"]) and "PRIVATE_NOTE_EXCLUDE" not in pdftext,pdftext
+  # Font metrics are not equal across serif/sans; actual PDF word boxes must not overlap.
+  bbox=subprocess.run(["pdftotext","-bbox",str(OUT/f"share-download-{w}.pdf"),"-"],check=True,capture_output=True,text=True).stdout
+  words=[e for e in ET.fromstring(bbox).iter() if e.tag.endswith("word")]
+  def box_for(word,after=0):return next(e for k,e in enumerate(words) if k>=after and (e.text or "").casefold()==word.casefold())
+  upper=box_for("CHURCH");middle=box_for("JESUS");last=box_for("SAINTS");ward=box_for("Sample")
+  assert float(middle.attrib["yMin"])>=float(upper.attrib["yMax"])+1,(upper.attrib,middle.attrib)
+  assert float(ward.attrib["yMin"])>=float(last.attrib["yMax"])+.5,(last.attrib,ward.attrib)
   p.get_by_role("button",name="Copy link",exact=True).click()
   p.wait_for_function("async()=>((await navigator.clipboard.readText()).includes('#program-v1='))",timeout=30000)
   actual=p.evaluate("navigator.clipboard.readText()");data=json.loads(gzip.decompress(base64.urlsafe_b64decode(actual.split("#program-v1=")[1]+"===")))
