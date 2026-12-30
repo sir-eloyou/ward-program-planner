@@ -1150,6 +1150,10 @@ function HandoutPreview({children:paper,t}){
  </View>;
 }
 
+const ScriptFullscreenReader=require("./script-fullscreen.cjs").createScriptFullscreenReader(React,{
+ View:NativeView,Text:NativeText,Pressable:NativePressable,ScrollView:NativeScrollView,
+ Modal,SafeAreaView:NativeSafeAreaView,ThemeContext,Action,useWindowDimensions
+});
 function PreviewTools({program,save,t,langs,language,setLanguage,paperSize,setPaperSize,half,setHalf,share,print}) {
   const {width,fontScale=1}=usePlannerDimensions();
   const [designOpen,setDesignOpen]=useState(false);
@@ -2500,6 +2504,7 @@ const runtime = {
   Design,
   PreviewTools:props=><TourTarget target="share"><PreviewTools {...props}/></TourTarget>,
   HandoutPreview,
+  ScriptFullscreenReader,
   AttendanceSummary,
   AppearancePanel,
   ProgramBrowser,
