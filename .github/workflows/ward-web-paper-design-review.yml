@@ -35,6 +35,9 @@ jobs:
           curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/18197334135/zip" -o base.zip
           echo "cd458f4c57af5ba180d1b8761ca463e6c2d5dc26eee3466b94c0be7bf1ae0ed0  base.zip" | sha256sum -c
           unzip -q base.zip -d base
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/18195556932/zip" -o base14.zip
+          echo "6634546be1af92d165d3c0164f2398a2415586d6ad5f585739b6644880069db7  base14.zip" | sha256sum -c
+          unzip -q base14.zip -d base14
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/52647747377" --jq '.conclusion' | grep -x success
           curl -fsSL --retry 3 --retry-all-errors https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.15-rn-preview.1/Ward-Planner-v0.2.15.apk -o exact15.apk
           echo '872ff14bcdb06d27213337d23f729082233346e152d86f022e420ee7c2030914  exact15.apk' | sha256sum -c -
@@ -53,8 +56,8 @@ jobs:
             if kind=='mobile':s=s.replace("'totalDownloads':331","'totalDownloads':335")
             (L/'browser-test.py').write_text(s)
             if kind=='banner':
-              p={'base':'ward-refresh-20261230-mobile-preview-16','revision':rev,'sourceMetadata':'apk-download-counter-711449edc670.js'}
-              (L/'base').mkdir();(L/'base/candidate').symlink_to((R/'base/candidate').resolve(),target_is_directory=True)
+              p={'base':'ward-refresh-20261230-paper-banner-14','revision':rev,'sourceMetadata':'apk-download-counter-711449edc670.js'}
+              (L/'base').mkdir();(L/'base/candidate').symlink_to((R/'base14/candidate').resolve(),target_is_directory=True)
             else:
               f=R/'base'/f'test-{kind}/proof'/proof;p=json.loads(f.read_text());p['revision']=rev
             (L/'proof'/proof).write_text(json.dumps(p))
