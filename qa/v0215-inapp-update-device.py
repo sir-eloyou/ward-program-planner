@@ -14,14 +14,21 @@ def visible(n):
   x,y,x2,y2=rect(n);return x>=0 and x2<=W*2 and x2>x+8 and y>=40 and y2>y+8 and y2<=H*2-(40 if (n.get('resource-id') or '').startswith('ward-bottom-') else 72)
  except (ValueError,TypeError):return False
 def find(caption,tag,partial=False,edit=False,scrollable=True):
- for attempt in range(16):
+ for attempt in range(24):
   path=capture('upgrade-'+tag+'-'+str(attempt));t=hierarchy(path)
   hits=[]
   for n in t.iter('node'):
    if not visible(n) or (edit and n.get('class')!='android.widget.EditText'):continue
    if any((caption.casefold() in (n.get(k) or '').casefold() if partial else caption.casefold()==(n.get(k) or '').casefold().strip()) for k in ('text','content-desc','hint')):hits.append(n)
   if hits:return next((n for n in hits if n.get('clickable')=='true'),hits[0])
-  if scrollable:scroll()
+  if scrollable:
+   forward=attempt<12
+   sc=next((n for n in t.iter('node') if n.get('class')=='android.widget.ScrollView' and n.get('scrollable')=='true' and rect(n)[2]-rect(n)[0]>=W),None)
+   if sc is not None:
+    x,y,x2,y2=rect(sc);cx=x+22;start=y2-80;end=y+80
+    if not forward:start,end=end,start
+    sh('input','swipe',str(cx),str(start),str(cx),str(end),'500')
+   else:scroll(forward)
   else:time.sleep(.5)
  raise AssertionError('Missing actual '+caption+' at '+tag)
 def tapv(caption,tag,**kw):click_box(rect(find(caption,tag,**kw)));time.sleep(.55)
@@ -230,7 +237,7 @@ print(('PASS actual in-app native verified and Android system installed ' if act
 # (the independently signed future APK is QA-only, never installed/published).
 route('Settings');find('Update Center','new-center');capture('v0215-center-ready-current-version')
 if W>=700:
- tapv('Dark','theme-dark');route('Settings');find('Update Center','dark-center');capture('v0215-center-dark-current-version')
+ top();tapv('Dark','theme-dark');route('Settings');find('Update Center','dark-center');capture('v0215-center-dark-current-version')
 future_center_proven=False
 try:
  fixture_mode('network16')
@@ -274,7 +281,7 @@ try:
  if re.search(r'(?:mInputShown|mShowRequested)=true',sh('dumpsys','input_method')):sh('input','keyevent','4');time.sleep(.6)
 except AssertionError:
  print('Hymn selection fixture requires refinement',flush=True);raise
-tapv('Preview','preview-retained');tapv('Handout','show-handout');tapv('Fullscreen handout','explicit-fullscreen');find('Zoom in','zoom-control',scrollable=False)
+top();tapv('Preview','preview-retained');tapv('Handout','show-handout');tapv('Fullscreen handout','explicit-fullscreen');find('Zoom in','zoom-control',scrollable=False)
 capture('v0215-handout-fullscreen-fit')
 tapv('Zoom in','zoom-one',scrollable=False);capture('v0215-handout-fullscreen-zoom')
 tapv('Fit','fit-again',scrollable=False);capture('v0215-handout-fullscreen-reset')
