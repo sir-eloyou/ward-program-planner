@@ -14,3 +14,8 @@ const ridge=fs.readFileSync("valley-ridge.webp");
 assert.equal(crypto.createHash("sha256").update(ridge).digest("hex"),"91c09e6b2ea1988732261e191cab2bc96290736d77b023078231248eb1582535","Approved complete canopy derivative changed");
 assert.equal(ridge.length,265682);
 console.log("Verified painted ridge transparent full-width artwork",ridge.length,"bytes");
+
+// Embed the exact bundled open-source paper typography into native print HTML.
+const paperFonts={WardLora:"lora.ttf",WardSans:"source-sans-regular.ttf",WardSemi:"source-sans-semibold.ttf",WardBold:"source-sans-bold.ttf"};
+const printFonts=Object.fromEntries(Object.entries(paperFonts).map(([family,file])=>{const data=fs.readFileSync(file);assert(data.length>1000);return [family,data.toString("base64")]}));
+fs.writeFileSync("print-fonts.js","// Generated from the four bundled open-source fonts.\nmodule.exports = "+JSON.stringify(printFonts)+";\n");

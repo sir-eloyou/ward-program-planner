@@ -1442,7 +1442,7 @@ module.exports = function planner(runtime) {
         ).map(b),
         archived: !1,
         combineTalks: !0,
-        paperStyle: runtime.newPaperStyle ? runtime.newPaperStyle() : {frame:7,mark:1,header:1,columns:0},
+        paperStyle: runtime.newPaperStyle ? runtime.newPaperStyle() : {frame:7,mark:1,header:1,columns:0,typography:0},
       };
     }
     var C = (e) => [2, 5, 10].includes(e),

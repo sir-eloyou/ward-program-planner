@@ -19,16 +19,18 @@ const marks = [
   "No symbol",
   "Chapel outline", "Candle", "Wheat sprig", "Music note", "Peace dove",
 ];
-const headers=["Original layout","Reverent Classic","Modern Ward","Quiet Editorial"];
+const headers=["Original layout","Reverent Classic","Modern Ward","Quiet Editorial","Compact Program","Program First"];
+const typographyOptions=["Classic Serif","Modern Sans","Editorial"];
 const columnOptions=["Auto","One column","Two columns"];
-const newPaperStyle=()=>({frame:7,mark:1,header:1,columns:0});
+const newPaperStyle=()=>({frame:7,mark:1,header:1,columns:0,typography:0});
 const churchName="The Church of Jesus Christ of Latter-day Saints";
+const churchLines=type=>type===2?["The Church of","Jesus Christ","of Latter-day Saints"]:["THE CHURCH OF","JESUS CHRIST","OF LATTER-DAY SAINTS"];
 function choice(i, set, fallback=0) {
   return Number.isInteger(i) && i >= 0 && i < set.length ? i : fallback;
 }
 function styleOf(program = {}) {
   const p = program.paperStyle || {};
-  return { frame: choice(p.frame, frames), mark: choice(p.mark, marks),header:choice(p.header,headers),columns:choice(p.columns,columnOptions,1) };
+  return { frame: choice(p.frame, frames), mark: choice(p.mark, marks),header:choice(p.header,headers),columns:choice(p.columns,columnOptions,1),typography:choice(p.typography,typographyOptions) };
 }
 function svg(size, content) {
   // react-native-svg has inconsistent inherited paint on some Android closed
@@ -162,4 +164,4 @@ function splitRows(rows,weight=rowWeight){
  for(let i=1;i<rows.length;i++){running+=weight(rows[i-1]);let diff=Math.abs(target-running);if(diff<delta){delta=diff;best=i;}}
  return [rows.slice(0,best),rows.slice(best)];
 }
-module.exports={frames,marks,headers,columnOptions,churchName,newPaperStyle,styleOf,corners,logos,rowWeight,useTwoColumns,splitRows};
+module.exports={frames,marks,headers,columnOptions,typographyOptions,churchName,churchLines,newPaperStyle,styleOf,corners,logos,rowWeight,useTwoColumns,splitRows};

@@ -72,7 +72,7 @@ top();tap("Preview","preview")
 tap("Program design","open-design")
 t=seek("Reverent Classic","default-header",True);assert find(t,"Reverent Classic",True) is not None
 snap("paper-header-picker")
-tap("Modern Ward","modern-header")
+tap("Compact Program","compact-header");top();tap("Type","type-tab");snap("paper-typography-picker");tap("Modern Sans","choose-modern-sans");top();tap("Header","header-tab-new");tap("Program First","program-first-header");top();tap("Type","type-tab-second");tap("Editorial","choose-editorial");top();tap("Header","header-tab-classic");tap("Modern Ward","modern-header");top();tap("Type","type-tab-final");tap("Classic Serif","restore-classic-serif");top()
 tap("Border","border-tab");snap("paper-border-picker")
 tap("Chapel arch","select-border");top();tap("Icon","icon-tab");snap("paper-icon-picker")
 tap("Chapel outline","select-icon");top();tap("Columns","columns-tab");snap("paper-columns-picker")

@@ -126,7 +126,7 @@ tap("Preview");
 tap("Program design");
 tap("Border");tap("Olive branch");
 tap("Icon");tap("Lily");
-assert.deepEqual(JSON.parse(saved).list[0].paperStyle, { frame: 4, mark: 4,header:1,columns:0 });
+assert.deepEqual(JSON.parse(saved).list[0].paperStyle, { frame: 4, mark: 4,header:1,columns:0,typography:0 });
 tap("Share");
 tap("Conductor’s script");
 tap("Close");

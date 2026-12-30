@@ -128,7 +128,7 @@ function field(label) {
   await act(async()=>field("Not recorded").props.onChangeText(value));
   await press("Preview");await press("Program design");
   await press("Border");await press(frames[i]);await press("Icon");await press(marks[i]);
-  assert.deepEqual(JSON.parse(saved).list[0].paperStyle,{frame:i,mark:i,header:1,columns:0});
+  assert.deepEqual(JSON.parse(saved).list[0].paperStyle,{frame:i,mark:i,header:1,columns:0,typography:0});
   await press("Print / PDF");
   assert.ok(captured.length, "Print adapter didn't deliver HTML");
   let opts=captured.pop();
@@ -145,6 +145,14 @@ function field(label) {
   rows.push({variant:i,value,frame:frames[i],mark:marks[i]});
   await press("Close");await press("Back");
  }
+ const design=require("./design");await press("Preview");await press("Program design");
+ for(let header=1;header<6;header++)for(let typography=0;typography<3;typography++){
+  await press("Header");await press(design.headers[header]);await press("Type");await press(design.typographyOptions[typography]);
+  assert.equal(JSON.parse(saved).list[0].paperStyle.header,header);assert.equal(JSON.parse(saved).list[0].paperStyle.typography,typography);
+  await press("Print / PDF");const o=captured.pop();assert(o.html.includes('paper-head-'+header+' paper-type-'+typography));assert(o.html.includes('aria-label="The Church of Jesus Christ of Latter-day Saints"'));assert(o.html.includes("font-family:WardLora"));for(const line of design.churchLines(typography))assert(o.html.includes(line));
+  fs.writeFileSync(output+`/header-${header}-type-${typography}.html`,o.html);
+ }
+ await press("Back");
  await press("Program language · Use app defaults");await press("Bikol (Bicolano)");
  await press("Preview");await press("Print / PDF");
  let bikol=captured.pop();assert.ok(bikol.html.includes("Pagtipon para sa Sakramento")&&bikol.html.includes("Bikol wording draft"));

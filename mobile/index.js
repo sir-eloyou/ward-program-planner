@@ -1936,7 +1936,7 @@ const jsx = (type, props = {}, key) => {
     return React.createElement(Host, { ...rest, key, tag: type });
   return React.createElement(type, { ...rest, key });
 };
-const { frames, marks, headers, columnOptions, churchName, newPaperStyle, styleOf, corners, logos, useTwoColumns, splitRows, rowWeight } = require("./design");
+const { frames, marks, headers, columnOptions, typographyOptions, churchName, churchLines, newPaperStyle, styleOf, corners, logos, useTwoColumns, splitRows, rowWeight } = require("./design");
 function SymbolMark({ program }) {
   const { mark } = styleOf(program),night=useContext(Night);
   if (mark === 6) return null;
@@ -2090,29 +2090,27 @@ function Prompter({ blocks, pos, move, t, size, roles, exit }) {
   );
 }
 function ProgramPaperHeader({program,info}){
- const {header}=styleOf(program),{ward="",stake="",title="",details="",attendance="",notice=""}=info||{};
- const compact=header===2,editorial=header===3,center=!compact;
- const line={height:1,backgroundColor:"#b58a46",alignSelf:center?"center":"stretch",width:center?"24%":"100%",marginVertical:7};
- const titleStyle={...heading,color:navy,fontSize:compact?24:25,textAlign:center?"center":"left",lineHeight:32};
- const church=<Text style={[base,{fontSize:14,fontFamily:"SourceBold",color:navy,textAlign:center?"center":"left"}]}>{churchName}</Text>;
- const unit=<View style={{gap:3,minWidth:0,flexShrink:1}}>
-  {!!ward&&<Text style={titleStyle}>{ward}</Text>}
-  {!!stake&&<Text style={[base,{fontSize:14,color:"#52697a",textAlign:center?"center":"left"}]}>{stake}</Text>}
- </View>;
+ const {header,typography}=styleOf(program),{ward="",stake="",title="",details="",attendance="",notice=""}=info||{};
+ const {width,fontScale=1}=usePlannerDimensions(),wide=width>=680&&fontScale<=1.25,modern=header===2,editorial=header===3,compact=header===4,first=header===5;
+ const horizontal=modern&&width>=340&&fontScale<=1.25,center=!(modern&&horizontal);
+ const titleFamily=typography===1?"SourceBold":"Lora",outerFamily=typography===2?"Lora":typography===0?"SourceSemibold":"Source";
+ const titleText=(value,size,align="center")=><Text style={[heading,{fontFamily:titleFamily,color:navy,fontSize:size,lineHeight:Math.round(size*1.3),textAlign:align}]}>{value}</Text>;
+ const minor=(value,align="center",size=14)=>!!value&&<Text style={[base,{fontSize:size,lineHeight:Math.round(size*1.4),color:"#52697a",textAlign:align}]}>{value}</Text>;
+ const rule=(small=false)=><View style={{height:1,backgroundColor:"#b58a46",alignSelf:small?"center":"stretch",width:small?"24%":"100%",marginVertical:5}}/>;
+ const church=(align="center",small=false)=><View accessible accessibilityLabel={churchName} testID="ward-paper-church-name" style={{gap:2,minWidth:0}}>
+ {churchLines(typography).map((line,j)=><Text key={j} style={[base,{fontFamily:j===1?titleFamily:outerFamily,fontSize:j===1?(small?21:26):(small?11:13),lineHeight:j===1?(small?28:34):(small?16:18),color:navy,textAlign:align}]}>{line}</Text>)}</View>;
+ const unit=(align="center")=><View style={{gap:3,minWidth:0,flexShrink:1}}>{!!ward&&titleText(ward,compact?22:25,align)}{minor(stake,align)}</View>;
+ const meta=(align="center",big=false)=><View style={{gap:3,minWidth:0}}>{titleText(title,big?27:modern?23:21,align)}{minor(details,align)}{!!attendance&&<Text style={[base,{fontSize:14,textAlign:align,fontFamily:"SourceSemibold",color:navy}]}>{attendance}</Text>}{minor(notice,align,12)}</View>;
+ const identity=(align="center",side=false)=><View style={{flexDirection:side?"row":"column",alignItems:side?"center":"stretch",gap:side?12:6,minWidth:0}}>
+  {side?<><SymbolMark program={program}/><View style={{flex:1,minWidth:0,gap:6}}>{church(align,true)}{unit(align)}</View></>:<>{church(align,compact||first)}<SymbolMark program={program}/>{unit(align)}</>}</View>;
  return <View testID="ward-paper-header" style={{gap:8,minWidth:0}}>
-  {compact?<View style={{flexDirection:"row",alignItems:"center",gap:14,minWidth:0}}><SymbolMark program={program}/><View style={{flex:1,minWidth:0,gap:6}}>{church}{unit}</View></View>:<>
-    {!editorial&&<SymbolMark program={program}/>}
-    {church}
-    {!editorial&&<View style={line}/>}
-    {unit}
-    {editorial&&<SymbolMark program={program}/>}
-  </>}
-  {compact&&<View style={line}/>}
-  <Text style={[heading,{color:navy,fontSize:compact?23:21,textAlign:center?"center":"left"}]}>{title}</Text>
-  {!!details&&<Text style={[base,{fontSize:14,color:"#52697a",lineHeight:19,textAlign:center?"center":"left"}]}>{details}</Text>}
-  {!!attendance&&<Text style={[base,{fontSize:14,textAlign:center?"center":"left",fontFamily:"SourceSemibold",color:navy}]}>{attendance}</Text>}
-  {!!notice&&<Text style={[base,{fontSize:12,color:"#52697a",textAlign:center?"center":"left"}]}>{notice}</Text>}
-  <View style={{height:1,backgroundColor:"#d7c399",marginVertical:6}}/>
+ {modern?<>{identity(center?"center":"left",horizontal)}{rule()}{meta(center?"center":"left")}</>:
+ compact?wide?<View style={{flexDirection:"row",alignItems:"center",gap:13,minWidth:0}}><View style={{flex:1.13,minWidth:0}}>{identity("left",true)}</View><View style={{flex:1,minWidth:0,borderLeftWidth:1,borderColor:"#b58a46",paddingLeft:12}}>{meta("right")}</View></View>:<>{identity()}{rule()}{meta()}</>:
+ first?<>{meta("center",true)}{rule()}{wide?<View style={{flexDirection:"row",alignItems:"center",gap:14,minWidth:0}}><View style={{flex:1,minWidth:0}}>{church("left",true)}</View><SymbolMark program={program}/><View style={{flex:1,minWidth:0}}>{unit("left")}</View></View>:identity()}</>:
+ <>{!editorial&&<SymbolMark program={program}/>}
+ {church()}{!editorial&&rule(true)}{unit()}{editorial&&<SymbolMark program={program}/>}
+ {meta()}</>}
+ <View style={{height:1,backgroundColor:"#d7c399",marginVertical:6}}/>
  </View>;
 }
 function PaperColumns({program,rows,textOfRow,renderRow,info}){
@@ -2180,13 +2178,14 @@ function Paper({ children, program, modern=false }) {
 function Design({ program, save, t, expanded, hideTrigger=false }) {
  const [open,set]=useState(false),[tab,selectTab]=useState("header"),[,refresh]=useState(0);
  const {width,fontScale=1}=usePlannerDimensions(),night=useContext(Night);
- const cats=[["header","Header"],["frame","Border"],["mark","Icon"],["columns","Columns"]];
- const options=({header:headers,frame:frames,mark:marks,columns:columnOptions})[tab],style=styleOf(program);
+ const cats=[["header","Header"],["frame","Border"],["mark","Icon"],["columns","Columns"],["typography","Type"]];
+ const options=({header:headers,frame:frames,mark:marks,columns:columnOptions,typography:typographyOptions})[tab],style=styleOf(program);
  const count=width>=680&&fontScale<=1.25?4:width>=340&&fontScale<=1.3?3:2;
  const rows=[];for(let i=0;i<options.length;i+=count)rows.push(options.slice(i,i+count));
  const select=i=>{program.paperStyle={...styleOf(program),[tab]:i};refresh(x=>x+1);save()};
  const thumb=i=>{
-  if(tab==="header")return <View style={{width:44,height:46,borderColor:navy,borderWidth:1,backgroundColor:"white",padding:4,gap:3,alignItems:i===2?"flex-start":"center",justifyContent:"center"}}>{[26,17,30,21].map((w,j)=><View key={j} style={{width:w,height:j===1?3:1,backgroundColor:j===1?navy:"#b58a46"}}/>)}</View>;
+  if(tab==="typography")return <NativeText style={{fontFamily:i===1?"SourceBold":"Lora",fontSize:30,lineHeight:42,color:navy}}>{i===2?"Ag":"Aa"}</NativeText>;
+  if(tab==="header")return <View style={{width:44,height:46,borderColor:navy,borderWidth:1,backgroundColor:"white",padding:4,gap:3,alignItems:[2,4].includes(i)?"flex-start":"center",justifyContent:"center"}}>{(i===5?[32,17,24,20]:i===4?[17,30,20,27]:[26,17,30,21]).map((w,j)=><View key={j} style={{width:w,height:j===(i===5?0:1)?3:1,backgroundColor:j===1?navy:"#b58a46"}}/>)}</View>;
   if(tab==="columns")return <View style={{width:44,height:46,borderColor:navy,borderWidth:1,backgroundColor:"white",padding:4,gap:3,flexDirection:"row",justifyContent:"center"}}>{Array.from({length:i===2?2:1},(_,k)=><View key={k} style={{flex:1,gap:4,justifyContent:"center"}}>{[1,2,3,4].map(j=><View key={j} style={{height:1,backgroundColor:navy}}/>)}</View>)}</View>;
   const a=tab==="mark"?logos[i]:(i?corners[i]:original),isMark=tab==="mark";
   return <View style={{width:42,height:48,alignItems:"center",justifyContent:"center",backgroundColor:"white",borderWidth:isMark?0:1,borderColor:navy,borderLeftWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1,borderRightWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1}}>
@@ -2199,14 +2198,15 @@ function Design({ program, save, t, expanded, hideTrigger=false }) {
   {(expanded??open)&&<>
    <View style={{flexDirection:"row",alignItems:"center",gap:10,padding:8,backgroundColor:night?"#274054":"#e7eff2",borderRadius:8}}>
     <View style={{width:70,height:85,padding:7,backgroundColor:"white",borderColor:"#b58a46",borderWidth:1,alignItems:"center",justifyContent:"center",gap:4}}>{style.mark===0?<Image source={require("./church-symbol.png")} resizeMode="contain" style={{width:34,height:48}}/>:style.mark===6?null:<SvgXml xml={logos[style.mark]} width={34} height={34}/>}<View style={{width:39,height:2,backgroundColor:"#294e63"}}/><View style={{width:44,height:1,backgroundColor:"#b58a46"}}/><View style={{width:42,height:1,backgroundColor:"#b58a46"}}/></View>
-    <View style={{flex:1,minWidth:0,gap:3}}><Text style={[base,{fontFamily:"SourceBold"}]}>{t("Live preview|Live na preview|Live nga preview")}</Text><Text style={base}>{headers[style.header]}</Text><Text style={[base,{fontSize:13,lineHeight:18}]}>{frames[style.frame]} · {marks[style.mark]} · {columnOptions[style.columns]}</Text><Text style={[base,{fontSize:12}]}>{t("Changes appear on the paper below.|Makikita sa papel sa ibaba.|Makita sa papel sa ubos.")}</Text></View>
+    <View style={{flex:1,minWidth:0,gap:3}}><Text style={[base,{fontFamily:"SourceBold"}]}>{t("Live preview|Live na preview|Live nga preview")}</Text><Text style={base}>{headers[style.header]}</Text><Text style={[base,{fontSize:13,lineHeight:18}]}>{frames[style.frame]} · {marks[style.mark]} · {columnOptions[style.columns]} · {typographyOptions[style.typography]}</Text><Text style={[base,{fontSize:12}]}>{t("Changes appear on the paper below.|Makikita sa papel sa ibaba.|Makita sa papel sa ubos.")}</Text></View>
    </View>
-   <View style={{flexDirection:"row",flexWrap:fontScale>1.3?"wrap":"nowrap",gap:4}}>{cats.map(([key,label])=><Pressable key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected:tab===key}} onPress={()=>selectTab(key)} style={{flex:1,minWidth:fontScale>1.3?100:0,minHeight:46,borderRadius:7,backgroundColor:tab===key?blue:"white",borderWidth:1,borderColor:border,justifyContent:"center",paddingHorizontal:3}}><Text style={[base,{fontSize:14,color:tab===key?"white":ink,fontFamily:"SourceSemibold",textAlign:"center"}]}>{label}</Text></Pressable>)}</View>
+   <View style={{flexDirection:"row",flexWrap:width<680||fontScale>1.3?"wrap":"nowrap",gap:4}}>{cats.map(([key,label])=><Pressable key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected:tab===key}} onPress={()=>selectTab(key)} style={{flex:1,flexBasis:width<680||fontScale>1.3?"30%":"auto",minWidth:fontScale>1.3?85:0,minHeight:46,borderRadius:7,backgroundColor:tab===key?blue:"white",borderWidth:1,borderColor:border,justifyContent:"center",paddingHorizontal:3}}><Text style={[base,{fontSize:14,color:tab===key?"white":ink,fontFamily:"SourceSemibold",textAlign:"center"}]}>{label}</Text></Pressable>)}</View>
    <Text style={[base,{fontSize:14,fontFamily:"SourceBold"}]}>{options[style[tab]]} · {options.length} options</Text>
    <View style={{gap:5}}>{rows.map((r,ri)=><View key={ri} style={{flexDirection:"row",gap:5}}>{Array.from({length:count},(_,ci)=>{
     const option=ri*count+ci,label=r[ci],active=style[tab]===option;
     return label?<Pressable key={ci} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{selected:active}} onPress={()=>select(option)} style={{flex:1,minWidth:0,minHeight:fontScale>1.25?104:88,borderRadius:8,borderWidth:active?2:1,borderColor:active?"#286d74":border,backgroundColor:active?"#e0ede8":"white",padding:5,alignItems:"center",justifyContent:"center",gap:4}}>{thumb(option)}<NativeText style={{fontFamily:"SourceSemibold",fontSize:13,lineHeight:16,textAlign:"center",color:navy,flexShrink:1}}>{label}</NativeText>{active&&<NativeText style={{color:"#286d74",fontSize:11}}>Selected</NativeText>}</Pressable>:<View key={ci} style={{flex:1,minWidth:0}}/>;
    })}</View>)}</View>
+   {tab==="typography"&&style.header===0&&<Text style={[base,{fontSize:13,lineHeight:19}]}>{t("Original layout keeps its original typography. Select a modern layout to use these styles.|Nananatili ang orihinal na tipo ng teksto sa dating layout.|Ang orihinal nga layout magpabilin sa unang tipo sa teksto.")}</Text>}
    {tab==="columns"&&<Text style={[base,{fontSize:13,lineHeight:19}]}>{t("Auto uses two columns for longer agendas. Half-page and conductor scripts stay in one column for readability.|Awtomatikong dalawang kolum para sa mahahabang agenda. Isang kolum para sa kalahating pahina at iskrip.|Duha ka kolum alang sa taas nga agenda. Usa ka kolum alang sa katunga sa panid ug iskrip.")}</Text>}
   </>}
  </View>;
@@ -2255,11 +2255,13 @@ function markup(node) {
 }
 function paperHeaderHtml(info,style,markHtml){
  const ward=esc(info.ward),stake=esc(info.stake),title=esc(info.title),details=esc(info.details),notice=esc(info.notice),attendance=esc(info.attendance);
- const church='<div class="paper-church">'+esc(churchName)+'</div>';
- const unit=(ward?'<div class="paper-unit">'+ward+'</div>':'')+(stake?'<div class="paper-stake">'+stake+'</div>':'');
- const meta='<h2 class="paper-title">'+title+'</h2><div class="paper-meta">'+details+'</div>'+ (attendance?'<div class="paper-meta">'+attendance+'</div>':'')+(notice?'<div class="paper-meta">'+notice+'</div>':'');
+ const church='<div class="paper-church" aria-label="'+esc(churchName)+'">'+churchLines(style.typography).map((line,k)=>'<span class="paper-church-line line-'+(k+1)+'">'+esc(line)+'</span>').join('')+'</div>';
+ const unit='<div class="paper-unit-block">'+(ward?'<div class="paper-unit">'+ward+'</div>':'')+(stake?'<div class="paper-stake">'+stake+'</div>':'')+'</div>';
+ const meta='<div class="paper-meta-block"><h2 class="paper-title">'+title+'</h2><div class="paper-meta">'+details+'</div>'+ (attendance?'<div class="paper-meta">'+attendance+'</div>':'')+(notice?'<div class="paper-meta">'+notice+'</div>':'')+'</div>';
  if(!style.header)return '<header class="paper-head paper-head-0">'+markHtml+'<div class="paper-stake">'+[ward,stake].filter(Boolean).join(' ')+'</div>'+meta+'</header>';
- return '<header class="paper-head paper-head-'+style.header+'">'+(style.header===2?'<div class="paper-head-horizontal">'+markHtml+'<div>'+church+unit+'</div></div>'+meta:style.header===3?church+unit+markHtml+meta:markHtml+church+'<hr>'+unit+meta)+'</header>';
+ const identity='<div class="paper-head-horizontal">'+markHtml+'<div>'+church+unit+'</div></div>';
+ const body=style.header===2?identity+meta:style.header===3?church+unit+markHtml+meta:style.header===4?'<div class="paper-head-split">'+identity+meta+'</div>':style.header===5?meta+'<hr><div class="paper-head-first">'+church+markHtml+unit+'</div>':markHtml+church+'<hr>'+unit+meta;
+ return '<header class="paper-head paper-head-'+style.header+' paper-type-'+style.typography+'">'+body+'</header>';
 }
 function modernPrintContents(info,style,markHtml,rows,half){
  const values=rows.map(x=>x.text),two=useTwoColumns(style,values,{...info,half});
@@ -2269,7 +2271,7 @@ function modernPrintContents(info,style,markHtml,rows,half){
 async function printable(content, size = "A4", half = false, program,modernData) {
   // Bundled Android drawables are not file URIs. This module is generated
   // from the exact approved PNG during build and is available offline.
-  const img = require("./print-logo");
+  const img = require("./print-logo"), printFonts=require("./print-fonts");
   const style=styleOf(program),{frame,mark}=style,corner=frame?corners[frame]:original;
   const pieces = corner
     ? [0, 1, 2, 3]
@@ -2309,11 +2311,12 @@ async function printable(content, size = "A4", half = false, program,modernData)
     pieces +
     (useModern?modernContent:"<center>"+markHtml+"</center>"+content) +
     "</article>";
+  const fontCss=Object.entries(printFonts).map(([name,bytes])=>'@font-face{font-family:'+name+';src:url(data:font/ttf;base64,'+bytes+') format(\"truetype\")}').join('');
   const html =
-    '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:' +
+    '<!doctype html><html><head><meta charset="utf-8"><style>'+fontCss+'@page{size:' +
     size +
     (half ? " landscape" : " portrait") +
-    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{font:bold 11pt Arial,sans-serif;color:#173651;line-height:1.3}.paper-unit{font-size:19pt;font-weight:bold;line-height:1.3}.paper-stake,.paper-meta{font:10pt Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font-size:16pt;margin:8px 0}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}</style></head><body>" +
+    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:WardSans,Arial,sans-serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{color:#173651;line-height:1.3;min-width:0}.paper-church-line{display:block;font:10.5pt WardSemi,Arial,sans-serif}.paper-church-line.line-2{font:20pt WardLora,Georgia,serif}.paper-type-1 .paper-church-line{font-family:WardSans,Arial,sans-serif}.paper-type-1 .line-2{font-family:WardBold,Arial,sans-serif}.paper-type-2 .paper-church-line{font-family:WardLora,Georgia,serif}.paper-unit{font:19pt WardLora,Georgia,serif;line-height:1.3}.paper-stake,.paper-meta{font:10pt WardSans,Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font:16pt WardLora,Georgia,serif;margin:8px 0}.paper-type-1 .paper-title,.paper-type-1 .paper-unit{font-family:WardBold,Arial,sans-serif}.paper-head-split,.paper-head-first{display:flex;align-items:center;gap:12px}.paper-head-split>.paper-head-horizontal,.paper-head-split>.paper-meta-block,.paper-head-first>.paper-church,.paper-head-first>.paper-unit-block{flex:1;min-width:0}.paper-head-split>.paper-meta-block{text-align:right;border-left:1px solid #b58a46;padding-left:10px}.paper-head-4 .paper-church,.paper-head-4 .paper-unit-block,.paper-head-5 .paper-church,.paper-head-5 .paper-unit-block{text-align:left}.paper-head-4 .line-2,.paper-head-5 .line-2{font-size:15pt}.paper-head-5 .paper-title{font-size:22pt}.paper-head-5 hr{width:100%}body.paper-half .paper-head-split,body.paper-half .paper-head-first{display:block;text-align:center}body.paper-half .paper-head-split>.paper-meta-block{border-left:0;padding-left:0;text-align:center}body.paper-half .paper-head-4 .paper-church,body.paper-half .paper-head-4 .paper-unit-block,body.paper-half .paper-head-5 .paper-church,body.paper-half .paper-head-5 .paper-unit-block{text-align:center}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}</style></head><body class='" + (half ? "paper-half" : "") + "'>" +
     copy +
     (half ? copy : "") +
     "</body></html>";
