@@ -32,6 +32,9 @@ with sync_playwright() as pw:
   ctx.route("**/*",intercept)
   return ctx,requests
  def settings(page):
+  page.locator("#root").wait_for()
+  advisory=page.get_by_role("button",name="Got it",exact=True)
+  if advisory.count() and advisory.is_visible(): advisory.click()
   s=page.locator("#root .panel.settings")
   if s.count() and s.first.is_visible(): return
   options=page.get_by_role("button",name=re.compile(r"^Settings$",re.I))
