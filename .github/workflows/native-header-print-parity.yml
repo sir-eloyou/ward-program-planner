@@ -1,0 +1,48 @@
+name: Ward Planner exact .19 native print parity matching device fixture only
+on:
+  push:
+    branches: [qa/native-header-print-parity-v0219]
+    paths: ['qa/native-header-print-parity/**','.github/workflows/native-header-print-parity.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: 1
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Actual exact .19 source and art; only synthetic QA fixture changed
+        run: |
+          cp assets/{valley.webp,church-symbol.png} mobile/
+          git fetch --depth=1 origin e57e64f131d0f9b980ef9f54c483ff9eea296bd6
+          git archive FETCH_HEAD assets/fonts assets/Lucide-LICENSE.txt | tar -x -C mobile --strip-components=1
+          cp mobile/fonts/*.ttf mobile/
+          python -m pip install --disable-pip-version-check 'fonttools==4.61.1' playwright
+          (cd mobile && python font_instances.py)
+          sudo apt-get update -qq && sudo apt-get install -y librsvg2-bin poppler-utils
+          rsvg-convert -w 1024 -h 1024 assets/icon.svg -o mobile/launcher.png
+          python qa/native-header-print-parity/prepare.py
+      - name: Actual React Native preview tree and Expo Print HTML (no APK rebuild)
+        working-directory: mobile
+        run: |
+          npm ci --legacy-peer-deps --include=dev --no-audit
+          node prepare-assets.cjs
+          PDF_CAPTURE_DIR=/tmp/ward-native-parity-print NODE_ENV=test node pdf-proof.cjs
+      - name: Actual rendered print PDF and top-level header geometry
+        run: python qa/native-header-print-parity/render.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-v0219-native-matching-print-proof
+          path: native-parity-pdf/
+          if-no-files-found: error
