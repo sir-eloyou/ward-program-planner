@@ -14,7 +14,7 @@ act(()=>{tree=create(render());});
 act(()=>host("View","ward-compact-programs").props.onLayout({nativeEvent:{layout:{width:358}}}));
 assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-compact-program-list").length,6);
 assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-program-view-segment").length,1);for(const [v,label] of [["list","List"],["grid","Grid"],["calendar","Calendar"]]){const seg=host("Pressable","ward-program-view-"+v);assert.equal(seg.props.accessibilityLabel,label);assert.equal(seg.findAllByType("Text").length,0,"icon-only segment must retain a spoken label");}assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-program-filter-segment").length,1);
-const oneBar=host("View","ward-program-one-bar");assert.equal(oneBar.props.style.flexDirection,"row");assert.equal(oneBar.props.style.flexWrap,"nowrap");assert.ok(oneBar.findAllByType("View").some(n=>n.props.testID==="ward-program-view-segment"));assert.ok(oneBar.findAllByType("View").some(n=>n.props.testID==="ward-program-filter-segment"));
+const oneBar=host("View","ward-program-one-bar");assert.equal(oneBar.props.style.flexDirection,"column");assert.ok(oneBar.findAllByType("View").some(n=>n.props.testID==="ward-program-view-segment"));assert.ok(oneBar.findAllByType("View").some(n=>n.props.testID==="ward-program-filter-segment"));
 assert.deepEqual(tree.root.findAllByType("Text").filter(x=>x.props.testID==="ward-program-attendance-count").slice(0,3).map(x=>x.props.children),["7","0","—"]);
 assert.equal(host("View","ward-compact-date-badge").props.style.backgroundColor,"#fff0d4");assert.equal(host("Text","ward-compact-date-day").props.style[0].fontFamily,"Lora");assert.ok(host("Text","ward-compact-date-day").props.style[1].lineHeight>host("Text","ward-compact-date-day").props.style[1].fontSize);assert.equal(host("Pressable","ward-program-menu").props.style({pressed:false}).minHeight,48);
 press("ward-program-filter-1");assert.ok(str().includes("0 programs"));press("ward-program-filter-2");assert.ok(str().includes("0 programs"));press("ward-program-filter-0");assert.ok(str().includes("24 programs"));
@@ -28,8 +28,19 @@ act(()=>tree.root.findAllByType("Pressable").find(x=>x.props.accessibilityLabel=
 press("ward-program-open");assert.equal(opened,"0");
 viewport={width:390,height:844,fontScale:1.3};act(()=>tree.update(render()));assert.equal(tree.root.findAllByType("View").filter(x=>x.props.testID==="ward-compact-program-list").length,6);assert.ok(str().includes("List layout for larger text"));
 act(()=>host("View","ward-compact-programs").props.onLayout({nativeEvent:{layout:{width:288}}}));assert.ok(host("Pressable","ward-program-filter-dropdown"));press("ward-program-filter-dropdown");assert.ok(host("View","ward-program-status-sheet"));assert.equal(host("ScrollView","ward-program-sheet-scroll").props.contentContainerStyle.gap,10);assert.equal(host("Pressable","ward-program-filter-0").props.accessibilityState.selected,true);assert.equal(host("Pressable","ward-program-filter-0").props.style({pressed:false}).backgroundColor,"#195176");assert.ok(host("Pressable","ward-program-sheet-close"));press("ward-program-filter-1");assert.ok(str().includes("0 programs"));press("ward-program-filter-dropdown");press("ward-program-filter-0");assert.ok(str().includes("24 programs"));
-// Wide tablet status segments fill the available row with equal widths; narrow phones retain dropdown/weighted selection.
-for(const w of [288,358,568,768]){viewport={width:w+32,height:900,fontScale:1};act(()=>tree.update(render()));act(()=>host("View","ward-compact-programs").props.onLayout({nativeEvent:{layout:{width:w}}}));assert.equal(host("View","ward-program-filter-segment").props.style.flex,1);if(w<342){assert.ok(host("Pressable","ward-program-filter-dropdown"));continue;}for(let i=0;i<3;i++){const p=host("Pressable","ward-program-filter-"+i);assert.ok(p);const st=p.props.style({pressed:false});assert.equal(st.flex,w>=500?1:[1.2,.75,1.05][i]);assert.equal(p.props.accessibilityState.selected,i===selectedFilter);}} 
+// Status width is bounded and never expanded; narrow phone uses a second row,
+ // ample tablet width aligns both groups. Tiny/large-text fallback remains usable.
+for(const w of [288,358,568,640,768,1000,1400]){
+ viewport={width:w+32,height:900,fontScale:1};act(()=>tree.update(render()));act(()=>host("View","ward-compact-programs").props.onLayout({nativeEvent:{layout:{width:w}}}));
+ const bar=host("View","ward-program-one-bar"), group=host("View","ward-program-filter-segment");
+ assert.equal(group.props.style.flexGrow,0);assert.equal(group.props.style.flexShrink,0);
+ assert.equal(group.props.style.width,Math.min(w,294));
+ assert.equal(bar.props.style.flexDirection,w>=566?"row":"column");
+ assert.equal(tree.root.findAllByType("Text").filter(x=>x.props.testID==="ward-program-count").length,1);
+ if(w<294){assert.ok(host("Pressable","ward-program-filter-dropdown"));continue;}
+ for(let i=0;i<3;i++){const p=host("Pressable","ward-program-filter-"+i);assert.ok(p);const st=p.props.style({pressed:false});assert.equal(st.width,[94,90,98][i]);assert.equal(st.flex,undefined);assert.equal(st.minHeight,48);assert.equal(p.props.accessibilityState.selected,i===selectedFilter);}
+ for(const v of ["list","grid","calendar"]){const st=host("Pressable","ward-program-view-"+v).props.style({pressed:false});assert.equal(st.width,48);assert.equal(st.minHeight,48);}
+}
 act(()=>tree.unmount());
 viewport={width:768,height:1024,fontScale:1};act(()=>{tree=create(React.createElement(MonthBrowser,{programs:data,locale:0,types:["Sacrament"],describe,onOpen:()=>{},actions,onAdd:()=>{}}));});
 act(()=>host("View","ward-month-browser").props.onLayout({nativeEvent:{layout:{width:720}}}));

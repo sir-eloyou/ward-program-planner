@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.20",
-  "versionCode": 23,
+  "versionName": "0.2.21",
+  "versionCode": 24,
   "notes": {
     "en": [
-      "Readable Program design summary and all option labels in both light and dark themes.",
-      "Three additional licensed typefaces: Elegant Garamond, Classic Baskerville and Geometric Montserrat.",
-      "Design controls stay in Program preview; Script keeps its fullscreen reading, share and print controls."
+      "Compact Upcoming, Past and Archived filters with fixed-size controls on tablets.",
+      "Responsive two-row controls on smaller screens, with readable status labels and the program count aligned.",
+      "Existing programs, attendance and members stay on your device."
     ],
     "tl": [
-      "Malinaw na buod at lahat ng pagpipilian sa disenyo ng Programa sa maliwanag at madilim na tema.",
-      "Tatlong dagdag na font: Elegant Garamond, Classic Baskerville at Geometric Montserrat.",
-      "Nasa Program preview ang Design; nananatili ang fullscreen, Share at Print sa Iskrip."
+      "Mas compact na Upcoming, Past at Archived na mga filter sa tablet.",
+      "Maayos na dalawang hanay sa maliliit na screen, malinaw na label at bilang ng mga programa.",
+      "Nananatili sa device ang mga programa, attendance at members."
     ]
   }
 }

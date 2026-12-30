@@ -266,13 +266,13 @@ module.exports = function createProgramBrowser(React, RN) {
       h(Text,{style:[strong,{fontSize:15,flex:1,color:danger?"#b34d4d":ink}]},label)
     )));
   }
-  function Segment({label,icon,selected,testID,onPress,expand,iconOnly=false,weight=1,compact=false,menuOption=false}){
+  function Segment({label,icon,selected,testID,onPress,expand,iconOnly=false,weight=1,compact=false,menuOption=false,boundedWidth}){
     const scale=useScale();
     return h(Pressable,{testID,accessibilityRole:"button",accessibilityLabel:label,accessibilityState:{selected},onPress,
-      style:({pressed})=>({flex:expand?weight:undefined,flexShrink:iconOnly||menuOption?0:1,minWidth:dp(48,scale),minHeight:dp(48,scale),borderRadius:7,paddingHorizontal:dp(menuOption?12:compact?4:7,scale),paddingVertical:dp(7,scale),
+      style:({pressed})=>({flex:boundedWidth?undefined:expand?weight:undefined,flexShrink:boundedWidth||iconOnly||menuOption?0:1,width:boundedWidth,minWidth:boundedWidth||dp(48,scale),minHeight:boundedWidth?48:dp(48,scale),borderRadius:7,paddingHorizontal:boundedWidth?4:dp(menuOption?12:compact?4:7,scale),paddingVertical:boundedWidth?6:dp(7,scale),
         borderWidth:1,borderColor:menuOption?(selected?blue:edge):selected?edge:soft,
         backgroundColor:menuOption?(selected?blue:white):selected?white:soft,flexDirection:"row",flexWrap:"nowrap",alignContent:"center",alignItems:"center",justifyContent:menuOption?"space-between":"center",gap:menuOption?8:4,opacity:pressed ? .72 : 1})},
-      icon&&glyph(icon,dp(iconOnly?21:16,scale),selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:dp(compact?12:13,scale),color:menuOption&&selected?white:selected?blue:ink,textAlign:menuOption?"left":"center",flexShrink:1,flex:menuOption?1:undefined}]},label),menuOption&&selected&&glyph("check",dp(18,scale),white));
+      icon&&glyph(icon,boundedWidth?(iconOnly?21:16):dp(iconOnly?21:16,scale),selected?blue:ink),!iconOnly&&h(Text,{style:[strong,{fontSize:boundedWidth?13:dp(compact?12:13,scale),color:menuOption&&selected?white:selected?blue:ink,textAlign:menuOption?"left":"center",flexShrink:1,flex:menuOption?1:undefined}]},label),menuOption&&selected&&glyph("check",dp(18,scale),white));
   }
   function ProgramBrowser({
     programs,
@@ -295,10 +295,13 @@ module.exports = function createProgramBrowser(React, RN) {
       [menu, setMenu] = useState(null),
       [filterMenu,setFilterMenu]=useState(false);
     const available=width||Math.max(260,(windowWidth||390)-32);
-    const filterDropdown=available<342||fontScale>1.15||(locale!==0&&available<420);
-    const countLong=available>=350&&fontScale<=1.15;
-    const countInBar=available>=650&&fontScale<=1.2;
-    const wideStatus=available>=500&&!filterDropdown;
+    // The status segments stay bounded; tablet width becomes intentional spacing,
+    // not stretched buttons. Narrow and large-text layouts retain full touch targets.
+    const statusWidths=locale===0?[94,90,98]:[100,100,100];
+    const statusWidth=statusWidths.reduce((a,b)=>a+b,0)+12;
+    const toolbarWide=available>=statusWidth+156+(locale===0?100:150)+16&&fontScale<=1.15;
+    const filterDropdown=available<statusWidth||fontScale>1.15;
+    const countLabel=foundCount=>foundCount+" "+(foundCount===1?L.program:L.programs);
     const found = searchPrograms(programs, query, p => {
       const i = describe(p);
       return [i.title, p.ward, p.place, p.stake, p.day, dateText(p.day, locale), p.time, showTime(p.time), i.status, i.attendance];
@@ -324,9 +327,7 @@ module.exports = function createProgramBrowser(React, RN) {
       }
     },h(View,{testID:"ward-program-list-toolbar",style:{width:"100%",flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}},
       h(View,{style:{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",gap:6}},
-        headingLabel&&h(Text,{accessibilityRole:"header",style:[title,{fontSize:dp(22,scale),lineHeight:dp(29,scale),flexShrink:1}]},headingLabel),
-        !countInBar&&h(Text,{testID:"ward-program-count",accessibilityLabel:found.length+" "+(found.length===1?L.program:L.programs),accessibilityLiveRegion:"polite",
-          style:[text,{fontSize:12,color:muted,flexShrink:0,backgroundColor:soft,borderRadius:6,paddingHorizontal:5,paddingVertical:3}]},countLong||!headingLabel?found.length+" "+(found.length===1?L.program:L.programs):String(found.length))
+        headingLabel&&h(Text,{accessibilityRole:"header",style:[title,{fontSize:dp(22,scale),lineHeight:dp(29,scale),flexShrink:1}]},headingLabel)
       ),
       onNew&&h(Pressable,{testID:"ward-program-new",accessibilityRole:"button",accessibilityLabel:newLabel,onPress:onNew,style:({pressed})=>({minHeight:dp(48,scale),maxWidth:"48%",flexShrink:0,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:5,paddingHorizontal:9,paddingVertical:6,borderRadius:8,backgroundColor:blue,opacity:pressed ? .75 : 1})},glyph("plus",dp(18,scale),white),h(Text,{style:[strong,{color:white,fontSize:dp(14,scale),flexShrink:1,textAlign:"center"}]},newLabel)),
       onMembers&&h(View,{testID:"ward-program-list-actions",style:{flexShrink:0,maxWidth:"48%",minWidth:96}},
@@ -340,15 +341,21 @@ module.exports = function createProgramBrowser(React, RN) {
         h(TextInput,{testID:"ward-program-search",accessibilityLabel:L.query,value:query,onChangeText:v=>{setQuery(v);setPage(1);},placeholder:L.query,placeholderTextColor:muted,autoCorrect:false,disableFullscreenUI:true,returnKeyType:"search",style:[text,{flex:1,minWidth:0,minHeight:dp(46,scale),paddingVertical:8,fontSize:dp(15,scale)}]}),
         !!query&&h(Action,{testID:"ward-program-search-clear",label:L.clear,onPress:()=>{setQuery("");setPage(1);Keyboard?.dismiss?.();},style:{borderWidth:0}},"×")
       ),
-      h(View,{testID:"ward-program-one-bar",style:{width:"100%",flexDirection:"row",flexWrap:"nowrap",alignItems:"center",justifyContent:"flex-start",gap:5}},
-        h(View,{testID:"ward-program-view-segment",style:{flexShrink:0,flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,borderRadius:10,padding:3,gap:2}},
-          ["list","grid","calendar"].map(v=>h(Segment,{key:v,label:L[v],icon:{list:"list",grid:"grid",calendar:"calendar-days"}[v],selected:view===v,testID:"ward-program-view-"+v,iconOnly:true,expand:false,onPress:()=>{setView(v);setPage(1);}}))
+      h(View,{testID:"ward-program-one-bar",style:{width:"100%",flexDirection:toolbarWide?"row":"column",alignItems:toolbarWide?"center":"stretch",justifyContent:"space-between",gap:8}},
+        h(View,{testID:"ward-program-view-count-row",style:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8,flexShrink:0}},
+          h(View,{testID:"ward-program-view-segment",style:{flexShrink:0,flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,borderRadius:10,padding:3,gap:2}},
+            ["list","grid","calendar"].map(v=>h(Segment,{key:v,label:L[v],icon:{list:"list",grid:"grid",calendar:"calendar-days"}[v],selected:view===v,testID:"ward-program-view-"+v,iconOnly:true,boundedWidth:48,expand:false,onPress:()=>{setView(v);setPage(1);}}))
+          ),
+          !toolbarWide&&h(Text,{testID:"ward-program-count",accessibilityLabel:countLabel(found.length),accessibilityLiveRegion:"polite",style:[text,{fontSize:13,color:muted,flexShrink:1,textAlign:"right"}]},countLabel(found.length))
         ),
-        filterLabels.length>0&&h(View,{testID:"ward-program-filter-segment",style:{flex:1,minWidth:0,flexDirection:"row",backgroundColor:soft,padding:3,gap:2,borderRadius:9}},
-          filterDropdown?h(Pressable,{testID:"ward-program-filter-dropdown",accessibilityRole:"button",accessibilityLabel:L.filters+": "+filterLabels[filter],accessibilityState:{expanded:filterMenu},onPress:()=>setFilterMenu(true),style:({pressed})=>({flex:1,minHeight:48,minWidth:48,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:3,paddingHorizontal:4,paddingVertical:6,borderRadius:7,backgroundColor:white,borderWidth:1,borderColor:edge,opacity:pressed ? .72 : 1})},
-            h(Text,{style:[strong,{fontSize:13,textAlign:"center",flexShrink:1}]},filterLabels[filter]),glyph("chevron-down",16,ink)):
-          filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>onFilter(i),expand:true,weight:wideStatus?1:[1.2,.75,1.05][i],compact:!wideStatus}))
-        ),countInBar&&h(Text,{testID:"ward-program-count",accessibilityLiveRegion:"polite",style:[text,{fontSize:13,color:muted,flexShrink:0}]},found.length+" "+(found.length===1?L.program:L.programs))
+        h(View,{testID:"ward-program-status-count-row",style:{flexDirection:"row",alignItems:"center",justifyContent:toolbarWide?"flex-end":"flex-start",gap:12,minWidth:0,flexShrink:0}},
+          filterLabels.length>0&&h(View,{testID:"ward-program-filter-segment",style:{flexGrow:0,flexShrink:0,width:filterDropdown?Math.min(available, statusWidth):statusWidth,maxWidth:"100%",flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,padding:3,gap:2,borderRadius:10}},
+            filterDropdown?h(Pressable,{testID:"ward-program-filter-dropdown",accessibilityRole:"button",accessibilityLabel:L.filters+": "+filterLabels[filter],accessibilityState:{expanded:filterMenu},onPress:()=>setFilterMenu(true),style:({pressed})=>({flex:1,minHeight:48,minWidth:48,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingHorizontal:8,paddingVertical:6,borderRadius:7,backgroundColor:white,borderWidth:1,borderColor:edge,opacity:pressed ? .72 : 1})},
+              h(Text,{style:[strong,{fontSize:13,textAlign:"center",flexShrink:1}]},filterLabels[filter]),glyph("chevron-down",16,ink)):
+            filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>onFilter(i),boundedWidth:statusWidths[i],expand:false,compact:false}))
+          ),
+          toolbarWide&&h(Text,{testID:"ward-program-count",accessibilityLabel:countLabel(found.length),accessibilityLiveRegion:"polite",style:[text,{fontSize:13,color:muted,flexShrink:0,textAlign:"right"}]},countLabel(found.length))
+        )
       ),
       filterMenu&&h(Sheet,{menuStyle:true,statusMenu:true,label:L.filters,visible:true,closeLabel:L.close,onClose:()=>setFilterMenu(false)},
         filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>{setFilterMenu(false);onFilter(i);},expand:false,menuOption:true})))
