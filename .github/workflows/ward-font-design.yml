@@ -1,0 +1,45 @@
+name: Ward Planner additional OFL typography design samples only
+on:
+  push:
+    branches: [review/ward-additional-font-design]
+    paths: ['qa/ward-font-design/**','.github/workflows/ward-font-design.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact live paper renderer and official-font proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/18204043791/zip" -o base.zip
+          echo "9fb73287e19a4c73172395faae770d747e169053cb85304359234f0332467617  base.zip" | sha256sum -c
+          unzip -q base.zip -d base
+          pip install --timeout 25 --retries 1 playwright pillow fonttools
+          python qa/ward-font-design/verify.py
+      - name: Actual program screen and PDF typography samples
+        run: |
+          google-chrome --version
+          python qa/ward-font-design/render.py
+          sudo apt-get install -y -o Acquire::Retries=1 -o Acquire::http::Timeout=25 poppler-utils
+          for p in font-design/*-actual-print.pdf; do
+            pdftotext "$p" - | grep -F "Sacrament Meeting"
+            pdffonts "$p"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-additional-typefaces-design-review
+          path: |
+            font-design/*.png
+            font-design/*.pdf
+            font-design/*.json
+            font-design/*.OFL.txt
+          if-no-files-found: error

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "cormorantgaramond.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cormorantgaramond/CormorantGaramond%5Bwght%5D.ttf",
+    "sha": "d992a83ce525c330fad3a19087746bcb2dc038ee",
+    "size": 1195560
+  },
+  {
+    "name": "cormorantgaramond.OFL.txt",
+    "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cormorantgaramond/OFL.txt",
+    "sha": "507d70f4565352dbfcf2dfc9b42eb092b57c0be8",
+    "size": 4387
+  },
+  {
+    "name": "librebaskerville.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/librebaskerville/LibreBaskerville%5Bwght%5D.ttf",
+    "sha": "eae4eba83203138da3a3a7603b598b7ebc5a5238",
+    "size": 171900
+  },
+  {
+    "name": "librebaskerville.OFL.txt",
+    "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/librebaskerville/OFL.txt",
+    "sha": "92b1e6ca1cfa6f9dfe4ec67468596606fc334c4f",
+    "size": 4542
+  },
+  {
+    "name": "montserrat.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf",
+    "sha": "c97aca18592834d8706549c279cb8d5ac5d85f69",
+    "size": 744936
+  },
+  {
+    "name": "montserrat.OFL.txt",
+    "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/OFL.txt",
+    "sha": "fe576a2ee1f96353b05d030c0b7620d525cc53a8",
+    "size": 4400
+  }
+]
