@@ -43,6 +43,7 @@ jobs:
             if kind in ['paper','handout']:
               s=s.replace('p.get_by_role("button",name="Preview & print",exact=True).click()','p.get_by_role("button",name="Preview & print",exact=True).or_(p.get_by_role("button",name="Preview",exact=True)).click()')
             if kind=='mobile':s=s.replace("'totalDownloads':331","'totalDownloads':335")
+            s=s.replace('pw.chromium.launch(', 'pw.chromium.launch(channel="chrome",')
             (L/'browser-test.py').write_text(s)
             if kind=='banner':
               p={'base':'ward-refresh-20261230-paper-banner-14','revision':rev,'sourceMetadata':'apk-download-counter-711449edc670.js'}
@@ -52,7 +53,12 @@ jobs:
               p=json.loads(f.read_text());p['revision']=rev
             (L/'proof'/proof).write_text(json.dumps(p))
           PY
-      - run: pip install playwright && python -m playwright install --with-deps chromium && sudo apt-get install -y poppler-utils
+      - name: Use runner's preinstalled Chrome; bounded setup
+        timeout-minutes: 3
+        run: |
+          google-chrome --version
+          pdftotext -v
+          pip install --timeout 25 --retries 1 playwright
       - name: Verify mobile five widths and tablet desktop unchanged
         working-directory: qa/ward-mobile-preview-release15
         run: python test-mobile/browser-test.py
