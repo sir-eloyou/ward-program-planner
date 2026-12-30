@@ -1,0 +1,87 @@
+name: Exact signed .16 to .17 native Script reader review (no publish)
+on:
+  push:
+    branches: [qa/v0217-native-script-device]
+    paths: ['.github/workflows/v0217-script-device-proof.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 29, width: 360, height: 800, id: api29-phone}
+          - {api: 34, width: 768, height: 1024, id: api34-tablet}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+      QA_SCALE: 1
+      WARD_LAUNCHER_BASELINE_SHA256: c14c64486d1ad743d5d52d5cf5ae49084643f6443816bbeaeabd81cea1c4c7b5
+      WARD_LAUNCHER_CANDIDATE_SHA256: d25a82d41fc65342ce70152831507246c5f7a05e08bb85ceb26c16a0d863d68b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Confirm both exact universal signed review builds without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52650386300" | jq -e '.head_sha=="7f3f2e44c93af15aaaa4e42d9ad4973f5cbcba05"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52650386300/jobs?per_page=100" | jq -e 'any(.jobs[];.name=="build" and .conclusion=="success")'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52651145090" | jq -e '.head_sha=="0bef0cda4199cccf21ed8cdef2354124794bdb8d" and .conclusion=="success"'
+          for pair in '18199473092 previous 52d395e193adc94c504326e5fe9bc3aaedb960b00569d96c1db2aa3adc776e97' '18199641820 out a7a1d32fef7f2e0868016ea25f9c2f0faaf9bec4de72406168cdb090baacec9f'; do
+            read -r id name hash <<< "$pair"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" | jq -e --arg d "sha256:$hash" '.digest==$d and .expired==false'
+            curl --fail --silent --show-error --location --max-time 120 --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "$name.zip"
+            echo "$hash  $name.zip" | sha256sum -c
+            unzip -q "$name.zip" -d "$name"
+            (cd "$name"; sha256sum -c SHA256SUMS.txt; cat abi-verification.txt)
+          done
+          cp previous/Ward-Planner-React-Native.apk out/baseline.apk
+          echo "$WARD_LAUNCHER_BASELINE_SHA256  out/baseline.apk" | sha256sum -c -
+          echo "$WARD_LAUNCHER_CANDIDATE_SHA256  out/Ward-Planner-React-Native.apk" | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in out/baseline.apk out/Ward-Planner-React-Native.apk; do "$tools/apksigner" verify --print-certs "$apk" | grep -F "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c"; done
+          "$tools/aapt" dump badging out/baseline.apk | grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='19' versionName='0.2.16'"
+          "$tools/aapt" dump badging out/Ward-Planner-React-Native.apk | grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='20' versionName='0.2.17'"
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check pillow==11.3.0 opencv-python-headless==4.12.0.88
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python qa/v0217-script-device.py || (mkdir -p screens; adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-qa-log.txt; exit 1)
+      - name: Retain bounded actual synthetic-only device evidence
+        if: always()
+        run: |
+          mkdir -p evidence
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          p=Path("screens");q=Path("evidence")
+          names=["script-upgrade-","script-fullscreen-","script-preview-restored-","script-agenda-no-reader","script-handout-existing"]
+          selected={f for f in p.glob("*.png") if any(f.name.startswith(n) for n in names)}
+          selected.update(sorted(p.glob("*.png"),key=lambda f:f.stat().st_mtime)[-12:])
+          for f in selected:shutil.copy2(f,q/f.name)
+          for pattern in ["*.json","*.log","*.txt"]:
+           for f in p.glob(pattern):shutil.copy2(f,q/f.name)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-v0217-script-native-proof-${{ matrix.id }}
+          path: evidence/
+          retention-days: 3
