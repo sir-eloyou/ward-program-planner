@@ -55,9 +55,10 @@ jobs:
               (L/'base').mkdir();(L/'base/candidate').symlink_to((R/('base/candidate' if kind=='actions' else 'older/candidate')).resolve(),target_is_directory=True)
           PY
       - name: Use preinstalled Chrome
-        timeout-minutes: 3
+        timeout-minutes: 5
         run: |
           google-chrome --version
+          sudo apt-get install -y -o Acquire::Retries=1 -o Acquire::http::Timeout=25 poppler-utils
           pdftotext -v
           pip install --timeout 25 --retries 1 playwright
       - name: Share and Conduct mobile plus desktop unchanged
