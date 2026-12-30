@@ -44,7 +44,7 @@ with sync_playwright() as pw:
    expect(p.locator('.ward-editor-columns>aside')).to_be_hidden();expect(p.locator('.ward-desktop-preview')).to_be_hidden()
    r=bar.bounding_box();assert r['y']+r['height']>=h-1
    bounds(p);p.screenshot(path=str(OUT/f'edit-{w}.png'))
-   d=p.locator('.programItem').first;d.locator('summary').first.click();expect(d).to_have_attribute('open','')
+   d=p.locator('.programItem').first;d.locator('summary').first.evaluate('(el)=>el.scrollIntoView({block:"center"})');d.locator('summary').first.click();expect(d).to_have_attribute('open','')
    p.evaluate('window.scrollTo(0,document.querySelector(".programItem").getBoundingClientRect().top+scrollY-80)')
    scroll=p.evaluate('scrollY')
    bar.get_by_role('button',name='Preview',exact=True).click();expect(bar.get_by_role('button',name='Preview',exact=True)).to_have_attribute('aria-pressed','true')

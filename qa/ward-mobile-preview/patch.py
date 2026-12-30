@@ -28,6 +28,8 @@ for a,b in cb.items():
  name=ren[a];(out/'assets'/name).write_text(ret(b.decode()));newchunks.append('assets/'+name)
 css='''#root .ward-mobile-editor-tabs{display:none!important}
 @media screen and (max-width:679px){
+html:has(#root .ward-mobile-editor-tabs){scroll-padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+#root .ward-editor-columns :is(summary,input,textarea,select,button),#root .preview-layout :is(button,select,a){scroll-margin-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 #root .ward-editor-columns>aside{display:none!important}
 #root .ward-desktop-preview{display:none!important}
 #root main.wrap:has(>.ward-mobile-editor-tabs){padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
