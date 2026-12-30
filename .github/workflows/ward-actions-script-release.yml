@@ -45,6 +45,9 @@ jobs:
             s=source.read_text().replace('pw.chromium.launch(', 'pw.chromium.launch(channel="chrome",')
             if kind in ['paper','handout']:
               s=s.replace('p.get_by_role("button",name="Preview & print",exact=True).click()','p.get_by_role("button",name="Preview & print",exact=True).or_(p.get_by_role("button",name="Preview",exact=True)).click()')
+            if kind=='banner':
+              # A completed cache is not proof of active controller. Wait for the worker itself to serve the exact immutable shell before cutting network.
+              s=s.replace("if(!navigator.serviceWorker.controller)return false;const c=await caches.open(rev);", "if(!navigator.serviceWorker.controller)return false;const active=await (await fetch('/index.html')).text();if(!active.includes(rev))return false;const c=await caches.open(rev);")
             (L/'browser-test.py').write_text(s)
             if kind=='actions':p=json.loads((R/'actions/proof'/proof).read_text())
             elif kind=='script':p=json.loads((R/'script/proof'/proof).read_text())
