@@ -1,3 +1,4 @@
+# QA-only print fixture locator correction; native product unchanged.
 name: Ward Planner revised .17 Script + compact modern headers universal review (no publish)
 on:
   push:
