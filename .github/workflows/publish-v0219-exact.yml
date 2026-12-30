@@ -1,0 +1,162 @@
+name: Publish exact approved Ward Planner Android v0.2.19
+on:
+  push:
+    branches: [release/android-v0.2.19-exact]
+permissions:
+  actions: read
+  contents: read
+env:
+  REPO: sir-eloyou/ward-program-planner
+  RUN_ID: '52679739761'
+  COMMIT: 33f2f592a5584dc04e594b706f227f4799ee37df
+  ARTIFACT_ID: '18212380265'
+  ARTIFACT_DIGEST: sha256:8f919fbd0a3b366dd15c9c2f3f164ca364da68a00a476d6c6fed46f3034dbcbb
+  APK_SHA: b106733cfca5158278f4b52887481d29506757d68f4ffb7e06a036ab8fb79158
+  APK_BYTES: '67374415'
+  OLD_APK_SHA: aa95d4fcdfbaec44d2905a9cac994879cd4cd25b74ae435059ae81d333a7b790
+  TAG: v0.2.19-rn-preview.1
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify exact approved signed candidate and preserved device evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/$RUN_ID" > run.json
+          jq -e --arg sha "$COMMIT" '.head_sha==$sha and .status=="completed" and .conclusion=="success" and .head_branch=="review/native-program-controls-scroll-v0219"' run.json
+          gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" | jq -e '([.jobs[]|select(.name=="build" and .conclusion=="success")]|length)==1'
+          gh api "repos/$REPO/actions/artifacts/$ARTIFACT_ID" > artifact.json
+          jq -e --arg d "$ARTIFACT_DIGEST" --arg sha "$COMMIT" '.name=="ward-v0219-controls-scroll-paper-signed-review" and .digest==$d and .workflow_run.head_sha==$sha and .expired==false' artifact.json
+          # Exact revised .19 upgrade from public .18 on API29 and API34.
+          for pair in "18213020316:163034641058:104d669dbbf839610a1dcfc0122852e39b55721cb70e277101ba27c7e619ea3a:29" "18212781899:163034640636:c2ad569de54e987dcebc8430addb00d443ae3e2763c73f67cc074b979ee5b542:34"; do
+            IFS=: read -r id job digest api <<< "$pair"
+            gh api "repos/$REPO/actions/jobs/$job" | jq -e '.run_id==52680953045 and .status=="completed" and .conclusion=="success"'
+            gh api "repos/$REPO/actions/artifacts/$id" | jq -e --arg digest "sha256:$digest" '.workflow_run.id==52680953045 and .workflow_run.head_sha=="a1ee685981a26c1cccbea3e6d92e6f8bfd1ab5dc" and .digest==$digest and .expired==false'
+            curl --fail --silent --show-error --location --max-time 120 --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/artifacts/$id/zip" -o evidence.zip
+            echo "$digest  evidence.zip" | sha256sum -c
+            unzip -p evidence.zip program-tabs-native-device-proof.json > proof.json
+            jq -e --arg sha "$APK_SHA" --arg api "$api" '.api==$api and .oldVersion=="0.2.18" and .newVersion=="0.2.19" and .newBuild==22 and .newSha256==$sha and .attendance==17 and .savedMember and .savedTemplate and .savedWardAndStake and .programAndScriptOnly and .programFullscreen and .scriptFullscreen and .internalConductAgenda and .initial100PercentScrollLightAndDark and .controlsPreviouslyVerifiedOnIdenticalSource and .noUninstall and .inAppUpdateNotClaimed' proof.json
+          done
+          echo 'PASS immutable exact revised signed build, both device gates'
+  release:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Download exact immutable signed archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --max-time 120 --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip" -o exact.zip
+          echo "${ARTIFACT_DIGEST#sha256:}  exact.zip" | sha256sum -c
+          unzip -q exact.zip -d out
+      - name: Verify exact revised signed bytes, package, version and unchanged .18 predecessor
+        run: |
+          set -euo pipefail
+          cd out
+          sha256sum -c SHA256SUMS.txt
+          echo "$APK_SHA  Ward-Planner-React-Native.apk" | sha256sum -c -
+          test "$(stat -c %s Ward-Planner-React-Native.apk)" = "$APK_BYTES"
+          AAB_SHA=$(sha256sum app-release.aab | cut -d ' ' -f1)
+          MANIFEST_SHA=$(sha256sum ward-planner-update.json | cut -d ' ' -f1)
+          echo "AAB_SHA=$AAB_SHA" >> "$GITHUB_ENV"
+          echo "MANIFEST_SHA=$MANIFEST_SHA" >> "$GITHUB_ENV"
+          cat SHA256SUMS.txt
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs Ward-Planner-React-Native.apk | tee verified-signer.txt
+          grep -F "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" verified-signer.txt
+          "$tools/aapt" dump badging Ward-Planner-React-Native.apk > verified-badging.txt
+          head -1 verified-badging.txt | tee verified-version.txt
+          grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='22' versionName='0.2.19'" verified-version.txt
+          python - <<'PY'
+          import zipfile
+          expected={'libc++_shared.so','libexpo-modules-core.so','libexpo-sqlite.so','libfbjni.so','libgifimage.so','libhermes.so','libhermestooling.so','libimagepipeline.so','libjsi.so','libnative-filters.so','libnative-imagetranscoder.so','libreactnative.so','libstatic-webp.so'}
+          with zipfile.ZipFile('Ward-Planner-React-Native.apk') as z:
+           for abi in ('arm64-v8a','armeabi-v7a','x86','x86_64'):
+            names={p.split('/')[-1] for p in z.namelist() if p.startswith('lib/'+abi+'/') and p.endswith('.so')}
+            assert expected.issubset(names),(abi,expected-names)
+          PY
+          jarsigner -verify app-release.aab | grep 'jar verified'
+          cp Ward-Planner-React-Native.apk Ward-Planner-v0.2.19.apk
+          echo "$APK_SHA  Ward-Planner-v0.2.19.apk" >> SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          curl -fLsS --retry 5 "https://github.com/$REPO/releases/download/v0.2.18-rn-preview.1/Ward-Planner-React-Native.apk" -o /tmp/old.apk
+          echo "$OLD_APK_SHA  /tmp/old.apk" | sha256sum -c -
+      - name: Create a new draft with verified exact assets and inspect server-side digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo 'Release already exists; refuse replacement'; exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo 'Tag already exists; refuse replacement'; exit 1
+          fi
+          cat > release-notes.md <<'EOF'
+          Ward Program Planner Android v0.2.19 (build 22)
+
+          - Aligned Programs status filters across tablet widths with equal spacing while retaining familiar phone controls.
+          - Fixed fullscreen Script scrolling from the initial 100% text size; adjustable reading size retained.
+          - Synchronized Program Preview and printed paper header layout, preserving design choices.
+
+          The exact revised signed APK passed in-place .18 to .19 upgrades on Android API 29 phone and API 34 tablet, retaining sample data. First-open scrolling passed in light and dark modes. All four native ABIs contain required libraries. No physical-device or in-app update claim is made. Update in place. Do not uninstall.
+
+          Download the versioned APK. The canonical and versioned APKs are identical signed bytes. The AAB is for package distribution tooling.
+          EOF
+          gh release create "$TAG" --repo "$REPO" --target "$COMMIT" --title "Ward Planner Android v0.2.19" --notes-file release-notes.md --draft --prerelease out/Ward-Planner-React-Native.apk out/Ward-Planner-v0.2.19.apk out/app-release.aab out/ward-planner-update.json out/SHA256SUMS.txt
+          gh release view "$TAG" --repo "$REPO" --json isDraft,isPrerelease,assets,url > draft.json
+          jq -e '.isDraft==true and .isPrerelease==true and (.assets|length)==5' draft.json
+          gh api "repos/$REPO/releases?per_page=100" --paginate --jq ".[]|select(.tag_name==\"$TAG\")" > release.json
+          CHECKSUM_SHA=$(sha256sum out/SHA256SUMS.txt | cut -d ' ' -f1)
+          jq -e --arg apk "sha256:$APK_SHA" --arg check "sha256:$CHECKSUM_SHA" --arg aab "sha256:$AAB_SHA" --arg manifest "sha256:$MANIFEST_SHA" --argjson bytes "$APK_BYTES" '([.assets[]|select(.name=="Ward-Planner-React-Native.apk" or .name=="Ward-Planner-v0.2.19.apk")]|length)==2 and all(.assets[]|select(.name=="Ward-Planner-React-Native.apk" or .name=="Ward-Planner-v0.2.19.apk"); .digest==$apk and .size==$bytes and .state=="uploaded") and any(.assets[];.name=="app-release.aab" and .digest==$aab and .state=="uploaded") and any(.assets[];.name=="ward-planner-update.json" and .digest==$manifest and .state=="uploaded") and any(.assets[];.name=="SHA256SUMS.txt" and .digest==$check and .state=="uploaded")' release.json
+      - name: Publish the exact approved verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease
+          gh release view "$TAG" --repo "$REPO" --json isDraft,isPrerelease,assets,url
+          gh api "repos/$REPO/git/ref/tags/$TAG" > tag.json
+          type=$(jq -r .object.type tag.json); sha=$(jq -r .object.sha tag.json)
+          if [ "$type" = tag ]; then sha=$(gh api "repos/$REPO/git/tags/$sha" --jq .object.sha); fi
+          test "$sha" = "$COMMIT"
+      - name: Independently download public assets and verify original public updater
+        run: |
+          set -euo pipefail
+          mkdir public
+          base="https://github.com/$REPO/releases/download/$TAG"
+          for name in Ward-Planner-React-Native.apk Ward-Planner-v0.2.19.apk app-release.aab ward-planner-update.json SHA256SUMS.txt; do
+            curl -fLsS --retry 5 --retry-all-errors --retry-delay 3 "$base/$name" -o "public/$name"
+          done
+          (cd public; sha256sum -c SHA256SUMS.txt; cmp Ward-Planner-React-Native.apk Ward-Planner-v0.2.19.apk)
+          cmp out/ward-planner-update.json public/ward-planner-update.json
+          cmp out/SHA256SUMS.txt public/SHA256SUMS.txt
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs public/Ward-Planner-v0.2.19.apk | tee /tmp/public-cert.txt
+          grep -F "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/public-cert.txt
+          "$tools/aapt" dump badging public/Ward-Planner-v0.2.19.apk | grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='22' versionName='0.2.19'"
+          # Validate the actual unchanged publicly released .18 updater parser
+          # against the anonymous bytes; avoid public API listing rate limits.
+          git fetch --depth=1 origin cc26ee0cd7e1b4bff5cd35a638badd3c9c0687c4
+          mkdir -p /tmp/ward-v0218-updater
+          git show FETCH_HEAD:mobile/update-check.cjs > /tmp/ward-v0218-updater/update-check.cjs
+          git show FETCH_HEAD:mobile/app.json > /tmp/ward-v0218-updater/app.json
+          node - <<'NODE'
+          const assert=require('node:assert/strict'),fs=require('node:fs'),u=require('/tmp/ward-v0218-updater/update-check.cjs');
+          const m=JSON.parse(fs.readFileSync('public/ward-planner-update.json','utf8'));
+          assert(u.validManifest(m,u.CURRENT));assert.equal(m.versionName,'0.2.19');assert.equal(m.versionCode,22);assert.equal(m.apk.sha256,process.env.APK_SHA);assert.equal(m.apk.size,Number(process.env.APK_BYTES));assert.equal(m.apk.url,'https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.19-rn-preview.1/Ward-Planner-React-Native.apk');
+          console.log('PASS original .18 parser accepts verified anonymous .19 metadata');
+          NODE
+          curl -fLsS --retry 5 "https://github.com/$REPO/releases/download/v0.2.18-rn-preview.1/Ward-Planner-React-Native.apk" -o /tmp/previous-after.apk
+          echo "$OLD_APK_SHA  /tmp/previous-after.apk" | sha256sum -c -
+          echo "Verified public release https://github.com/$REPO/releases/tag/$TAG"
+          echo "Verified public canonical and alias APK $APK_SHA ($APK_BYTES bytes)"
