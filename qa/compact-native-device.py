@@ -133,9 +133,9 @@ ime=sh('dumpsys','input_method')
 if re.search(r'(?:mInputShown|mShowRequested)=true',ime):sh('input','keyevent','4');time.sleep(.6)
 find('17','entered-attendance',edit=True)
 # Add only synthetic program identity fields to test full compact wrapping.
-for label,value in [('Ward / Branch','Sample Ward'),('Stake / District','Example Stake')]:
+for field_label,value in [('Ward / Branch','Sample Ward'),('Stake / District','Example Stake')]:
  top()
- n=find(label,'header-identity-'+label.replace('/',''),edit=True);click_box(rect(n));sh('input','text',value.replace(' ','%s'));time.sleep(.5)
+ n=find(field_label,'header-identity-'+field_label.replace('/',''),edit=True);click_box(rect(n));sh('input','text',value.replace(' ','%s'));time.sleep(.5)
  if re.search(r'(?:mInputShown|mShowRequested)=true',sh('dumpsys','input_method')):sh('input','keyevent','4');time.sleep(.5)
  find(value,'header-identity-saved-'+value,edit=True)
 
