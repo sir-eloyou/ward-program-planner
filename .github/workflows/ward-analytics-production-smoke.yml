@@ -1,0 +1,23 @@
+name: Ward Analytics production privacy smoke
+on:
+  push:
+    branches: [review/web-analytics-on-program-20261230]
+    paths: ['qa/ward-analytics-production-smoke/**', '.github/workflows/ward-analytics-production-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  production-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --timeout 25 --retries 1 playwright
+      - run: python qa/ward-analytics-production-smoke/test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-analytics-production-privacy-proof
+          path: production-evidence/
