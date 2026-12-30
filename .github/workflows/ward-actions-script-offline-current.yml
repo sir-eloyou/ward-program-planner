@@ -1,0 +1,42 @@
+name: Ward Planner exact current-to-next offline upgrade preflight (no publish)
+on:
+  push:
+    branches: [review/web-share-conduct-script-integrated-20261230]
+    paths: ['qa/ward-actions-script-release/offline-current-test.py','.github/workflows/ward-actions-script-offline-current.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download exact latest public and integrated reviewed bytes
+        working-directory: qa/ward-actions-script-release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for item in '18197334135 base cd458f4c57af5ba180d1b8761ca463e6c2d5dc26eee3466b94c0be7bf1ae0ed0' '18198658820 final 7fda6e7a0fe4f4ae7b81d94a420eb1c58788b9fcc6d9555d28301b933b6615ad'; do
+            read -r id kind hash <<< "$item"
+            curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "$kind.zip"
+            echo "$hash  $kind.zip" | sha256sum -c
+            unzip -q "$kind.zip" -d "$kind"
+          done
+          mv final/candidate candidate
+          python - <<'PY'
+          import pathlib,hashlib,json
+          R=pathlib.Path('.');p=json.loads((R/'final/release-proof.json').read_text())
+          for f,h in p['files'].items():assert hashlib.sha256((R/'candidate'/f).read_bytes()).hexdigest()==h,f
+          PY
+      - name: Standard Chromium installed without redundant system packages
+        timeout-minutes: 5
+        run: |
+          pip install --timeout 25 --retries 1 playwright
+          python -m playwright install chromium
+      - name: Real current v0.2.15 release to next revision, active SW and offline two new features
+        working-directory: qa/ward-actions-script-release
+        run: python offline-current-test.py
