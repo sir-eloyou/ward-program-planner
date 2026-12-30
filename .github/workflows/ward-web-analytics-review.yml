@@ -1,0 +1,48 @@
+name: Ward web analytics privacy review
+on:
+  push:
+    branches: [review/web-analytics-privacy-20261230]
+    paths: ['web-analytics-review/**', '.github/workflows/ward-web-analytics-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  isolated-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ward-approved-actions-script-release
+          run-id: 52652263829
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: base-artifact
+      - name: Verify exact base and build review-only candidate
+        run: |
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path('base-artifact')
+          manifest=json.loads((p/'release-proof.json').read_text())
+          assert manifest['revision']=='ward-refresh-20261230-mobile-actions-script-17'
+          for path,digest in manifest['files'].items():
+              assert hashlib.sha256((p/'candidate'/path).read_bytes()).hexdigest()==digest,path
+          print('verified exact base',len(manifest['files']))
+          PY
+          python web-analytics-review/patch.py base-artifact/candidate candidate > candidate-evidence.json
+          node --check candidate/assets/ward-analytics-*.js
+          google-chrome --version
+          pip install --timeout 25 --retries 1 playwright
+      - name: Actual Chromium tests (all traffic mocked)
+        run: python web-analytics-review/test.py candidate evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-analytics-privacy-review
+          path: |
+            evidence
+            candidate-evidence.json
+          if-no-files-found: warn
