@@ -3,7 +3,7 @@ import os,subprocess as sp,time,re,xml.etree.ElementTree as ET
 from pathlib import Path
 W=int(os.environ["QA_WIDTH"]);H=int(os.environ["QA_HEIGHT"]);root=Path("screens");root.mkdir(exist_ok=True)
 pkg="com.angelocaringal.wardplanner.nativepreview"
-def adb(*args):return sp.check_output(["adb",*args],stderr=sp.STDOUT,timeout=50)
+def adb(*args):return sp.check_output(["adb",*args],stderr=sp.STDOUT,timeout=180 if args[0]=="install" else 50)
 def sh(*args):return adb("shell",*args).decode()
 def snap(name):
  time.sleep(.55)
@@ -48,7 +48,12 @@ def seek(label,tag,partial=False):
  raise AssertionError("Missing visible "+label)
 def top():
  for _ in range(5):swipe(False)
-adb("install","-r","out/Ward-Planner-React-Native.apk")
+for attempt in range(2):
+ try:
+  adb("install","-r","out/Ward-Planner-React-Native.apk");break
+ except sp.TimeoutExpired:
+  if attempt:raise
+  sh("getprop","sys.boot_completed");time.sleep(10)
 # Test data is solely synthetic and isolated in this disposable emulator.
 sh("pm","clear",pkg);sh("wm","size",f"{W*2}x{H*2}");sh("wm","density","320")
 sh("settings","put","system","font_scale","1.0");sh("settings","put","system","screen_off_timeout","2147483647")

@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 34, width: 768, height: 1024, id: api34-tablet}
+          - {api: 29, width: 360, height: 800, id: api29-phone}
     env:
       QA_WIDTH: ${{ matrix.width }}
       QA_HEIGHT: ${{ matrix.height }}
@@ -24,7 +24,7 @@ jobs:
         with:
           name: ward-native-paper-design-review-only
           path: out
-          run-id: 52640312912
+          run-id: 52643527930
           github-token: ${{ github.token }}
       - run: |
           cd out && sha256sum -c SHA256SUMS.txt && cd ..
