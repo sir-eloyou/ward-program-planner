@@ -28,6 +28,8 @@ with sync_playwright() as pw:
   c=browser.new_context(viewport={'width':390,'height':1050},device_scale_factor=1,service_workers='block',reduced_motion='reduce')
   c.route(re.compile(r'^https?://(?!127\.0\.0\.1:8897(?:/|$))'),lambda r:r.abort())
   p=c.new_page();p.goto(link);a=p.locator('article.sharedPaper');expect(a).to_be_visible(timeout=30000)
+  if p.locator('.planner-advisory').count():p.locator('.planner-advisory').get_by_role('button',name='Got it',exact=True).click()
+  expect(p.locator('.planner-advisory')).to_have_count(0)
   css=f"""
   @font-face{{font-family:'{family}';src:url('/font-design/{slug}.ttf') format('truetype');font-weight:{300 if slug=='cormorantgaramond' else 400 if slug=='librebaskerville' else 100} {700 if slug!='montserrat' else 900};font-style:normal;font-display:block}}
   .ward-paper-modern .paper-heading .paper-church-line{{font-family:'{family}',serif!important;font-weight:{outer}!important}}
