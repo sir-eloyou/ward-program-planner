@@ -2927,7 +2927,12 @@ ht.length === 0 &&
                         (ge ? ` landscape` : ` portrait`) +
                         `;margin:10mm}`,
                     }),
-                    R&&runtime.HandoutPreview ? n.jsx(runtime.HandoutPreview,{t:F,children:on(true)}) : on(),
+                    se===0&&runtime.ScriptFullscreenReader ? n.jsx(runtime.ScriptFullscreenReader,{
+                      t:F,title:D(I,be),details:[gt(I,be),I.time,I.place].filter(Boolean).join(" · "),
+                      unit:[I.ward,I.stake].filter(Boolean).join(" "),attendance:attendanceOutput(I,be)||"",
+                      notice:be===3?"Bikol wording draft · "+bikolDraft.strings.draftReviewNotice:"",
+                      language:r[be],rows:bt,children:on()
+                    }) : R&&runtime.HandoutPreview ? n.jsx(runtime.HandoutPreview,{t:F,children:on(true)}) : on(),
                   ],
                 }),
               L &&
