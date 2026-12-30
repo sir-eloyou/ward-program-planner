@@ -32,8 +32,8 @@ jobs:
           jq -e --arg d "$ARTIFACT_DIGEST" --arg sha "$COMMIT" '.name=="ward-v0220-contrast-six-fonts-signed-review" and .digest==$d and .workflow_run.head_sha==$sha and .expired==false' artifact.json
           # Earlier exact in-place upgrade passed both device retention checks; phone later failed only clipped viewport capture.
           gh api "repos/$REPO/actions/jobs/163260163836" | jq -e '.run_id==52747571186 and .conclusion=="success"'
-          gh api "repos/$REPO/actions/jobs/163260163842/logs" > phone-original.log
-          grep -F 'PASS exact direct signed .19→.20 in-place OS upgrade retains sample program, attendance, member and template 390 800' phone-original.log
+          gh api --allow-escape-sequences "repos/$REPO/actions/jobs/163260163842/logs" > phone-original.log
+          grep -qF 'PASS exact direct signed .19→.20 in-place OS upgrade retains sample program, attendance, member and template 390 800' phone-original.log
           for pair in "18242198303:163272437076:2099cc47b38a360437d0de90cd5582f9391cf81886a22c42481b16c07524596d:29" "18241803840:163272436602:6503dae6596be235ada16a2c23c2047861033b6831b38f25a32376d47e117c77:34"; do
             IFS=: read -r id job digest api <<< "$pair"
             gh api "repos/$REPO/actions/jobs/$job" | jq -e '.run_id==52752423536 and .status=="completed" and .conclusion=="success"'
