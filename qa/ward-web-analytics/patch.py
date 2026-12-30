@@ -20,13 +20,27 @@ pairs=[
 for a,b in pairs:
  assert src.count(a)==1, a
  src=src.replace(a,b)
-new=hashname("index-analytics-review",src,"js")
+# Rename the entire module graph because lazy chunks import the entry bundle.
+seed_old=old.removeprefix("index-program-tabs-").removesuffix(".js")
+chunk_types=["jspdf","html2canvas","index-es","purify"]
+oldchunks=[f"{kind}-program-tabs-{seed_old}.js" for kind in chunk_types]
+chunk_data={n:(dest/"assets"/n).read_bytes() for n in oldchunks}
+seed=hashlib.sha256(src.encode()+b"".join(chunk_data.values())).hexdigest()[:12]
+new=f"index-analytics-{seed}.js"
+ren={old:new,**{n:f"{kind}-analytics-{seed}.js" for n,kind in zip(oldchunks,chunk_types)}}
+def ret(s):
+ for a,b in ren.items():s=s.replace(a,b)
+ return s
+(dest/"assets"/new).write_text(ret(src))
+for name,data in chunk_data.items():
+ (dest/"assets"/ren[name]).write_text(ret(data.decode()))
+assert all(all(name not in (dest/"assets"/n).read_text() for name in ren) for n in ren.values())
 rev=json.loads((dest/"ward-release.json").read_text())["revision"]
 newrev="ward-refresh-20261230-program-tabs-analytics-21"
-index=index.replace(f'/assets/{old}',f'/assets/{new}').replace(f'name="ward-release" content="{rev}"',f'name="ward-release" content="{newrev}"')
+index=ret(index).replace(f'name="ward-release" content="{rev}"',f'name="ward-release" content="{newrev}"')
 index=index.replace('<script type="module"',f'<meta name="ward-analytics-mode" content="live"><script src="/assets/{jsn}"></script><link rel="stylesheet" href="/assets/{cssn}">\n<script type="module"',1)
 (dest/"index.html").write_text(index)
-sw=(dest/"sw.js").read_text().replace(f'const version="{rev}"',f'const version="{newrev}"').replace('const assets=[',f'const assets=["/assets/{jsn}","/assets/{cssn}","/assets/{new}",',1)
+sw=ret((dest/"sw.js").read_text()).replace(f'const version="{rev}"',f'const version="{newrev}"').replace('const assets=[',f'const assets=["/assets/{jsn}","/assets/{cssn}",',1)
 (dest/"sw.js").write_text(sw)
 (dest/"ward-release.json").write_text(json.dumps({"revision":newrev})+"\n")
-print(json.dumps({"base":rev,"revision":newrev,"js":jsn,"css":cssn,"bundle":new,"sha256":{n:hashlib.sha256((dest/"assets"/n).read_bytes()).hexdigest() for n in [jsn,cssn,new]}},indent=2))
+print(json.dumps({"base":rev,"revision":newrev,"js":jsn,"css":cssn,"bundle":new,"sha256":{n:hashlib.sha256((dest/"assets"/n).read_bytes()).hexdigest() for n in [jsn,cssn,*ren.values()]}},indent=2))

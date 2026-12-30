@@ -7,7 +7,7 @@ files=lambda p:{str(x.relative_to(p)):hashlib.sha256(x.read_bytes()).hexdigest()
 before,after=files(B/'candidate'),files(C)
 assert set(before)<=set(after)
 assert {x for x in before if before[x]!=after[x]}=={'index.html','sw.js','ward-release.json'}
-assert len(set(after)-set(before))==3
+assert len(set(after)-set(before))==7
 assert 'name="ward-analytics-mode" content="live"' in (C/'index.html').read_text()
 (R/'analytics-release-proof.json').write_text(json.dumps({'base':bp['revision'],'revision':rev,'files':after,'changed':{x:after[x] for x in after if before.get(x)!=after[x]}},indent=2))
 root=R
