@@ -33,8 +33,8 @@ def swipe(up=True):
 def tap(label,tag,partial=False,field=False,rounds=16):
  for i in range(rounds):
   t=snap(f"{tag}-{i}")
-  if find(t,"Quickstep isn't responding",True):
-   c=find(t,"Close app");assert c;click(c);sh("am","start","-W","-n",pkg+"/.MainActivity");continue
+  if any(find(t,f"{launcher} isn't responding",True) is not None for launcher in ("Quickstep","Pixel Launcher")):
+   c=find(t,"Close app");assert c is not None;click(c);sh("am","start","-W","-n",pkg+"/.MainActivity");continue
   node=find(t,label,partial,field=field)
   if node is not None:click(node);return
   if i<5:swipe(True)
@@ -54,15 +54,23 @@ sh("pm","clear",pkg);sh("wm","size",f"{W*2}x{H*2}");sh("wm","density","320")
 sh("settings","put","system","font_scale","1.0");sh("settings","put","system","screen_off_timeout","2147483647")
 sh("svc","wifi","disable");sh("svc","data","disable");sh("cmd","connectivity","airplane-mode","enable")
 sh("am","start","-W","-n",pkg+"/.MainActivity");time.sleep(5)
-t=snap("launch")
-for label in ("Skip for now","Got it"):
- if find(t,label):tap(label,"onboarding");t=snap("home-after-onboarding")
+for i in range(12):
+ t=snap(f"launch-{i}")
+ if any(find(t,f"{launcher} isn't responding",True) is not None for launcher in ("Quickstep","Pixel Launcher")):
+  c=find(t,"Close app");assert c is not None;click(c);sh("am","start","-W","-n",pkg+"/.MainActivity");continue
+ node=find(t,"Skip for now")
+ if node is None:node=find(t,"Got it")
+ if node is not None:click(node);continue
+ if find(t,"What's new") is not None:
+  node=find(t,"Close");assert node is not None;click(node);continue
+ if find(t,"Ward Planner",True) is not None:break
+ time.sleep(1)
 tap("Sacrament Meeting","new-synthetic-program")
 tap("Ward / Branch","ward",field=True);sh("input","text","Sample%sWard");sh("input","keyevent","4")
 tap("Stake / District","stake",field=True);sh("input","text","Example%sStake");sh("input","keyevent","4")
-top();tap("Preview & print","preview")
+top();tap("Preview","preview")
 tap("Program design","open-design")
-t=seek("Reverent Classic","default-header",True);assert find(t,"Reverent Classic",True)
+t=seek("Reverent Classic","default-header",True);assert find(t,"Reverent Classic",True) is not None
 snap("paper-header-picker")
 tap("Modern Ward","modern-header")
 tap("Border","border-tab");snap("paper-border-picker")
@@ -70,7 +78,7 @@ tap("Chapel arch","select-border");top();tap("Icon","icon-tab");snap("paper-icon
 tap("Chapel outline","select-icon");top();tap("Columns","columns-tab");snap("paper-columns-picker")
 tap("Two columns","select-two-columns");top();tap("Program design","close-design")
 tap("Fullscreen handout","open-fullscreen",partial=True);t=snap("paper-fullscreen-fit")
-assert find(t,"Close") or find(t,"Fit",True),"Fullscreen not visible"
+assert find(t,"Close") is not None or find(t,"Fit",True) is not None,"Fullscreen not visible"
 tap("Close","close-fullscreen")
 # One actual renderer shown for the approved synthetic project and no edits lost.
 top();seek("The Church of Jesus Christ of Latter-day Saints","actual-paper-church",True)

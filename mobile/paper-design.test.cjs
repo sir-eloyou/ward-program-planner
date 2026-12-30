@@ -4,6 +4,7 @@ const legacyMarks=['Original symbol','Open book','Olive sprig','Morning light','
 assert.deepEqual(p.frames.slice(0,7),legacyFrames);assert.deepEqual(p.marks.slice(0,7),legacyMarks);
 for(let i=0;i<7;i++)assert.deepEqual(p.styleOf({paperStyle:{frame:i,mark:i}}),{frame:i,mark:i,header:0,columns:1});
 for(let i=7;i<12;i++){assert.equal(p.styleOf({paperStyle:{frame:i,mark:i}}).frame,i);assert(p.logos[i]);}
+for(const art of [...p.corners,...p.logos].filter(Boolean))for(const shape of art.match(/<(?:path|circle|ellipse|line|rect|polyline|polygon)\b[^>]*>/g)||[]){assert(/\bfill="/.test(shape),"explicit native fill");assert(/\bstroke="/.test(shape),"explicit native stroke");}
 assert.deepEqual(p.newPaperStyle(),{frame:7,mark:1,header:1,columns:0});assert.deepEqual(p.styleOf({paperStyle:{frame:-1,mark:12,header:99,columns:88}}),{frame:0,mark:0,header:0,columns:1});
 for(const len of [1,3,13,60]){const rows=Array.from({length:len},(_,i)=>'row'+i);assert.deepEqual(p.splitRows(rows).flat(),rows)}
 const longs=["first", "b".repeat(500), "third","fourth"];assert.deepEqual(p.splitRows(longs).flat(),longs);
