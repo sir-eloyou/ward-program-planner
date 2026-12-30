@@ -1122,8 +1122,8 @@ function HandoutPreview({children:paper,t}){
  const landscapeBox=layout=>{const v={width:layout.width,height:layout.height};if(v.width!==canvas.width||v.height!==canvas.height){setCanvas(v);updatePose(HandoutGeometry.clampPose(poseRef.current,page,v));}};
  const fitLabel=t("Fit|Kasya|Ipasibo"),closeLabel=t("Close|Isara|Sirad-i");
  return <View style={{gap:6}}>
-   <Action label={t("Fullscreen handout|Buong screen na polyeto|Tibuok screen nga handout")} glyph="maximize" outline disabled={!size} onPress={open}/>
-   <Text style={[base,{fontSize:13,lineHeight:18,color:"#526d7d",textAlign:"center"}]}>{t("Double-tap the handout to enlarge.|I-double tap ang polyeto para palakihin.|Dobleha ang tap sa handout aron padak-on.")}</Text>
+   <Action label={t("Fullscreen program|Buong screen na programa|Tibuok screen nga programa")} glyph="maximize" outline disabled={!size} onPress={open}/>
+   <Text style={[base,{fontSize:13,lineHeight:18,color:"#526d7d",textAlign:"center"}]}>{t("Double-tap the program to enlarge.|I-double tap ang programa para palakihin.|Dobleha ang tap sa programa aron padak-on.")}</Text>
    <View testID="ward-handout-paper" collapsable={false} onLayout={e=>{const {width,height}=e.nativeEvent.layout;if(width>0&&height>0)setSize(old=>old?.width===width&&old?.height===height?old:{width,height});}} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={()=>{touch.current=null;lastTap.current=null;}}>
     {paper}
    </View>
@@ -1131,7 +1131,7 @@ function HandoutPreview({children:paper,t}){
     <NativeSafeAreaView style={{flex:1,backgroundColor:"#142336"}} accessibilityViewIsModal>
       <View style={{paddingHorizontal:10,paddingTop:8,paddingBottom:5,gap:6,backgroundColor:"#153650"}}>
        <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
-        <Text accessibilityRole="header" style={[base,{color:"white",fontFamily:"SourceBold",fontSize:18}]}>{t("Handout|Polyeto|Handout")}</Text>
+        <Text accessibilityRole="header" style={[base,{color:"white",fontFamily:"SourceBold",fontSize:18}]}>{t("Program|Programa|Programa")}</Text>
         <Action label={closeLabel} glyph="x" outline layout={{minHeight:44,paddingHorizontal:10}} onPress={close}/>
        </View>
        <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",justifyContent:"center",gap:6}}>
@@ -2423,7 +2423,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
       </View>
       <View style={row}>
         {[
-          "Handout|Polyeto|Handout",
+          "Program|Programa|Programa",
           "Conductor’s script|Iskrip ng nangangasiwa|Iskrip sa tigpahigayon",
         ].map((l, i) => (
           <Action

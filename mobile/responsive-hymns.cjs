@@ -393,7 +393,7 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  assert.equal(selected.num[1],"11");assert.equal(selected.text[1],"Katotohanan ng Diyos");
  tap("Preview");tap("Script");
  assert.ok(allText().join(" ").includes("hymn number 11, “Katotohanan ng Diyos”"),"English script changed selected hymn edition");
- for(const mode of ["Agenda","Handout"]){
+ for(const mode of ["Program"]){
   tap(mode);assert.ok(allText().join(" ").includes("#11 · Katotohanan ng Diyos"),mode+" changed selected hymn edition");
  }
  // Only the exact catalogue-selected number/title is a safe direct official link.
@@ -412,7 +412,7 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  assert.equal(fitPaper().props.style.transform[0].scale,500/900);assert.equal(fitPaper().props.style.width,340);assert.equal(fitPaper().props.style.height,900);
  tap("Zoom in");assert(fitPaper().props.style.transform[0].scale>500/900);tap("Fit");assert.equal(fitPaper().props.style.transform[0].scale,500/900);
  act(()=>fsModal().props.onRequestClose());assert(!fsModal());assert(paper());
- tap("Fullscreen handout");assert(fsModal());tap("Close");assert(!fsModal());assert.equal(JSON.stringify(JSON.parse(saved)),handoutSaved,"fullscreen, zoom and hymn link mutated stored program");
+ tap("Fullscreen program");assert(fsModal());tap("Close");assert(!fsModal());assert.equal(JSON.stringify(JSON.parse(saved)),handoutSaved,"fullscreen, zoom and hymn link mutated stored program");
  tap("Share");copied=undefined;
  await act(async()=>{tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy text").props.onPress();});
  assert.ok(copied.includes("#11 · Katotohanan ng Diyos"),"handout share changed selected hymn edition");
@@ -492,8 +492,8 @@ console.log("PASS",mixedCases,"mixed hymn-edition script/agenda outputs, legacy 
  tap("Preview");tap("Script");
  assert.ok(allText().join(" ").includes("An Paratubos Nagadan, numero 16"));
  assert.ok(allText().join(" ").includes("Bikol wording draft"));
- tap("Agenda");assert.ok(allText().join(" ").includes("Himno para sa Sakramento"));
- tap("Handout");assert.ok(allText().join(" ").includes("#16 · An Paratubos Nagadan"));
+ tap("Program");assert.ok(allText().join(" ").includes("Himno para sa Sakramento"));
+ assert.ok(allText().join(" ").includes("#16 · An Paratubos Nagadan"));
  tap("Share");
  const copylink=tree.root.findAllByType("Pressable").find(n=>n.props.accessibilityLabel==="Copy link");
  assert.equal(copylink.props.disabled,false,"Bikol output must use existing verified compatible encrypted reader");

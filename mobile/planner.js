@@ -1602,7 +1602,7 @@ module.exports = function planner(runtime) {
           `Archive|Itago|Itago`,
           `Delete|Burahin|Papasa`,
         ],
-        tt = [`Script|Iskrip|Iskrip`, `Agenda`, `Handout|Polyeto|Handout`];
+        tt = [`Script|Iskrip|Iskrip`, `Internal agenda|Panloob na agenda|Internal nga agenda`, `Program|Programa|Programa`];
       function nt(e) {
         const jump=runtime.bottomNavigation&&e===`templates`,destination=jump?`home`:e;
         (_(!1), ee(destination), oe(``), runtime.navigate(destination,!!jump));
@@ -1820,9 +1820,9 @@ module.exports = function planner(runtime) {
           children: [
             n.jsx(`div`, {
               className: `tabs`,
-              children: tt
-                .slice(0, L ? 2 : 3)
-                .map((e, t) =>
+              children: (L ? [0, 1] : [0, 2])
+                .map(t => [tt[t], t])
+                .map(([e, t]) =>
                   n.jsx(
                     `button`,
                     {
@@ -2846,7 +2846,7 @@ ht.length === 0 &&
                                             F(
                                               r
                                                 ? `Hide item|Itago|Tagoa`
-                                                : `Include in handout|Isama sa polyeto|Iapil sa handout`,
+                                                : `Include in public program|Isama sa pampublikong programa|Iapil sa publikong programa`,
                                             ),
                                           ],
                                         },

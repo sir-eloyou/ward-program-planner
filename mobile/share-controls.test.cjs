@@ -227,7 +227,7 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  assertClockBox();
  await openPicker();await tap("Cancel");
  assert.equal(tree.root.findAllByType("SafeAreaView")[0].props.style.backgroundColor,"#102d44");
- await tap("Agenda");
+ await tap("Internal agenda");
  const backing=tree.root.findByProps({testID:"ward-dark-logo-backing"});assert.equal(backing.props.style.backgroundColor,"#fffdf7");
  const logo=backing.findByType("Image");assert.equal(logo.props.resizeMode,"contain");assert.deepEqual(logo.props.style,{width:76,height:108});
  await tap("Script");
@@ -237,7 +237,7 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  const slider=tree.root.findByType("Slider");assert.equal(slider.props.style.flex,1);assert.equal(slider.props.style.maxWidth,undefined);
  await tap("Sections");await tap("Toggle fullscreen");await tap("Toggle night mode");
  assert.equal(tree.root.findAllByType("SafeAreaView")[0].props.style.backgroundColor,"#f7f9fa");
- await tap("Agenda");assert.equal(tree.root.findAllByProps({testID:"ward-dark-logo-backing"}).length,0);
+ await tap("Internal agenda");assert.equal(tree.root.findAllByProps({testID:"ward-dark-logo-backing"}).length,0);
  await tap("Script");await tap("Edit");
  const rootScroll=tree.root.findAllByType("ScrollView")[0];assert.equal(rootScroll.props.contentContainerStyle.paddingBottom,32);
  console.log("PASS live root dark/light safe area, full-width prompter toolbar and flexible slider, fullscreen exit, restore normal root padding");

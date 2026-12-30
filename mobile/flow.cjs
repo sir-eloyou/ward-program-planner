@@ -82,6 +82,8 @@ tap(/^Sacrament Meeting$/);
 assert.equal(data.list.length, 2);
 const pg = data.list[0];
 pg.items[0].notes = "synthetic private note";
+pg.items[0].public=false;
+pg.items[0].text[0]="SYNTHETIC_INTERNAL_ONLY";
 for (const value of ["", "0", "10"]) {
   change(
     tree.root
@@ -91,7 +93,12 @@ for (const value of ["", "0", "10"]) {
   );
   assert.equal(saved.list[0].attendance, value === "" ? null : Number(value));
   tap(/^Preview$/);
+  assert.equal(tree.root.findAllByType("button").filter(n=>/^(Script|Program|Agenda|Internal agenda|Handout)$/.test(text(n))).map(text).sort().join(","),"Program,Script");
+  tap(/^Program$/); const programPaper=tree.root.findByType("article");assert(!text(programPaper).includes("synthetic private note"));assert(!text(programPaper).includes("SYNTHETIC_INTERNAL_ONLY"));
+  tap(/^Script$/);assert(text(tree.root.findByType("article")).includes("synthetic private note"));
+  tap(/^Program$/);
   tap(/^Print \/ PDF$/);
+  assert(!text(printed).includes("synthetic private note")&&!text(printed).includes("SYNTHETIC_INTERNAL_ONLY"));
   assert.equal(text(printed).includes("Attendance: " + value), !!value);
   tap(/^Share$/);
   const panel = tree.root.findByType("share");
@@ -110,6 +117,7 @@ for (const value of ["", "0", "10"]) {
   tap(/^Back$/);
 }
 tap(/^Conduct$/);
+tap(/^Internal agenda$/);assert(text(tree.root.findByType("article")).includes("synthetic private note"));assert(text(tree.root.findByType("article")).includes("SYNTHETIC_INTERNAL_ONLY"));tap(/^Script$/);
 tap(/^Teleprompter$/);
 const t = tree.root.findByType("prompter");
 assert.ok(t.props.blocks[0].text.includes("Welcome to the sacrament meeting."));

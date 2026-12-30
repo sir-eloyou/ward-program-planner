@@ -202,5 +202,10 @@
   "No programs to record.": "Mayong programang irerekord.",
   "All programs recorded.": "Nairekord na an gabos na programa.",
   "program not recorded": "programang mayo pang rekord",
-  "programs not recorded": "programang mayo pang rekord"
+  "programs not recorded": "programang mayo pang rekord",
+  "Program": "Programa",
+  "Internal agenda": "Panloob na agenda",
+  "Include in public program": "Ikaiba sa programang ipamamahagi",
+  "Fullscreen program": "Tibuok na screen kan programa",
+  "Double-tap the program to enlarge.": "Doblehon an pagtap sa programa tanganing padakulaon."
 }
