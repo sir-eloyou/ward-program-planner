@@ -127,6 +127,7 @@ function field(label) {
   const value=["","0","10"][i%3];
   await act(async()=>field("Not recorded").props.onChangeText(value));
   await press("Preview");await press("Program design");
+  if(i===0){await press("Script");assert(!tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Program design"));assert(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Print / PDF"));await press("Program");assert(tree.root.findAllByType("Pressable").some(b=>b.props.accessibilityLabel==="Program design"));}
   await press("Border");await press(frames[i]);await press("Icon");await press(marks[i]);
   assert.deepEqual(JSON.parse(saved).list[0].paperStyle,{frame:i,mark:i,header:1,columns:0,typography:0});
   await press("Print / PDF");
@@ -178,6 +179,7 @@ function field(label) {
     assert.equal(node.findAllByType("View").filter(n=>n.props.testID==="ward-paper-header-rule").length,[1,5].includes(header)?1:0);
     const lines=node.findAllByType("View").find(n=>n.props.testID==="ward-paper-church-name").findAllByType("Text");
     assert.deepEqual(lines.map(n=>n.children.join("")),design.churchLines(typography));
+    if(typography>=3){const tf=require("./paper-typefaces.cjs").typeface(typography);assert.deepEqual(lines.map(n=>[n.props.style].flat(Infinity).filter(Boolean).reverse().find(s=>s.fontFamily)?.fontFamily),[tf.outer,tf.title,tf.outer]);}
     assert(lines.every(n=>n.props.allowFontScaling===false&&n.props.numberOfLines==null),"no clipped or accessibility-scaled paper header lines");
     for(const val of Object.values(sampleFields))assert(node.findAllByType("Text").some(n=>n.children.join("")===val),val);
     parity.push({header,typography,half,width,layout,order:expected});
@@ -186,7 +188,7 @@ function field(label) {
 
  for(const [label,value] of Object.entries(sampleFields))await act(async()=>field(label).props.onChangeText(value));
  await press("Preview");await press("Program design");
- for(let header=1;header<6;header++)for(let typography=0;typography<3;typography++){
+ for(let header=1;header<6;header++)for(let typography=0;typography<6;typography++){
   await press("Header");await press(design.headers[header]);await press("Type");await press(design.typographyOptions[typography]);
   assert.equal(JSON.parse(saved).list[0].paperStyle.header,header);assert.equal(JSON.parse(saved).list[0].paperStyle.typography,typography);
   await press("Print / PDF");const o=captured.pop();assert(o.html.includes('paper-head-'+header+' paper-type-'+typography));assert(o.html.includes('aria-label="The Church of Jesus Christ of Latter-day Saints"'));assert(o.html.includes("font-family:WardLora"));for(const line of design.churchLines(typography))assert(o.html.includes(line));
@@ -200,7 +202,7 @@ function field(label) {
   fs.writeFileSync(output+`/half-header-${header}-type-${typography}.html`,h.html);
   halfSwitch=tree.root.findAllByType("Switch").find(n=>n.props.testID==="ward-preview-half");await act(async()=>halfSwitch.props.onValueChange(false));
  }
- fs.writeFileSync(output+"/header-parity.json",JSON.stringify(parity));assert.equal(parity.length,90);console.log("PASS actual 90 native preview / print header parity cases full and half page");
+ fs.writeFileSync(output+"/header-parity.json",JSON.stringify(parity));assert.equal(parity.length,180);console.log("PASS actual 180 native preview / print header parity cases full and half page");
  await press("Header");await press(design.headers[0]);assert(!headerTree(),"Original native preview must retain legacy header");
  await press("Print / PDF");const legacy=captured.pop();assert.ok(legacy.html.includes('<header class="paper-head paper-head-0">'));fs.writeFileSync(output+"/legacy-original-header.html",legacy.html);
  await press("Back");
@@ -213,5 +215,5 @@ function field(label) {
  fs.writeFileSync(output+"/bikol-share.html",bikol.html);await press("Close");await press("Back");
  fs.writeFileSync(output+"/cases.json",JSON.stringify(rows));
  await act(async()=>tree.unmount());
- console.log("26 exact native print / share HTML cases captured (including two Bikol paths)");
+ console.log("56 exact native print / share HTML cases captured (including two Bikol paths)");
 })().catch(e=>{console.error(e);process.exitCode=1;});

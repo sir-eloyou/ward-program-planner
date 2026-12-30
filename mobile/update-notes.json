@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.19",
-  "versionCode": 22,
+  "versionName": "0.2.20",
+  "versionCode": 23,
   "notes": {
     "en": [
-      "Aligned Programs status filters across tablet widths; equal spacing while keeping familiar phone controls.",
-      "Improved fullscreen Script scrolling from the initial 100% text size, with adjustable reading size.",
-      "Synchronized Program Preview and printed paper header layout, preserving design and all saved programs."
+      "Readable Program design summary and all option labels in both light and dark themes.",
+      "Three additional licensed typefaces: Elegant Garamond, Classic Baskerville and Geometric Montserrat.",
+      "Design controls stay in Program preview; Script keeps its fullscreen reading, share and print controls."
     ],
     "tl": [
-      "Pantay at nakaayos ang status filters sa tablet; nananatili ang pamilyar na controls sa phone.",
-      "Mas maayos ang pag-scroll ng fullscreen Iskrip sa unang 100% na laki ng teksto.",
-      "Magkatugma ang header ng Programa sa Preview at Print/PDF; nananatili ang disenyo at naka-save na data."
+      "Malinaw na buod at lahat ng pagpipilian sa disenyo ng Programa sa maliwanag at madilim na tema.",
+      "Tatlong dagdag na font: Elegant Garamond, Classic Baskerville at Geometric Montserrat.",
+      "Nasa Program preview ang Design; nananatili ang fullscreen, Share at Print sa Iskrip."
     ]
   }
 }

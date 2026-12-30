@@ -88,7 +88,7 @@ const row = {
 };
 const base = { fontFamily: "Source", fontSize: 16, color: ink, flexShrink: 1, minWidth: 0, includeFontPadding: false };
 function nativeTextStyle(style) {
-  if (style.fontFamily !== "Source") return style;
+  if (style.fontFamily !== "Source") return PaperTypefaces.resolveBold(style);
   const w = style.fontWeight === "bold" ? 700 : Number(style.fontWeight || 400);
   return {...style,fontFamily:w>=700?"SourceBold":w>=500?"SourceSemibold":"Source",fontWeight:"normal"};
 }
@@ -147,12 +147,13 @@ const askYes = (title) =>
     ]),
   );
 function Action({ label, onPress, disabled = false, outline = false, glyph, layout, selected }) {
-  const scale=tabletScale(usePlannerDimensions());
+  const scale=tabletScale(usePlannerDimensions()),theme=useContext(ThemeContext),night=useContext(Night);
+  const palette=DesignContrast.palette(night||theme.paint),foreground=disabled?palette.disabledText:outline?palette.text:palette.solidText;
   return (
-    <Pressable
+    <PaintScope paint={false}><Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={selected===undefined?undefined:{selected,disabled}}
+      accessibilityState={{...(selected===undefined?{}:{selected}),disabled}}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -160,22 +161,16 @@ function Action({ label, onPress, disabled = false, outline = false, glyph, layo
         scale>1&&{minHeight:dp(48,scale),paddingHorizontal:dp(14,scale),paddingVertical:dp(10,scale)},
         glyph && { flexDirection: "row", gap: dp(8,scale) },
         layout,
-        pressed && { opacity: 0.82 },
-        outline && {
-          backgroundColor: "white",
-          borderWidth: 1,
-          borderColor: border,
-        },
-        disabled && { opacity: 0.45 },
+        {backgroundColor:disabled?palette.disabled:outline?(pressed?palette.pressed:palette.control):(pressed?palette.solidPressed:palette.solid),borderWidth:1,borderColor:outline||disabled?palette.controlBorder:palette.solid},
       ]}
     >
-      {glyph && <View accessible={false} importantForAccessibility="no"><Glyph name={glyph} size={dp(20,scale)} color={outline ? blue : "white"} /></View>}
+      {glyph && <View accessible={false} importantForAccessibility="no"><Glyph name={glyph} size={dp(20,scale)} color={foreground} /></View>}
       <Text
-        style={[base, { color: outline ? ink : "white", fontFamily: "SourceSemibold", fontSize:dp(16,scale),lineHeight:dp(22,scale), textAlign:"center", textAlignVertical:"center" }]}
+        style={[base, { color:foreground, fontFamily: "SourceSemibold", fontSize:dp(16,scale),lineHeight:dp(22,scale), textAlign:"center", textAlignVertical:"center" }]}
       >
         {label}
       </Text>
-    </Pressable>
+    </Pressable></PaintScope>
   );
 }
 function Dialog({ children, close, accessibilityLabel, testID, keyboardAware=false, keyboardExpected=false }) {
@@ -1154,8 +1149,9 @@ const ScriptFullscreenReader=require("./script-fullscreen.cjs").createScriptFull
  View:NativeView,Text:NativeText,Pressable:NativePressable,ScrollView:NativeScrollView,
  Modal,SafeAreaView:NativeSafeAreaView,ThemeContext,Action,useWindowDimensions
 });
-function PreviewTools({program,save,t,langs,language,setLanguage,paperSize,setPaperSize,half,setHalf,share,print}) {
-  const {width,fontScale=1}=usePlannerDimensions();
+function PreviewTools({program,save,t,langs,language,setLanguage,paperSize,setPaperSize,half,setHalf,share,print,showDesign=true}) {
+  const {width,fontScale=1}=usePlannerDimensions(),theme=useContext(ThemeContext),night=useContext(Night);
+  const palette=DesignContrast.palette(night||theme.paint);
   const [designOpen,setDesignOpen]=useState(false);
   const columns=width>=680&&fontScale<=1.15?6:width<350||fontScale>1.2?2:3;
   const height=fontScale>1.2?60:50;
@@ -1164,12 +1160,12 @@ function PreviewTools({program,save,t,langs,language,setLanguage,paperSize,setPa
   const title=t("Language|Wika|Pinulongan");
   const cancel=t("Cancel|Kanselahin|Kanselahon");
   const action=(caption,label,glyph,onPress,solid=false,expanded)=>(
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded===undefined?undefined:{expanded}}
+    <PaintScope paint={false}><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded===undefined?undefined:{expanded}}
       onPress={onPress} style={({pressed})=>[primary,{flex:1,minWidth:0,width:"100%",minHeight:height,paddingHorizontal:5,paddingVertical:7,flexDirection:"row",gap:4,
-      backgroundColor:solid?blue:"white",borderWidth:1,borderColor:solid?blue:border},pressed&&{opacity:.78}]}>
-      <View accessible={false} importantForAccessibility="no-hide-descendants"><Glyph name={glyph} color={solid?"white":blue} size={16}/></View>
-      <Text style={[base,{fontFamily:"SourceSemibold",textAlign:"center",textAlignVertical:"center",color:solid?"white":ink,lineHeight:20}]}>{caption}</Text>
-    </Pressable>
+      backgroundColor:solid?(pressed?palette.solidPressed:palette.solid):(pressed?palette.pressed:palette.control),borderWidth:1,borderColor:solid?palette.solid:palette.controlBorder}]}>
+      <View accessible={false} importantForAccessibility="no-hide-descendants"><Glyph name={glyph} color={solid?palette.solidText:palette.text} size={16}/></View>
+      <Text style={[base,{fontFamily:"SourceSemibold",textAlign:"center",textAlignVertical:"center",color:solid?palette.solidText:palette.text,lineHeight:20}]}>{caption}</Text>
+    </Pressable></PaintScope>
   );
   const shareLabel=t("Share|Ibahagi|Ipaambit"),printLabel=t("Print / PDF|I-print / PDF|I-print / PDF"),designLabel=t("Program design|Disenyo ng programa|Disenyo sa programa");
   const pageWord=t("page|pahina|panid");
@@ -1183,14 +1179,14 @@ function PreviewTools({program,save,t,langs,language,setLanguage,paperSize,setPa
     </View>,
     action(shareLabel,shareLabel,"upload",share),
     action(printLabel,printLabel,"printer",print,true),
-    action(t("Design|Disenyo|Disenyo"),designLabel,"settings",()=>setDesignOpen(v=>!v),false,designOpen)
+    ...(showDesign?[action(t("Design|Disenyo|Disenyo"),designLabel,"settings",()=>setDesignOpen(v=>!v),false,designOpen)]:[])
   ];
   const rows=[];for(let i=0;i<controls.length;i+=columns)rows.push(controls.slice(i,i+columns));
   return <View testID="ward-preview-tools" style={{width:"100%",gap:8}}>
     {rows.map((items,rowIndex)=><View key={rowIndex} testID="ward-preview-tool-row" style={{width:"100%",flexDirection:"row",alignItems:"stretch",gap:7}}>
       {items.map((item,i)=><View key={i} testID="ward-preview-tool-slot" style={control}>{item}</View>)}
     </View>)}
-    {designOpen&&<Design program={program} save={save} t={t} expanded hideTrigger/>}
+    {showDesign&&designOpen&&<Design program={program} save={save} t={t} expanded hideTrigger/>}
   </View>;
 }
 function PreviewActions({items,txt}) {
@@ -1514,12 +1510,12 @@ function HostContent(p) {
   const { tag, children: raw, className: c = "", parent, caption } = p;
   const night = useContext(Night),
     {mode:liveMode}=useContext(LiveLayout),
-    submit = useContext(Submit),
+    submit = useContext(Submit),paperTypeface=useContext(PaperTextContext),theme=useContext(ThemeContext),
     { width, height, fontScale = 1 } = usePlannerDimensions(),scale=tabletScale({width,height,fontScale});
   const items = children(raw),
     cls = c.split(" "),
     color = night ? "#f4f7fa" : ink,
-    txt = { ...base, color },
+    txt = { ...base, color,...(paperTypeface?{fontFamily:paperTypeface.body}:null) },
     dark = parent === "tools" || parent === "nav" || c === "brand";
   if (tag === "option" || tag === "style" || tag === "datalist" || p.id === "android-download") return null;
   if (tag === "header")
@@ -1636,7 +1632,7 @@ function HostContent(p) {
   if(p["data-native-hymn-link"]&&tag==="a"){
     const title=textOf(items).trim();
     if(!OfficialHymns.isOfficial(p.href))return <Text style={txt}>{title}</Text>;
-    return <Text accessibilityRole="link" accessibilityLabel={title} onTouchStart={e=>e.stopPropagation?.()} onTouchEnd={e=>e.stopPropagation?.()} onPress={()=>Linking.openURL(p.href).catch(()=>Alert.alert("Ward Planner","Could not open the official hymn."))} style={[txt,{color:"#256185",fontFamily:"SourceSemibold",textDecorationLine:"underline",paddingVertical:5}]}>{title}</Text>;
+    return <Text accessibilityRole="link" accessibilityLabel={title} onTouchStart={e=>e.stopPropagation?.()} onTouchEnd={e=>e.stopPropagation?.()} onPress={()=>Linking.openURL(p.href).catch(()=>Alert.alert("Ward Planner","Could not open the official hymn."))} style={[txt,{color:"#256185",fontFamily:paperTypeface?.body||"SourceSemibold",textDecorationLine:"underline",paddingVertical:5}]}>{title}</Text>;
   }
   if (tag === "button" || tag === "a") {
     const semanticLabel=parent==="week"?[textOf(items[0]),textOf(items[1])].filter(Boolean).join(" · "):items.some(x=>["draft","ready"].includes(x?.props?.className))?items.map(textOf).filter(Boolean).join(" · "):textOf(items).trim();
@@ -1679,11 +1675,13 @@ function HostContent(p) {
           </Text>
         </Pressable>
       );
+    const scopedProgramControls=["workspace-back","workspace-conduct","workspace-tab","preview-format","preview-action","conduct-toolbar-action","conduct-toolbar-edit","conduct-timer-reset","compact-toolbar-action","compact-toolbar-back"].includes(parent);
+    const programPalette=DesignContrast.palette(night||theme.paint);
     const nav = parent === "nav",
       active = c === "on" || p["aria-pressed"]===true,
       linkStyle = tag === "a" || c === "link",
       solid = c === "primary" || c === "apk-download";
-    const tone =
+    const tone = scopedProgramControls ? (p.disabled?programPalette.disabledText:solid||active?programPalette.solidText:programPalette.text) :
       (active&&["workspace-tab","preview-format"].includes(parent)) || solid || dark
         ? nav && !active
           ? "#cedce5"
@@ -1694,7 +1692,7 @@ function HostContent(p) {
     const displayed =
       nav && width <= 550 ? items.filter((x) => !x?.type?.glyph) :
       parent==="entry-action-labeled"&&items.length===1&&items[0]?.type?.glyph?[...items,label]:items;
-    return (
+    const controlNode=(
       <Pressable
         accessibilityLabel={label}
         accessibilityRole={tag === "a" ? "link" : "button"}
@@ -1746,6 +1744,7 @@ function HostContent(p) {
           parent==="compact-toolbar-back"&&{alignSelf:"flex-start",paddingHorizontal:4,minHeight:44,justifyContent:"flex-start"},
           parent==="week-arrow"&&{width:"100%",minWidth:0,minHeight:48,paddingHorizontal:4},
           ["entry-action","entry-action-labeled"].includes(parent)&&{width:"100%",alignSelf:"stretch",flexGrow:1,minWidth:0,minHeight:fontScale>1.25?56:48,paddingHorizontal:5,borderWidth:solid?0:1,borderColor:border,backgroundColor:solid?"#173f60":night?"#36526b":"white"},
+          scopedProgramControls&&{opacity:1,backgroundColor:p.disabled?programPalette.disabled:solid||active?(pressed?programPalette.solidPressed:programPalette.solid):pressed?programPalette.pressed:programPalette.control,borderWidth:1,borderColor:solid||active?programPalette.solid:programPalette.controlBorder},
         ]}
       >
         {parent==="week" ? <View style={{alignItems:"center",justifyContent:"center",gap:3}}>
@@ -1766,6 +1765,7 @@ function HostContent(p) {
         )}
       </Pressable>
     );
+    return scopedProgramControls?<PaintScope paint={false}>{controlNode}</PaintScope>:controlNode;
   }
   if (tag === "br") return <View style={{ width: "100%" }} />;
   if (tag === "form")
@@ -1803,7 +1803,7 @@ function HostContent(p) {
       const content=items.slice(2).filter(Boolean);
       return <Paper program={p.program} modern>
         {style.header?<ProgramPaperHeader program={p.program} info={info}/>:mix(items.slice(0,2),{...txt,color:ink},"article")}
-        <PaperColumns program={p.program} rows={content} textOfRow={textOf} renderRow={(part,i)=><View key={i} style={{minWidth:0,flexShrink:1}}>{mix([part],{...txt,color:ink,fontSize:15},"article")}</View>} info={info}/>
+        <PaperTextContext.Provider value={style.header&&style.typography>=3?PaperTypefaces.typeface(style.typography):null}><PaperColumns program={p.program} rows={content} textOfRow={textOf} renderRow={(part,i)=><View key={i} style={{minWidth:0,flexShrink:1}}>{mix([part],{...txt,color:ink,fontSize:15,...(style.header&&style.typography>=3?{fontFamily:PaperTypefaces.typeface(style.typography).body}:null)},"article")}</View>} info={info}/></PaperTextContext.Provider>
       </Paper>;
     }
     return <Paper program={p.program}>{mix(items, txt, "article")}</Paper>;
@@ -1942,6 +1942,8 @@ const jsx = (type, props = {}, key) => {
 };
 const { frames, marks, headers, columnOptions, typographyOptions, churchName, churchLines, newPaperStyle, styleOf, corners, logos, useTwoColumns, splitRows, rowWeight } = require("./design");
 const {SCREEN:headerMetrics,compactHeaderCss,previewHeaderPlan}=require('./paper-header-metrics.cjs');
+const PaperTypefaces=require("./paper-typefaces.cjs"),PaperTextContext=React.createContext(null);
+const DesignContrast=require("./design-contrast.cjs");
 function SymbolMark({ program, compactHeader=false, headerScale=1 }) {
   const { mark } = styleOf(program),night=useContext(Night);
   const metric=value=>compactHeader?Math.round(value*headerMetrics.symbolScale*headerScale):value;
@@ -2101,15 +2103,15 @@ function ProgramPaperHeader({program,info}){
  const {width}=usePlannerDimensions(),[measured,setMeasured]=useState(0);
  const plan=previewHeaderPlan(header,{half,width:measured||Math.max(1,width-64)});
  const modern=header===2,editorial=header===3,compact=header===4,first=header===5;
- const titleFamily=typography===1?"SourceBold":"Lora",outerFamily=typography===2?"Lora":typography===0?"SourceSemibold":"Source";
+ const typographyFace=PaperTypefaces.typeface(typography),titleFamily=typographyFace.title,outerFamily=typographyFace.outer;
  const px=(size,scale)=>Math.round(size*scale*10)/10;
  const titleText=(value,size,align="center",scale=plan.whole)=><Text allowFontScaling={false} style={[heading,{fontFamily:titleFamily,color:navy,fontSize:px(size,scale),lineHeight:px(size*1.3,scale),textAlign:align}]}>{value}</Text>;
- const minor=(value,align="center",size=hm.metadata,scale=plan.whole)=>!!value&&<Text allowFontScaling={false} style={[base,{fontSize:px(size,scale),lineHeight:px(size*1.4,scale),color:"#52697a",textAlign:align}]}>{value}</Text>;
+ const minor=(value,align="center",size=hm.metadata,scale=plan.whole)=>!!value&&<Text allowFontScaling={false} style={[base,{fontFamily:typographyFace.meta,fontSize:px(size,scale),lineHeight:px(size*1.4,scale),color:"#52697a",textAlign:align}]}>{value}</Text>;
  const rule=(small=false)=><View testID="ward-paper-header-rule" style={{height:1,backgroundColor:"#b58a46",alignSelf:small?"center":"stretch",width:small?"24%":"100%",marginVertical:px(hm.ruleGap,plan.whole)}}/>;
  const church=(align="center",small=false,scale=plan.whole)=><View accessible accessibilityLabel={churchName} testID="ward-paper-church-name" style={{gap:px(hm.smallGap,scale),minWidth:0}}>
  {churchLines(typography).map((line,j)=><Text allowFontScaling={false} key={j} style={[base,{fontFamily:j===1?titleFamily:outerFamily,fontSize:px(j===1?(small?hm.middleSmall:hm.middle):(small?hm.outerSmall:hm.outer),scale),lineHeight:px(j===1?(small?hm.middleSmallLine:hm.middleLine):(small?hm.outerSmallLine:hm.outerLine),scale),color:navy,textAlign:align}]}>{line}</Text>)}</View>;
  const unit=(align="center",scale=plan.whole)=><View testID="ward-paper-header-unit" style={{gap:px(hm.smallGap,scale),minWidth:0,flexShrink:1}}>{!!ward&&titleText(ward,compact?hm.unitCompact:hm.unit,align,scale)}{minor(stake,align,hm.metadata,scale)}</View>;
- const meta=(align="center",big=false,scale=plan.whole)=><View testID="ward-paper-header-meta" style={{gap:px(hm.smallGap,scale),minWidth:0}}>{titleText(title,big?hm.titleFirst:modern?hm.titleModern:hm.title,align,scale)}{minor(details,align,hm.metadata,scale)}{!!attendance&&<Text allowFontScaling={false} style={[base,{fontSize:px(hm.metadata,scale),textAlign:align,fontFamily:"SourceSemibold",color:navy}]}>{attendance}</Text>}{minor(notice,align,hm.notice,scale)}</View>;
+ const meta=(align="center",big=false,scale=plan.whole)=><View testID="ward-paper-header-meta" style={{gap:px(hm.smallGap,scale),minWidth:0}}>{titleText(title,big?hm.titleFirst:modern?hm.titleModern:hm.title,align,scale)}{minor(details,align,hm.metadata,scale)}{!!attendance&&<Text allowFontScaling={false} style={[base,{fontSize:px(hm.metadata,scale),textAlign:align,fontFamily:typographyFace.metaBold,color:navy}]}>{attendance}</Text>}{minor(notice,align,hm.notice,scale)}</View>;
  const symbol=(scale=plan.whole)=>mark!==6?<View testID="ward-paper-header-mark" style={{alignSelf:"center",flexShrink:0}}><SymbolMark program={program} compactHeader headerScale={scale}/></View>:null;
  const identity=(align="left",scale=plan.side)=><View testID="ward-paper-header-identity" style={{flexDirection:"row",alignItems:"center",gap:px(hm.sideGap,scale),minWidth:0}}>
  {symbol(scale)}<View style={{flex:1,minWidth:0,gap:px(hm.identityGap,scale)}}>{church(align,compact,scale)}{unit(align,scale)}</View></View>;
@@ -2186,39 +2188,43 @@ function Paper({ children, program, modern=false }) {
   );
 }
 function Design({ program, save, t, expanded, hideTrigger=false }) {
- const [open,set]=useState(false),[tab,selectTab]=useState("header"),[,refresh]=useState(0);
- const {width,fontScale=1}=usePlannerDimensions(),night=useContext(Night);
+ const [open,set]=useState(false),[tab,selectTab]=useState("header"),[,refresh]=useState(0),[showLicenses,setShowLicenses]=useState(false);
+ const {width,fontScale=1}=usePlannerDimensions(),night=useContext(Night),theme=useContext(ThemeContext);
+ const palette=DesignContrast.palette(night||theme.paint);
  const cats=[["header","Header"],["frame","Border"],["mark","Icon"],["columns","Columns"],["typography","Type"]];
  const options=({header:headers,frame:frames,mark:marks,columns:columnOptions,typography:typographyOptions})[tab],style=styleOf(program);
  const count=width>=680&&fontScale<=1.25?4:width>=340&&fontScale<=1.3?3:2;
  const rows=[];for(let i=0;i<options.length;i+=count)rows.push(options.slice(i,i+count));
  const select=i=>{program.paperStyle={...styleOf(program),[tab]:i};refresh(x=>x+1);save()};
  const thumb=i=>{
-  if(tab==="typography")return <NativeText style={{fontFamily:i===1?"SourceBold":"Lora",fontSize:30,lineHeight:42,color:navy}}>{i===2?"Ag":"Aa"}</NativeText>;
-  if(tab==="header")return <View style={{width:44,height:46,borderColor:navy,borderWidth:1,backgroundColor:"white",padding:4,gap:3,alignItems:[2,4].includes(i)?"flex-start":"center",justifyContent:"center"}}>{(i===5?[32,17,24,20]:i===4?[17,30,20,27]:[26,17,30,21]).map((w,j)=><View key={j} style={{width:w,height:j===(i===5?0:1)?3:1,backgroundColor:j===1?navy:"#b58a46"}}/>)}</View>;
-  if(tab==="columns")return <View style={{width:44,height:46,borderColor:navy,borderWidth:1,backgroundColor:"white",padding:4,gap:3,flexDirection:"row",justifyContent:"center"}}>{Array.from({length:i===2?2:1},(_,k)=><View key={k} style={{flex:1,gap:4,justifyContent:"center"}}>{[1,2,3,4].map(j=><View key={j} style={{height:1,backgroundColor:navy}}/>)}</View>)}</View>;
+  if(tab==="typography")return <View testID="ward-design-type-swatch" style={{width:48,height:48,borderRadius:4,backgroundColor:palette.paper,borderColor:palette.paperBorder,borderWidth:1,alignItems:"center",justifyContent:"center"}}><NativeText style={{fontFamily:PaperTypefaces.typeface(i).title,fontSize:28,lineHeight:40,color:palette.paperInk}}>{i===2?"Ag":"Aa"}</NativeText></View>;
+  if(tab==="header")return <View style={{width:44,height:46,borderColor:palette.paperBorder,borderWidth:1,backgroundColor:palette.paper,padding:4,gap:3,alignItems:[2,4].includes(i)?"flex-start":"center",justifyContent:"center"}}>{(i===5?[32,17,24,20]:i===4?[17,30,20,27]:[26,17,30,21]).map((w,j)=><View key={j} style={{width:w,height:j===(i===5?0:1)?3:1,backgroundColor:j===1?palette.paperInk:palette.paperGold}}/>)}</View>;
+  if(tab==="columns")return <View style={{width:44,height:46,borderColor:palette.paperBorder,borderWidth:1,backgroundColor:palette.paper,padding:4,gap:3,flexDirection:"row",justifyContent:"center"}}>{Array.from({length:i===2?2:1},(_,k)=><View key={k} style={{flex:1,gap:4,justifyContent:"center"}}>{[1,2,3,4].map(j=><View key={j} style={{height:1,backgroundColor:palette.paperInk}}/>)}</View>)}</View>;
   const a=tab==="mark"?logos[i]:(i?corners[i]:original),isMark=tab==="mark";
-  return <View style={{width:42,height:48,alignItems:"center",justifyContent:"center",backgroundColor:"white",borderWidth:isMark?0:1,borderColor:navy,borderLeftWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1,borderRightWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1}}>
-   {!isMark&&![1,6,8,9,10].includes(i)&&<View style={{position:"absolute",inset:3,borderWidth:1,borderColor:"#b58a46"}}/>}
-   {a?<SvgXml xml={a} width={isMark?35:25} height={isMark?40:25}/>:isMark&&i===0?<Image source={require("./church-symbol.png")} style={{width:32,height:42}} resizeMode="contain"/>:isMark?<Text style={[base,{color:navy}]}>—</Text>:<View style={{width:28,height:1,backgroundColor:"#b58a46"}}/>}
+  return <View style={{width:42,height:48,alignItems:"center",justifyContent:"center",backgroundColor:palette.paper,borderWidth:isMark?0:1,borderColor:palette.paperBorder,borderLeftWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1,borderRightWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1}}>
+   {!isMark&&![1,6,8,9,10].includes(i)&&<View style={{position:"absolute",inset:3,borderWidth:1,borderColor:palette.paperGold}}/>}
+   {a?<SvgXml xml={a} width={isMark?35:25} height={isMark?40:25}/>:isMark&&i===0?<Image source={require("./church-symbol.png")} style={{width:32,height:42}} resizeMode="contain"/>:isMark?<Text style={[base,{color:palette.paperInk}]}>—</Text>:<View style={{width:28,height:1,backgroundColor:palette.paperGold}}/>}
   </View>;
  };
  return <View style={{...box,gap:8}} testID="ward-compact-paper-design">
   {!hideTrigger&&<Action outline label={t("Program design|Disenyo ng programa|Disenyo sa programa")} onPress={()=>set(!open)}/>}
-  {(expanded??open)&&<>
-   <View style={{flexDirection:"row",alignItems:"center",gap:10,padding:8,backgroundColor:night?"#274054":"#e7eff2",borderRadius:8}}>
-    <View style={{width:70,height:85,padding:7,backgroundColor:"white",borderColor:"#b58a46",borderWidth:1,alignItems:"center",justifyContent:"center",gap:4}}>{style.mark===0?<Image source={require("./church-symbol.png")} resizeMode="contain" style={{width:34,height:48}}/>:style.mark===6?null:<SvgXml xml={logos[style.mark]} width={34} height={34}/>}<View style={{width:39,height:2,backgroundColor:"#294e63"}}/><View style={{width:44,height:1,backgroundColor:"#b58a46"}}/><View style={{width:42,height:1,backgroundColor:"#b58a46"}}/></View>
-    <View style={{flex:1,minWidth:0,gap:3}}><Text style={[base,{fontFamily:"SourceBold"}]}>{t("Live preview|Live na preview|Live nga preview")}</Text><Text style={base}>{headers[style.header]}</Text><Text style={[base,{fontSize:13,lineHeight:18}]}>{frames[style.frame]} · {marks[style.mark]} · {columnOptions[style.columns]} · {typographyOptions[style.typography]}</Text><Text style={[base,{fontSize:12}]}>{t("Changes appear on the paper below.|Makikita sa papel sa ibaba.|Makita sa papel sa ubos.")}</Text></View>
+  {(expanded??open)&&<PaintScope paint={false}>
+   <View testID="ward-design-summary" style={{flexDirection:"row",alignItems:"center",gap:10,padding:8,backgroundColor:palette.summary,borderColor:palette.controlBorder,borderWidth:1,borderRadius:8}}>
+    <View style={{width:70,height:85,padding:7,backgroundColor:palette.paper,borderColor:palette.paperGold,borderWidth:1,alignItems:"center",justifyContent:"center",gap:4}}>{style.mark===0?<Image source={require("./church-symbol.png")} resizeMode="contain" style={{width:34,height:48}}/>:style.mark===6?null:<SvgXml xml={logos[style.mark]} width={34} height={34}/>}<View style={{width:39,height:2,backgroundColor:palette.paperInk}}/><View style={{width:44,height:1,backgroundColor:palette.paperGold}}/><View style={{width:42,height:1,backgroundColor:palette.paperGold}}/></View>
+    <View style={{flex:1,minWidth:0,gap:3}}><Text style={[base,{fontFamily:"SourceBold",color:palette.text}]}>{t("Live preview|Live na preview|Live nga preview")}</Text><Text style={[base,{color:palette.text}]}>{headers[style.header]}</Text><Text style={[base,{fontSize:13,lineHeight:18,color:palette.muted}]}>{frames[style.frame]} · {marks[style.mark]} · {columnOptions[style.columns]} · {typographyOptions[style.typography]}</Text><Text style={[base,{fontSize:12,color:palette.muted}]}>{t("Changes appear on the paper below.|Makikita sa papel sa ibaba.|Makita sa papel sa ubos.")}</Text></View>
    </View>
-   <View style={{flexDirection:"row",flexWrap:width<680||fontScale>1.3?"wrap":"nowrap",gap:4}}>{cats.map(([key,label])=><Pressable key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected:tab===key}} onPress={()=>selectTab(key)} style={{flex:1,flexBasis:width<680||fontScale>1.3?"30%":"auto",minWidth:fontScale>1.3?85:0,minHeight:46,borderRadius:7,backgroundColor:tab===key?blue:"white",borderWidth:1,borderColor:border,justifyContent:"center",paddingHorizontal:3}}><Text style={[base,{fontSize:14,color:tab===key?"white":ink,fontFamily:"SourceSemibold",textAlign:"center"}]}>{label}</Text></Pressable>)}</View>
-   <Text style={[base,{fontSize:14,fontFamily:"SourceBold"}]}>{options[style[tab]]} · {options.length} options</Text>
+   <View style={{flexDirection:"row",flexWrap:width<680||fontScale>1.3?"wrap":"nowrap",gap:4}}>{cats.map(([key,label])=><Pressable key={key} testID={"ward-design-tab-"+key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected:tab===key}} onPress={()=>selectTab(key)} style={({pressed})=>({flex:1,flexBasis:width<680||fontScale>1.3?"30%":"auto",minWidth:fontScale>1.3?85:0,minHeight:46,borderRadius:7,backgroundColor:tab===key?(pressed?palette.tabPressed:palette.tabSelected):(pressed?palette.pressed:palette.control),borderWidth:tab===key?2:1,borderColor:tab===key?palette.selectedBorder:palette.controlBorder,justifyContent:"center",paddingHorizontal:3})}><Text style={[base,{fontSize:14,color:tab===key?palette.tabSelectedText:palette.text,fontFamily:"SourceSemibold",textAlign:"center"}]}>{label}</Text></Pressable>)}</View>
+   <Text style={[base,{fontSize:14,fontFamily:"SourceBold",color:palette.text}]}>{options[style[tab]]} · {options.length} options</Text>
    <View style={{gap:5}}>{rows.map((r,ri)=><View key={ri} style={{flexDirection:"row",gap:5}}>{Array.from({length:count},(_,ci)=>{
     const option=ri*count+ci,label=r[ci],active=style[tab]===option;
-    return label?<Pressable key={ci} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{selected:active}} onPress={()=>select(option)} style={{flex:1,minWidth:0,minHeight:fontScale>1.25?104:88,borderRadius:8,borderWidth:active?2:1,borderColor:active?"#286d74":border,backgroundColor:active?"#e0ede8":"white",padding:5,alignItems:"center",justifyContent:"center",gap:4}}>{thumb(option)}<NativeText style={{fontFamily:"SourceSemibold",fontSize:13,lineHeight:16,textAlign:"center",color:navy,flexShrink:1}}>{label}</NativeText>{active&&<NativeText style={{color:"#286d74",fontSize:11}}>Selected</NativeText>}</Pressable>:<View key={ci} style={{flex:1,minWidth:0}}/>;
+    return label?<Pressable key={ci} testID={"ward-design-option-"+tab+"-"+option} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{selected:active}} onPress={()=>select(option)} style={({pressed})=>({flex:1,minWidth:0,minHeight:fontScale>1.25?104:88,borderRadius:8,borderWidth:active?2:1,borderColor:active?palette.selectedBorder:palette.controlBorder,backgroundColor:active?(pressed?palette.selectedPressed:palette.selected):(pressed?palette.pressed:palette.control),padding:5,alignItems:"center",justifyContent:"center",gap:4})}>{thumb(option)}<NativeText style={{fontFamily:"SourceSemibold",fontSize:13,lineHeight:16,textAlign:"center",color:active?palette.selectedText:palette.text,flexShrink:1}}>{label}</NativeText>{active&&<NativeText style={{color:palette.selectedText,fontFamily:"SourceBold",fontSize:11}}>{t("Selected|Napili|Gipili")}</NativeText>}</Pressable>:<View key={ci} style={{flex:1,minWidth:0}}/>;
    })}</View>)}</View>
-   {tab==="typography"&&style.header===0&&<Text style={[base,{fontSize:13,lineHeight:19}]}>{t("Original layout keeps its original typography. Select a modern layout to use these styles.|Nananatili ang orihinal na tipo ng teksto sa dating layout.|Ang orihinal nga layout magpabilin sa unang tipo sa teksto.")}</Text>}
-   {tab==="columns"&&<Text style={[base,{fontSize:13,lineHeight:19}]}>{t("Auto uses two columns for longer agendas. Half-page and conductor scripts stay in one column for readability.|Awtomatikong dalawang kolum para sa mahahabang agenda. Isang kolum para sa kalahating pahina at iskrip.|Duha ka kolum alang sa taas nga agenda. Usa ka kolum alang sa katunga sa panid ug iskrip.")}</Text>}
-  </>}
+   {tab==="typography"&&<Pressable accessibilityRole="button" accessibilityLabel="Font licenses" onPress={()=>setShowLicenses(true)}><Text style={[base,{fontSize:12,color:palette.link,textDecorationLine:"underline"}]}>{t("Open-source font licenses|Mga lisensya ng font|Mga lisensya sa font")}</Text></Pressable>}
+
+   {tab==="typography"&&style.header===0&&<Text style={[base,{fontSize:13,lineHeight:19,color:palette.muted}]}>{t("Original layout keeps its original typography. Select a modern layout to use these styles.|Nananatili ang orihinal na tipo ng teksto sa dating layout.|Ang orihinal nga layout magpabilin sa unang tipo sa teksto.")}</Text>}
+   {tab==="columns"&&<Text style={[base,{fontSize:13,lineHeight:19,color:palette.muted}]}>{t("Auto uses two columns for longer agendas. Half-page and conductor scripts stay in one column for readability.|Awtomatikong dalawang kolum para sa mahahabang agenda. Isang kolum para sa kalahating pahina at iskrip.|Duha ka kolum alang sa taas nga agenda. Usa ka kolum alang sa katunga sa panid ug iskrip.")}</Text>}
+  </PaintScope>}
+   {showLicenses&&<Dialog close={()=>setShowLicenses(false)} accessibilityLabel="Open-source font licenses"><Text style={heading}>{t("Font licenses|Mga lisensya ng font|Mga lisensya sa font")}</Text>{Object.entries(require("./extra-paper-font-licenses.json")).map(([name,license])=><View key={name}><Text style={[base,{fontFamily:"SourceBold"}]}>{({"cormorantgaramond":"Cormorant Garamond","librebaskerville":"Libre Baskerville","montserrat":"Montserrat"})[name]}</Text><Text selectable style={[base,{fontSize:13}]}>{license}</Text></View>)}<Action outline label={t("Close|Isara|Sirad-i")} onPress={()=>setShowLicenses(false)}/></Dialog>}
  </View>;
 }
 async function saveFile(name, uri, mime) {
@@ -2315,18 +2321,19 @@ async function printable(content, size = "A4", half = false, program,modernData)
   const useModern=!!modernData&&(style.header||style.columns!==1||frame>6||mark>6);
   const modernContent=useModern&&modernPrintContents(modernData.info,style,markHtml,modernData.rows,half);
   const copy =
-    '<article class="'+(useModern?'paper-modern':'paper-legacy')+'" style="position:relative;padding:38px 24px;' +
+    '<article class="'+(useModern?'paper-modern':'paper-legacy')+(style.header&&style.typography>=3?' paper-type-'+style.typography:'')+'" style="position:relative;padding:38px 24px;' +
     borderStyle +
     '">' +
     pieces +
     (useModern?modernContent:"<center>"+markHtml+"</center>"+content) +
     "</article>";
-  const fontCss=Object.entries(printFonts).map(([name,bytes])=>'@font-face{font-family:'+name+';src:url(data:font/ttf;base64,'+bytes+') format(\"truetype\")}').join('');
+  const included=new Set(style.header?PaperTypefaces.extraFor(style.typography):[]);
+  const fontCss=Object.entries(printFonts).filter(([name])=>!PaperTypefaces.extraFaces[name]||included.has(name)).map(([name,bytes])=>{const face=PaperTypefaces.extraFaces[name];return '@font-face{font-family:'+(face?.family||name)+';'+(face?'font-weight:'+face.weight+';':'')+'src:url(data:font/ttf;base64,'+bytes+') format("truetype")}';}).join('');
   const html =
     '<!doctype html><html><head><meta charset="utf-8"><style>'+fontCss+'@page{size:' +
     size +
     (half ? " landscape" : " portrait") +
-    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:WardSans,Arial,sans-serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{color:#173651;line-height:1.3;min-width:0}.paper-church-line{display:block;font:10.5pt WardSemi,Arial,sans-serif}.paper-church-line.line-2{font:20pt WardLora,Georgia,serif}.paper-type-1 .paper-church-line{font-family:WardSans,Arial,sans-serif}.paper-type-1 .line-2{font-family:WardBold,Arial,sans-serif}.paper-type-2 .paper-church-line{font-family:WardLora,Georgia,serif}.paper-unit{font:19pt WardLora,Georgia,serif;line-height:1.3}.paper-stake,.paper-meta{font:10pt WardSans,Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font:16pt WardLora,Georgia,serif;margin:8px 0}.paper-type-1 .paper-title,.paper-type-1 .paper-unit{font-family:WardBold,Arial,sans-serif}.paper-head-split,.paper-head-first{display:flex;align-items:center;gap:12px}.paper-head-split>.paper-head-horizontal,.paper-head-split>.paper-meta-block,.paper-head-first>.paper-church,.paper-head-first>.paper-unit-block{flex:1;min-width:0}.paper-head-split>.paper-meta-block{text-align:right;border-left:1px solid #b58a46;padding-left:10px}.paper-head-4 .paper-church,.paper-head-4 .paper-unit-block,.paper-head-5 .paper-church,.paper-head-5 .paper-unit-block{text-align:left}.paper-head-4 .line-2,.paper-head-5 .line-2{font-size:15pt}.paper-head-5 .paper-title{font-size:22pt}.paper-head-5 hr{width:100%}body.paper-half .paper-head-split,body.paper-half .paper-head-first{display:block;text-align:center}body.paper-half .paper-head-split>.paper-meta-block{border-left:0;padding-left:0;text-align:center}body.paper-half .paper-head-4 .paper-church,body.paper-half .paper-head-4 .paper-unit-block,body.paper-half .paper-head-5 .paper-church,body.paper-half .paper-head-5 .paper-unit-block{text-align:center}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}"+compactHeaderCss()+"</style></head><body class='" + (half ? "paper-half" : "") + "'>" +
+    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:WardSans,Arial,sans-serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{color:#173651;line-height:1.3;min-width:0}.paper-church-line{display:block;font:10.5pt WardSemi,Arial,sans-serif}.paper-church-line.line-2{font:20pt WardLora,Georgia,serif}.paper-type-1 .paper-church-line{font-family:WardSans,Arial,sans-serif}.paper-type-1 .line-2{font-family:WardBold,Arial,sans-serif}.paper-type-2 .paper-church-line{font-family:WardLora,Georgia,serif}.paper-unit{font:19pt WardLora,Georgia,serif;line-height:1.3}.paper-stake,.paper-meta{font:10pt WardSans,Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font:16pt WardLora,Georgia,serif;margin:8px 0}.paper-type-1 .paper-title,.paper-type-1 .paper-unit{font-family:WardBold,Arial,sans-serif}.paper-head-split,.paper-head-first{display:flex;align-items:center;gap:12px}.paper-head-split>.paper-head-horizontal,.paper-head-split>.paper-meta-block,.paper-head-first>.paper-church,.paper-head-first>.paper-unit-block{flex:1;min-width:0}.paper-head-split>.paper-meta-block{text-align:right;border-left:1px solid #b58a46;padding-left:10px}.paper-head-4 .paper-church,.paper-head-4 .paper-unit-block,.paper-head-5 .paper-church,.paper-head-5 .paper-unit-block{text-align:left}.paper-head-4 .line-2,.paper-head-5 .line-2{font-size:15pt}.paper-head-5 .paper-title{font-size:22pt}.paper-head-5 hr{width:100%}body.paper-half .paper-head-split,body.paper-half .paper-head-first{display:block;text-align:center}body.paper-half .paper-head-split>.paper-meta-block{border-left:0;padding-left:0;text-align:center}body.paper-half .paper-head-4 .paper-church,body.paper-half .paper-head-4 .paper-unit-block,body.paper-half .paper-head-5 .paper-church,body.paper-half .paper-head-5 .paper-unit-block{text-align:center}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}"+compactHeaderCss()+PaperTypefaces.printExtraCss+"</style></head><body class='" + (half ? "paper-half" : "") + "'>" +
     copy +
     (half ? copy : "") +
     "</body></html>";
@@ -2486,7 +2493,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
       )}
       <Paper program={doc} modern={!!styleOf(doc).header}>
         {styleOf(doc).header?<ProgramPaperHeader program={doc} info={{...doc.paperInfo,title:doc.title,details:doc.paperInfo?.details||doc.meta}}/>:<><SymbolMark program={doc}/><Text style={heading}>{doc.title}</Text><Text style={base}>{doc.meta}</Text></>}
-        <PaperColumns program={doc} rows={doc.rows} textOfRow={row=>row.join(" ")} renderRow={([a,b],i)=><View key={i} style={{minWidth:0}}><Text style={[base,{fontFamily:"SourceBold"}]}>{a}</Text><Text style={base}>{b}</Text></View>} info={{script:doc.script}}/>
+        <PaperColumns program={doc} rows={doc.rows} textOfRow={row=>row.join(" ")} renderRow={([a,b],i)=><View key={i} style={{minWidth:0}}><Text style={[base,{fontFamily:styleOf(doc).header?PaperTypefaces.typeface(styleOf(doc).typography).bodyBold:"SourceBold"}]}>{a}</Text><Text style={[base,{fontFamily:styleOf(doc).header?PaperTypefaces.typeface(styleOf(doc).typography).body:"Source"}]}>{b}</Text></View>} info={{script:doc.script}}/>
       </Paper>
     </Dialog>
   );
@@ -2732,6 +2739,13 @@ function App() {
     Source: require("./source-sans-regular.ttf"),
     SourceSemibold: require("./source-sans-semibold.ttf"),
     SourceBold: require("./source-sans-bold.ttf"),
+    WardElegantMedium:require("./extra-wardelegantmedium.ttf"),
+    WardElegantSemibold:require("./extra-wardelegantsemibold.ttf"),
+    WardReadableRegular:require("./extra-wardreadableregular.ttf"),
+    WardReadableBold:require("./extra-wardreadablebold.ttf"),
+    WardGeometricRegular:require("./extra-wardgeometricregular.ttf"),
+    WardGeometricMedium:require("./extra-wardgeometricmedium.ttf"),
+    WardGeometricBold:require("./extra-wardgeometricbold.ttf"),
   });
   const [data, load] = useState(),
     [error, fail] = useState(),

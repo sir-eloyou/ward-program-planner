@@ -10,3 +10,7 @@ for weight,suffix in [(400,'regular'),(600,'semibold'),(700,'bold')]:
   assert 'fvar' not in font
   font.save(out)
  print(out, out.stat().st_size)
+
+# The new paper faces are local static assets; official sources verified at build time.
+import runpy
+runpy.run_path(str(Path(__file__).resolve().parent/'extra-paper-fonts.py'))
