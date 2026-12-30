@@ -20,7 +20,7 @@ function harness(width,scale,appearance){
  let modal=get(tree,"ward-script-fullscreen");assert.ok(modal.props.onRequestClose);assert.ok(flatten(tree).includes(preview));
  assert.match(txt(modal),/Synthetic program/);assert.match(txt(modal),/Attendance: 17/);assert.match(txt(modal),/Bikol wording draft/);assert.match(txt(modal),/Read first\nExact private line\nSecond line\nExisting notes/);
  assert.match(txt(modal),/Last line/);assert.equal(flatten(modal).filter(n=>n?.props?.testID==="ward-script-reading-row").length,2);
- assert.equal(get(modal,"ward-script-scroll").props.showsVerticalScrollIndicator,true);
+ const scroller=get(modal,"ward-script-scroll");assert.equal(scroller.props.showsVerticalScrollIndicator,true);assert.equal(scroller.props.scrollEnabled,true);assert.equal(scroller.props.nestedScrollEnabled,true);assert.equal(scroller.props.removeClippedSubviews,false);assert.equal(scroller.props.style.flex,1);assert.equal(scroller.props.style.minHeight,0);assert.equal(scroller.props.contentContainerStyle.flexGrow,1);assert.equal(scroller.children[0].props.style.flexShrink,0);
  const safe=flatten(modal).find(x=>x?.type==="SafeAreaView");
  assert.equal(safe.props.accessibilityViewIsModal,true);assert.equal(safe.props.style.backgroundColor,appearance==="dark"?"#142536":"#f5f8fa");
  assert.equal(get(modal,"ward-script-text-size").children[0],"100%");

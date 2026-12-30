@@ -37,4 +37,15 @@ function compactHeaderCss(){
  scope+".paper-head-3 svg,"+scope+".paper-head-3 img{margin:"+p.editorialMarkMarginPx+"px auto}"
  ].join("");
 }
-module.exports={SCREEN,PRINT,compactHeaderCss};
+// Layout semantics follow the chosen physical paper format, not the phone/tablet
+// viewport. Scale only the header within its measured paper content width.
+// A full-page split remains a split on a phone; half-page uses the same compact
+// stacked structure as the print stylesheet. The body/Original are untouched.
+function previewHeaderPlan(header,{half=false,width=0}={}){
+ const w=Number.isFinite(width)&&width>0?width:326;
+ const clamp=(v,min)=>Math.min(1,Math.max(min,v));
+ const whole=clamp(w/300,.8),side=clamp(w/340,.60),split=clamp(w/430,.40);
+ const layout=header===2?"modern-horizontal":header===3?"editorial":header===4?(half?"compact-half":"compact-split"):header===5?(half?"first-half":"first-split"):"classic";
+ return {layout,whole,side,split};
+}
+module.exports={SCREEN,PRINT,compactHeaderCss,previewHeaderPlan};

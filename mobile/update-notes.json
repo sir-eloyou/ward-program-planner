@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.18",
-  "versionCode": 21,
+  "versionName": "0.2.19",
+  "versionCode": 22,
   "notes": {
     "en": [
-      "Simplified Preview: Script for the conductor and Program for the public handout. No duplicate Agenda tab.",
-      "Internal agenda and private notes remain available in Conduct and Script; public Program previews, PDF and shared copies keep the existing privacy rules.",
-      "Retains fullscreen reading, hymn links, compact paper layouts, design choices and local data."
+      "Aligned Programs status filters across tablet widths; equal spacing while keeping familiar phone controls.",
+      "Improved fullscreen Script scrolling from the initial 100% text size, with adjustable reading size.",
+      "Synchronized Program Preview and printed paper header layout, preserving design and all saved programs."
     ],
     "tl": [
-      "Mas simple ang Preview: Iskrip para sa nangangasiwa at Programa para sa pampublikong polyeto.",
-      "Nananatili ang panloob na agenda at pribadong tala sa Conduct at Iskrip. Hindi nagbabago ang privacy ng pampublikong Programa, PDF at share.",
-      "Nananatili ang fullscreen, hymn links, compact paper layouts, disenyo at lokal na data."
+      "Pantay at nakaayos ang status filters sa tablet; nananatili ang pamilyar na controls sa phone.",
+      "Mas maayos ang pag-scroll ng fullscreen Iskrip sa unang 100% na laki ng teksto.",
+      "Magkatugma ang header ng Programa sa Preview at Print/PDF; nananatili ang disenyo at naka-save na data."
     ]
   }
 }

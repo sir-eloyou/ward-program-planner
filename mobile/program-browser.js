@@ -298,6 +298,7 @@ module.exports = function createProgramBrowser(React, RN) {
     const filterDropdown=available<342||fontScale>1.15||(locale!==0&&available<420);
     const countLong=available>=350&&fontScale<=1.15;
     const countInBar=available>=650&&fontScale<=1.2;
+    const wideStatus=available>=500&&!filterDropdown;
     const found = searchPrograms(programs, query, p => {
       const i = describe(p);
       return [i.title, p.ward, p.place, p.stake, p.day, dateText(p.day, locale), p.time, showTime(p.time), i.status, i.attendance];
@@ -343,11 +344,11 @@ module.exports = function createProgramBrowser(React, RN) {
         h(View,{testID:"ward-program-view-segment",style:{flexShrink:0,flexDirection:"row",backgroundColor:soft,borderWidth:1,borderColor:edge,borderRadius:10,padding:3,gap:2}},
           ["list","grid","calendar"].map(v=>h(Segment,{key:v,label:L[v],icon:{list:"list",grid:"grid",calendar:"calendar-days"}[v],selected:view===v,testID:"ward-program-view-"+v,iconOnly:true,expand:false,onPress:()=>{setView(v);setPage(1);}}))
         ),
-        filterLabels.length>0&&h(View,{testID:"ward-program-filter-segment",style:{flex:available<500?1:undefined,minWidth:0,flexDirection:"row",backgroundColor:soft,padding:3,gap:2,borderRadius:9}},
+        filterLabels.length>0&&h(View,{testID:"ward-program-filter-segment",style:{flex:1,minWidth:0,flexDirection:"row",backgroundColor:soft,padding:3,gap:2,borderRadius:9}},
           filterDropdown?h(Pressable,{testID:"ward-program-filter-dropdown",accessibilityRole:"button",accessibilityLabel:L.filters+": "+filterLabels[filter],accessibilityState:{expanded:filterMenu},onPress:()=>setFilterMenu(true),style:({pressed})=>({flex:1,minHeight:48,minWidth:48,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:3,paddingHorizontal:4,paddingVertical:6,borderRadius:7,backgroundColor:white,borderWidth:1,borderColor:edge,opacity:pressed ? .72 : 1})},
             h(Text,{style:[strong,{fontSize:13,textAlign:"center",flexShrink:1}]},filterLabels[filter]),glyph("chevron-down",16,ink)):
-          filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>onFilter(i),expand:available<500,weight:[1.2,.75,1.05][i],compact:available<500}))
-        ),countInBar&&h(Text,{testID:"ward-program-count",accessibilityLiveRegion:"polite",style:[text,{fontSize:13,color:muted,marginLeft:"auto",flexShrink:0}]},found.length+" "+(found.length===1?L.program:L.programs))
+          filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>onFilter(i),expand:true,weight:wideStatus?1:[1.2,.75,1.05][i],compact:!wideStatus}))
+        ),countInBar&&h(Text,{testID:"ward-program-count",accessibilityLiveRegion:"polite",style:[text,{fontSize:13,color:muted,flexShrink:0}]},found.length+" "+(found.length===1?L.program:L.programs))
       ),
       filterMenu&&h(Sheet,{menuStyle:true,statusMenu:true,label:L.filters,visible:true,closeLabel:L.close,onClose:()=>setFilterMenu(false)},
         filterLabels.map((label,i)=>h(Segment,{key:i,label,selected:filter===i,testID:"ward-program-filter-"+i,onPress:()=>{setFilterMenu(false);onFilter(i);},expand:false,menuOption:true})))
