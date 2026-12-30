@@ -29,6 +29,11 @@ s=once(s,'["Bilog na screen na handout","Isara","Paliiton","Iangay","Padakuon","
 s=once(s,'"Handout":"Handout","Add item"','"Handout":"Handout","Program":"Programa","Internal agenda":"Panloob na agenda","Include in public program":"Ikaiba sa programang ipamamahagi","Add item"')
 chunks=['jspdf','html2canvas','index-es','purify'];oldchunks=[x+'-compact-header-ac0e18104495.js' for x in chunks];cb={n:(B/'assets'/n).read_bytes() for n in oldchunks};seed=hashlib.sha256(s.encode()+b''.join(cb.values())).hexdigest()[:12]
 app='index-program-tabs-'+seed+'.js';ren={A:app,**{n:x+'-program-tabs-'+seed+'.js' for n,x in zip(oldchunks,chunks)}}
+# Existing Script overlay had exactly-three-tabs guard; update only the count predicate.
+overlay='ward-script-fullscreen-de21feb57ca1.js';script=(B/'assets'/overlay).read_text()
+script=once(script,'list.length!==3||','list.length!==2||')
+newscript='ward-script-fullscreen-'+hashlib.sha256(script.encode()).hexdigest()[:12]+'.js'
+ren[overlay]=newscript;(C/'assets'/newscript).write_text(script)
 def ret(v):
  for a,b in ren.items():v=v.replace(a,b)
  return v
@@ -42,6 +47,6 @@ a=json.loads(m.group(1));assert len(set(a))==len(a) and all((C/n.lstrip('/')).is
 (C/'ward-release.json').write_text(json.dumps({'revision':new})+'\n')
 for f in B.rglob('*'):
  if f.is_file() and f.relative_to(B).as_posix() not in ['index.html','sw.js','ward-release.json']:assert (C/f.relative_to(B)).read_bytes()==f.read_bytes(),f
-changed=['index.html','sw.js','ward-release.json','assets/'+app]+['assets/'+ren[n] for n in oldchunks]
+changed=['index.html','sw.js','ward-release.json','assets/'+app]+['assets/'+ren[n] for n in oldchunks]+['assets/'+newscript]
 (R/'program-tabs-proof.json').write_text(json.dumps({'base':old,'revision':new,'app':app,'changed':{n:hashlib.sha256((C/n).read_bytes()).hexdigest() for n in changed},'files':{f.relative_to(C).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for f in C.rglob('*') if f.is_file()}},indent=2)+'\n')
 print('PASS exact compact graph, all prior files retained, new tabs and public-safe body',app)
