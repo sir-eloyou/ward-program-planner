@@ -1,0 +1,47 @@
+/* Paper preview must follow physical format, not viewport breakpoint.
+   Only screen presentation changes; approved print/PDF/header facts stay exact.
+   Narrow full-page split layouts scale their header groups and remain zoomable. */
+@media screen {
+ .ward-paper-modern:not(.half) .paper-head-split,
+ .ward-paper-modern:not(.half) .paper-head-first {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;text-align:left;gap:10px;
+ }
+ .ward-paper-modern:not(.half) .paper-heading-4 .paper-meta-block{
+  border-top:0;border-left:1px solid #b58a46;padding-top:0;padding-left:9px;margin-top:0;text-align:right;
+ }
+ .ward-paper-modern:not(.half) .paper-heading-4 .paper-head-horizontal,
+ .ward-paper-modern:not(.half) .paper-head-unitwide{
+  display:flex;flex-direction:row;align-items:center;gap:6px;text-align:left;
+ }
+ .ward-paper-modern:not(.half) .paper-head-split .paper-head-identity{width:auto;min-width:0;flex:1}
+ .ward-paper-modern:not(.half) .paper-head-first .paper-church-name{text-align:left}
+ /* Mirror approved half-page browser print layout at every viewport width. */
+ .ward-paper-modern.half .paper-head-split,
+ .ward-paper-modern.half .paper-head-first{display:block;text-align:center}
+ .ward-paper-modern.half .paper-heading-4 .paper-meta-block{
+  border-left:0;border-top:0;padding-left:0;padding-top:0;margin-top:0;text-align:center;
+ }
+ .ward-paper-modern.half .paper-heading-4 .paper-head-horizontal,
+ .ward-paper-modern.half .paper-head-unitwide{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+ .ward-paper-modern.half .paper-head-first .paper-church-name,
+ .ward-paper-modern.half .paper-heading-4 .paper-church-name{width:100%;text-align:center}
+ @container ward-paper (max-width:470px) {
+  .ward-paper-modern:not(.half) .paper-head-split,
+  .ward-paper-modern:not(.half) .paper-head-first{gap:clamp(5px,2cqi,10px)}
+  .ward-paper-modern:not(.half) .paper-heading-4 .paper-meta-block{padding-left:clamp(4px,1.6cqi,9px)}
+  .ward-paper-modern:not(.half) .paper-heading-4 .paper-head-horizontal,
+  .ward-paper-modern:not(.half) .paper-head-unitwide{gap:clamp(3px,1.2cqi,6px)}
+  .ward-paper-modern:not(.half) :is(.paper-heading-4,.paper-heading-5) .churchSymbol{
+   flex-basis:clamp(18px,7.5cqi,34px);width:clamp(18px,7.5cqi,34px);height:clamp(18px,7.5cqi,34px);max-height:none;
+  }
+  .ward-paper-modern:not(.half) :is(.paper-heading-4,.paper-heading-5) .paper-church-line{font-size:clamp(7px,2.8cqi,12.5px)}
+  .ward-paper-modern:not(.half) :is(.paper-heading-4,.paper-heading-5) .paper-church-line.line-2{font-size:clamp(11px,4.4cqi,20px)}
+  .ward-paper-modern:not(.half) :is(.paper-heading-4,.paper-heading-5) .paper-ward-name{font-size:clamp(12px,4.8cqi,22px)}
+  .ward-paper-modern:not(.half) :is(.paper-heading-4,.paper-heading-5) .paper-stake-name,
+  .ward-paper-modern:not(.half) .paper-heading-4 .paper-date-meta{font-size:clamp(8px,2.8cqi,12px)}
+  .ward-paper-modern:not(.half) .paper-heading-4 .paper-actual-title{font-size:clamp(12px,4.3cqi,19px)}
+  .ward-paper-modern:not(.half) .paper-heading-4 .attendance-output{font-size:clamp(8px,2.8cqi,12px)}
+  .ward-paper-modern:not(.half) :is(.paper-heading-4,.paper-heading-5) .paper-head-identity,
+  .ward-paper-modern:not(.half) :is(.paper-heading-4,.paper-heading-5) .paper-unit-name{min-width:0;overflow-wrap:anywhere}
+ }
+}
