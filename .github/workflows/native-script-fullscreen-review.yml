@@ -1,7 +1,7 @@
-name: Ward Planner native Script fullscreen .17 universal review only (no publish)
+name: Ward Planner revised .17 Script + compact modern headers universal review (no publish)
 on:
   push:
-    branches: [review/native-script-fullscreen-v0217]
+    branches: [review/native-script-fullscreen-compact-v0217]
     paths: ['.github/workflows/native-script-fullscreen-review.yml']
   workflow_dispatch:
 permissions:
@@ -64,6 +64,7 @@ jobs:
           node share-link.test.cjs
           node paper-design.test.cjs
           node tests/script-fullscreen.cjs
+          node tests/compact-header.cjs
           PDF_CAPTURE_DIR=/tmp/ward-native-paper-print NODE_ENV=test node pdf-proof.cjs
           npx expo prebuild -p android --no-install
           sed -i '/^reactNativeArchitectures=/d' android/gradle.properties
@@ -98,5 +99,5 @@ jobs:
           cp -a /tmp/ward-native-paper-print out/print-fixtures
       - uses: actions/upload-artifact@v4
         with:
-          name: ward-v0217-script-fullscreen-signed-review
+          name: ward-v0217-script-compact-signed-review
           path: out/
