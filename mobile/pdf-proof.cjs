@@ -115,7 +115,7 @@ async function press(label) {
  await act(async()=>{b.props.onPress(); await new Promise(resolve=>setImmediate(resolve));});
 }
 function field(label) {
- const x=tree.root.findAllByType("TextInput").find(n=>n.props.placeholder===label);
+ const x=tree.root.findAllByType("TextInput").find(n=>n.props.placeholder===label||n.props.accessibilityLabel===label);
  assert.ok(x,"Missing "+label);return x;
 }
 (async()=>{
