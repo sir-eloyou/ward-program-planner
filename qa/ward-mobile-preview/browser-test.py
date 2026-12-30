@@ -42,7 +42,7 @@ with sync_playwright() as pw:
   if w<680:
    expect(bar).to_be_visible();expect(bar.get_by_role('button',name='Edit',exact=True)).to_have_attribute('aria-pressed','true')
    expect(p.locator('.ward-editor-columns>aside')).to_be_hidden();expect(p.locator('.ward-desktop-preview')).to_be_hidden()
-   r=bar.bounding_box();assert r['y']+r['height']>=h-1
+   r=bar.bounding_box();assert r['y']+r['height']>=h-1 and 55<=r['height']<=100,r
    bounds(p);p.screenshot(path=str(OUT/f'edit-{w}.png'))
    d=p.locator('.programItem').first;d.locator('summary').first.evaluate('(el)=>el.scrollIntoView({block:"center"})');d.locator('summary').first.click();expect(d).to_have_attribute('open','')
    p.evaluate('window.scrollTo(0,document.querySelector(".programItem").getBoundingClientRect().top+scrollY-80)')
