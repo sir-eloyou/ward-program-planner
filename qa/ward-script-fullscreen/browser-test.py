@@ -19,7 +19,7 @@ def actual(reader):
 def open_reader(p):
  trigger=p.locator('.ward-script-fullscreen-trigger');expect(trigger).to_be_visible(timeout=15000);expect(trigger).to_have_count(1)
  trigger.scroll_into_view_if_needed();p.wait_for_timeout(100);pos=p.evaluate('scrollY')
- before=p.evaluate('JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='ward-apk-cumulative-downloads-v1').sort())')
+ before=p.evaluate("JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='ward-apk-cumulative-downloads-v1').sort())")
  trigger.click();reader=p.locator('dialog.ward-script-reader')
  expect(reader).to_be_visible();expect(reader).to_have_attribute('open','')
  return reader,trigger,pos,before
@@ -30,7 +30,7 @@ def within(p,r):
  assert r.locator('#ward-script-reader-close').is_visible()
 def restore(p,reader,trigger,pos,before):
  expect(reader).to_have_count(0);expect(trigger).to_have_count(1);p.wait_for_function('(n)=>Math.abs(window.scrollY-n)<12',arg=pos)
- assert p.evaluate('JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='ward-apk-cumulative-downloads-v1').sort())')==before,'Reader must not write storage'
+ assert p.evaluate("JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='ward-apk-cumulative-downloads-v1').sort())")==before,'Reader must not write storage'
  assert trigger.evaluate('e=>document.activeElement===e'),'Focus not restored'
 with sync_playwright() as pw:
  browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
