@@ -1,0 +1,47 @@
+name: Native paper device evidence exact signed review artifact
+on:
+  push:
+    branches: [review/native-paper-device-20261230]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  device:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 29, width: 360, height: 800, id: api29-phone}
+          - {api: 34, width: 768, height: 1024, id: api34-tablet}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ward-native-paper-design-review-only
+          path: out
+          run-id: 52640312912
+          github-token: ${{ github.token }}
+      - run: |
+          cd out && sha256sum -c SHA256SUMS.txt && cd ..
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            python qa/paper-design-device.py || (mkdir -p screens; adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-crash-log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-native-paper-final-${{ matrix.id }}
+          path: screens/
