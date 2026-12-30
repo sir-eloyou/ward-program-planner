@@ -1,3 +1,4 @@
+# QA test quoting corrected; product overlay unchanged.
 name: Ward Planner isolated Script fullscreen preview (no publish)
 on:
   push:
