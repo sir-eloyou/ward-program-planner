@@ -40,7 +40,7 @@ jobs:
           echo '872ff14bcdb06d27213337d23f729082233346e152d86f022e420ee7c2030914  exact15.apk' | sha256sum -c -
           git fetch --depth=1 origin e57e64f131d0f9b980ef9f54c483ff9eea296bd6
           mkdir -p licenses
-          git archive FETCH_HEAD assets/fonts/Lora-OFL.txt assets/fonts/SourceSans3-OFL.txt | tar -x -C licenses --strip-components=2
+          (cd ../.. && git archive FETCH_HEAD assets/fonts/Lora-OFL.txt assets/fonts/SourceSans3-OFL.txt) | tar -x -C licenses --strip-components=2
           python paper-web-patch.py base/candidate candidate proof exact15.apk licenses
           node --check candidate/assets/index-paper-type-*.js
           python - <<'PY'
