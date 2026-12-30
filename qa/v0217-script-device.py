@@ -135,7 +135,8 @@ def id_node(id,tag,limit=14,scrollable=False):
  for attempt in range(limit):
   t=hierarchy(capture('script-id-'+tag+'-'+str(attempt)))
   if recover_launcher(t):continue
-  n=next((n for n in t.iter('node') if n.get('resource-id')==id and visible(n)),None)
+  n=next((n for n in t.iter('node') if (n.get('resource-id') or '').split('/')[-1]==id and (id=='ward-script-scroll' or visible(n))),None)
+  if n is None and id=='ward-script-scroll':n=next((n for n in t.iter('node') if n.get('class')=='android.widget.ScrollView' and n.get('scrollable')=='true'),None)
   if n is not None:return n
   if scrollable:scroll(attempt<limit//2)
   else:time.sleep(.4)
@@ -147,6 +148,7 @@ def open_retained_preview():
  top();tapv('Preview','preview-retained-script')
  top();tapv('Script','script-mode')
  tapv('Fullscreen script','script-fullscreen-trigger')
+ find('Welcome','reading-visible-title',scrollable=False)
  id_node('ward-script-scroll','reading')
 def reader_scroll_end():
  for i in range(22):
@@ -158,7 +160,10 @@ def reader_scroll_end():
   if sc is None:sc=next((n for n in t.iter('node') if n.get('class')=='android.widget.ScrollView' and n.get('scrollable')=='true'),None)
   assert sc is not None,'Actual reader scroll container unavailable'
   x,y,x2,y2=rect(sc);cx=(x+x2)//2
-  sh('input','swipe',str(cx),str(y2-80),str(cx),str(y+80),'450')
+  # Android tablet system taskbar overlays the lowest 60dp: begin above it.
+  start=min(y2-80,H*2-(180 if W>=700 else 100));end=y+80
+  assert start>end,'Reader scroll geometry unavailable'
+  sh('input','swipe',str(cx),str(start),str(cx),str(end),'450')
  raise AssertionError('Actual reader did not reach final expected Closing prayer item')
 open_retained_preview()
 find('Sacrament Meeting','reader-title',partial=True,scrollable=False)
