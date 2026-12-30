@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
-const {SCREEN:s,PRINT:p,compactHeaderCss}=require("../paper-header-metrics.cjs");
+const {SCREEN:s,PRINT:p,compactHeaderCss,previewHeaderPlan}=require("../paper-header-metrics.cjs");
 const design=require("../design");
 assert.equal(s.symbolScale,.8);
 assert.ok(s.middle/26>=.75&&s.middle/26<=.85);
@@ -15,7 +15,15 @@ for(let i=0;i<3;i++){assert.equal(design.churchLines(i).length,3);assert.equal(d
 for(let h=0;h<6;h++)for(let t=0;t<3;t++){const v=design.styleOf({paperStyle:{header:h,typography:t,frame:7,mark:1,columns:2}});assert.equal(v.header,h);assert.equal(v.typography,t);assert.equal(v.frame,7);assert.equal(v.mark,1);assert.equal(v.columns,2)}
 const source=fs.readFileSync(require("node:path").join(__dirname,"../index.js"),"utf8");
 const header=source.slice(source.indexOf("function ProgramPaperHeader("),source.indexOf("function PaperColumns("));
-assert.match(header,/const hm=headerMetrics/);assert.match(header,/churchLines\(typography\)\.map/);assert.match(header,/compact\?hm\.unitCompact:hm\.unit/);assert.match(header,/big\?hm\.titleFirst:modern\?hm\.titleModern:hm\.title/);assert.equal((header.match(/<SymbolMark program=\{program\} compactHeader\/>/g)||[]).length,5);
-assert.match(source,/function SymbolMark\(\{ program, compactHeader=false \}\)/);
+assert.match(header,/const hm=headerMetrics/);assert.match(header,/churchLines\(typography\)\.map/);assert.match(header,/compact\?hm\.unitCompact:hm\.unit/);assert.match(header,/big\?hm\.titleFirst:modern\?hm\.titleModern:hm\.title/);assert.match(header,/previewHeaderPlan\(header,\{half,width:/);assert.match(header,/headerScale=\{scale\}/);assert.match(header,/ward-paper-header-split/);assert.match(header,/ward-paper-header-first/);
+assert.match(source,/function SymbolMark\(\{ program, compactHeader=false, headerScale=1 \}\)/);
 assert.match(source,/style\.header\?<ProgramPaperHeader/);assert.match(source,/compactHeaderCss\(\)\+"<\/style>/);
+for(const width of [248,320,390,660,1024])for(const half of [false,true]){
+ assert.equal(previewHeaderPlan(1,{width,half}).layout,"classic");
+ assert.equal(previewHeaderPlan(2,{width,half}).layout,"modern-horizontal");
+ assert.equal(previewHeaderPlan(3,{width,half}).layout,"editorial");
+ assert.equal(previewHeaderPlan(4,{width,half}).layout,half?"compact-half":"compact-split");
+ assert.equal(previewHeaderPlan(5,{width,half}).layout,half?"first-half":"first-split");
+ const plan=previewHeaderPlan(4,{width,half});assert(plan.whole>=.8&&plan.whole<=1&&plan.side>=.6&&plan.side<=1&&plan.split>=.4&&plan.split<=1);
+}
 console.log("PASS approved compact metrics: all five modern headers, three typefaces, full Church title, print ≥9pt, Original/body/frames/columns unaffected");

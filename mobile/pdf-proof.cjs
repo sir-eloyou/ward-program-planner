@@ -148,6 +148,42 @@ function field(label) {
  const design=require("./design");
  const previousFields=Object.fromEntries(["Title","Ward / Branch","Stake / District"].map(label=>[label,field(label).props.value||""]));
  const sampleFields={"Title":"Sacrament Meeting with a Special Program","Ward / Branch":"Maple Valley Example Branch","Stake / District":"Cedar Mountain Example Stake"};
+ // Actual native React tree vs the precise print HTML for the same selection,
+ // at measured phone/tablet widths and full / 1/2 page. This catches the old
+ // device-width stacking bug rather than checking only selected labels.
+ const parity=[];
+ const roleIds={"ward-paper-header-mark":"mark","ward-paper-church-name":"church","ward-paper-header-unit":"unit","ward-paper-header-meta":"meta"};
+ function headerTree(){return tree.root.findAllByType("View").find(n=>n.props.testID==="ward-paper-header");}
+ function selectedRoles(node){
+   const out=[];function walk(x){if(typeof x==="string"||typeof x==="number")return;if(x.type==="View"&&roleIds[x.props?.testID])out.push(roleIds[x.props.testID]);for(const c of x.children||[])walk(c);}walk(node);return out;
+ }
+ function expectedRoles(header){return header===3?["church","unit","mark","meta"]:header===5?["meta","church","mark","unit"]:["mark","church","unit","meta"];}
+ async function inspectHeader(header,typography,half,opts){
+   const expected=expectedRoles(header),layout=require("./paper-header-metrics.cjs").previewHeaderPlan(header,{half,width:248}).layout;
+   // Compare order against the actual generated print markup, not a duplicate mock header.
+   const html=opts.html.match(/<header class="paper-head[^"]*">[\s\S]*?<\/header>/)[0];
+   const printedOrder=Object.entries({mark:html.search(/<svg|<img/),church:html.indexOf('<div class="paper-church"'),unit:html.indexOf('<div class="paper-unit-block"'),meta:html.indexOf('<div class="paper-meta-block"')}).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+   assert.deepEqual(printedOrder,expected,"print order "+header);
+   assert.equal(opts.html.includes("<body class='paper-half'>"),half);
+   for(const width of [248,326,660]){
+    let node=headerTree();assert(node);await act(async()=>node.props.onLayout({nativeEvent:{layout:{width}}}));node=headerTree();
+    assert.deepEqual(selectedRoles(node),expected,"preview order "+header+" half "+half+" width "+width);
+    assert(node.findAllByType("View").some(n=>n.props.testID==="ward-paper-layout-"+layout));
+    const split=node.findAllByType("View").find(n=>n.props.testID==="ward-paper-header-split");
+    const first=node.findAllByType("View").find(n=>n.props.testID==="ward-paper-header-first");
+    assert.equal(!!split,header===4&&!half);assert.equal(!!first,header===5&&!half);
+    if(split)assert.equal(split.props.style.flexDirection,"row");if(first)assert.equal(first.props.style.flexDirection,"row");
+    const identity=node.findAllByType("View").find(n=>n.props.testID==="ward-paper-header-identity");
+    assert.equal(!!identity,header===2||header===4);if(identity)assert.equal(identity.props.style.flexDirection,"row");
+    assert.equal(node.findAllByType("View").filter(n=>n.props.testID==="ward-paper-header-rule").length,[1,5].includes(header)?1:0);
+    const lines=node.findAllByType("View").find(n=>n.props.testID==="ward-paper-church-name").findAllByType("Text");
+    assert.deepEqual(lines.map(n=>n.children.join("")),design.churchLines(typography));
+    assert(lines.every(n=>n.props.allowFontScaling===false&&n.props.numberOfLines==null),"no clipped or accessibility-scaled paper header lines");
+    for(const val of Object.values(sampleFields))assert(node.findAllByType("Text").some(n=>n.children.join("")===val),val);
+    parity.push({header,typography,half,width,layout,order:expected});
+   }
+ }
+
  for(const [label,value] of Object.entries(sampleFields))await act(async()=>field(label).props.onChangeText(value));
  await press("Preview");await press("Program design");
  for(let header=1;header<6;header++)for(let typography=0;typography<3;typography++){
@@ -157,8 +193,15 @@ function field(label) {
   for(const value of Object.values(sampleFields))assert.ok(o.html.includes(value),"Missing wrapped header field: "+value);
   assert.ok(o.html.includes(require("./paper-header-metrics.cjs").compactHeaderCss()));
   fs.writeFileSync(output+`/header-${header}-type-${typography}.html`,o.html);
+  await inspectHeader(header,typography,false,o);
+  let halfSwitch=tree.root.findAllByType("Switch").find(n=>n.props.testID==="ward-preview-half");assert(halfSwitch);
+  await act(async()=>halfSwitch.props.onValueChange(true));
+  await press("Print / PDF");const h=captured.pop();await inspectHeader(header,typography,true,h);
+  fs.writeFileSync(output+`/half-header-${header}-type-${typography}.html`,h.html);
+  halfSwitch=tree.root.findAllByType("Switch").find(n=>n.props.testID==="ward-preview-half");await act(async()=>halfSwitch.props.onValueChange(false));
  }
- await press("Header");await press(design.headers[0]);
+ fs.writeFileSync(output+"/header-parity.json",JSON.stringify(parity));assert.equal(parity.length,90);console.log("PASS actual 90 native preview / print header parity cases full and half page");
+ await press("Header");await press(design.headers[0]);assert(!headerTree(),"Original native preview must retain legacy header");
  await press("Print / PDF");const legacy=captured.pop();assert.ok(legacy.html.includes('<header class="paper-head paper-head-0">'));fs.writeFileSync(output+"/legacy-original-header.html",legacy.html);
  await press("Back");
  for(const [label,value] of Object.entries(previousFields))await act(async()=>field(label).props.onChangeText(value));
