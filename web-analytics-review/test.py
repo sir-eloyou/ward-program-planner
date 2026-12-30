@@ -65,6 +65,8 @@ with sync_playwright() as pw:
   p.locator("#ward-analytics-card summary").click()
   card.screenshot(path=str(OUT/f"settings-{width}-on.png"))
   choose(p,"test");card.screenshot(path=str(OUT/f"settings-{width}-test.png"))
+  p.evaluate("window.wardAppearance.set('dark')");card.screenshot(path=str(OUT/f"settings-{width}-dark.png"))
+  assert p.locator("html").get_attribute("data-ward-theme")=="dark"
   p.reload();settings(p)
   assert card.locator(".ward-analytics-status").inner_text()=="Testing mode · Excluded"
   assert not requests
@@ -81,12 +83,13 @@ with sync_playwright() as pw:
  assert cfg["page_location"]==ORIGIN+"/" and cfg["page_referrer"]=="" and cfg["cookie_update"] is False
  cons=[c for c in cmd if c[0]=="consent"];assert cons[0][2]["analytics_storage"]=="denied" and cons[1][2]["analytics_storage"]=="granted"
  assert all(c[2]["ad_storage"]=="denied" and c[2]["ad_personalization"]=="denied" and c[2]["ad_user_data"]=="denied" for c in cons)
+ assert any(x[1]=="planner_screen" and x[2]["screen"]=="settings" for x in events(p))
  done("explicit live consent alone loads mock tag and denied ads/default page views")
  assert p.evaluate("(s)=>[window.wardAnalytics.action(s),window.wardAnalytics.action('create',{private:s}),window.wardAnalytics.action({name:s}),window.wardAnalytics.screen({private:s})].every(v=>v===false)",sentinel)
  p.evaluate("window.wardAnalytics.screen('home');window.wardAnalytics.action('create');window.wardAnalytics.action('duplicate');window.wardAnalytics.action('open');window.wardAnalytics.action('share');window.wardAnalytics.action('export');window.wardAnalytics.screen('edit')")
  e=events(p);assert all(x[1] in ("app_visit","planner_screen","planner_action") for x in e)
  assert all(set(x[2]).issubset({"send_to","page_location","page_referrer","page_title","screen","action"}) for x in e)
- assert sentinel not in json.dumps(commands(p))
+ assert sentinel not in json.dumps(commands(p),default=str)
  assert {x[2]["action"] for x in e if x[1]=="planner_action"}=={"create","duplicate","open","share","export"}
  done("fixed event schema and rejected private input/extras")
  p.evaluate("window.wardAnalytics.screen('members')")
