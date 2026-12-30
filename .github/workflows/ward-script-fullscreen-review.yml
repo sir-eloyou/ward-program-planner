@@ -1,0 +1,43 @@
+name: Ward Planner isolated Script fullscreen preview (no publish)
+on:
+  push:
+    branches: [review/web-script-fullscreen-20261230]
+    paths: ['.github/workflows/ward-script-fullscreen-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Confirm exact immutable current mobile Preview review artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: qa/ward-script-fullscreen
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52647747377" | jq -e '.head_sha=="bb56656342170c4fb95f2a2f8152cde40929ccfa" and .conclusion=="success"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18197334135" | jq -e '.digest=="sha256:cd458f4c57af5ba180d1b8761ca463e6c2d5dc26eee3466b94c0be7bf1ae0ed0" and .expired==false'
+          curl --fail --silent --show-error --location --max-time 120 --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/18197334135/zip" -o exact.zip
+          echo "cd458f4c57af5ba180d1b8761ca463e6c2d5dc26eee3466b94c0be7bf1ae0ed0  exact.zip" | sha256sum -c
+          unzip -q exact.zip -d exact
+          python rebase.py exact/candidate
+          node --check ward-script-fullscreen.js
+          node --check candidate/assets/index-mobile-preview-a398cf6d98d9.js
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Actual Script preview reader, responsive light/dark, privacy and existing Handout
+        working-directory: qa/ward-script-fullscreen
+        run: python browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-Script-fullscreen-web-review
+          path: |
+            qa/ward-script-fullscreen/candidate/
+            qa/ward-script-fullscreen/proof/
+          if-no-files-found: error
+          retention-days: 5
