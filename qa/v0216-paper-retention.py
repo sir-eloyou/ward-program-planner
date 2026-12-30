@@ -32,6 +32,12 @@ def find(caption,tag,partial=False,edit=False,scrollable=True):
   if hits:return next((n for n in hits if n.get('clickable')=='true'),hits[0])
   if scrollable:
    forward=attempt<12
+   # API34 tablet taskbar makes a scroll starting at the raw container bottom
+   # unreliable. Use the proven central swipe inside the visible paper picker.
+   if W>=700 and any(k in tag for k in ("legacy","default")):
+    start,end=int(H*1.55),int(H*.55)
+    if not forward:start,end=end,start
+    sh('input','swipe',str(int(W*.7)),str(start),str(end),'500');continue
    sc=next((n for n in t.iter('node') if n.get('class')=='android.widget.ScrollView' and n.get('scrollable')=='true' and rect(n)[2]-rect(n)[0]>=W),None)
    if sc is not None:
     x,y,x2,y2=rect(sc);cx=x+22;start=y2-80;end=y+80
