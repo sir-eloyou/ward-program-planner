@@ -196,6 +196,25 @@ def color_count(image,hex_value,box=None,tolerance=9):
   x,y,x2,y2=box;rgb=rgb[y:y2,x:x2]
  c=np.array(tuple(bytes.fromhex(hex_value.lstrip("#"))))
  return int((np.abs(rgb-c).max(axis=2)<=tolerance).sum())
+def seek_design_option(caption,tag):
+ # Scan with short swipes; the generic full-height swipe skips the option grid
+ # on phones. Start at top when seeking to avoid being stuck below the list.
+ top()
+ for i in range(12):
+  p=capture('design-contrast-seek-'+tag+'-'+str(i));tree=hierarchy(p)
+  hits=[n for n in tree.iter('node') if (n.get('content-desc') or '')==caption and n.get('clickable')=='true' and visible(n)]
+  if hits:
+   n=hits[0];b=rect(n)
+   if b[1]>=70 and b[3]<=H*2-105 and b[3]-b[1]>=166:
+    return n
+  x=int(W*.8);start,end=int(H*1.42),int(H*1.13)
+  sh('input','swipe',str(x),str(start),str(x),str(end),'380')
+ raise AssertionError(('Could not fully expose option by short swipe',caption,tag))
+def select_design_option(caption,tag):
+ n=seek_design_option(caption,tag+'-tap');click_box(rect(n));time.sleep(.6)
+ t=hierarchy(capture('design-contrast-selection-'+tag));selected=next((n for n in t.iter('node') if n.get('content-desc')==caption and n.get('clickable')=='true'),None)
+ assert selected is not None and selected.get('selected')=='true',(caption,tag,'missing selected state')
+ return selected
 design_cases=[]
 def design_proof(mode):
  dark=mode=="dark";pal={"summary":"263e52","control":"253a4e","text":"eff4fb","selected":"254c48","selectedText":"d2fff1"} if dark else {"summary":"e7eff2","control":"ffffff","text":"173651","selected":"dceee8","selectedText":"174f49"}
@@ -204,10 +223,8 @@ def design_proof(mode):
  p=capture('design-contrast-'+mode+'-summary');assert color_count(p,pal['summary'])>500 and color_count(p,pal['text'])>10,'summary text or background not visible'
  for tab,first,second in [('Header','Original layout','Reverent Classic'),('Border','Original leaves','Classic single'),('Icon','Original symbol','Open book'),('Columns','Auto','One column'),('Type','Classic Serif','Modern Sans')]:
   top();tapv(tab,mode+'-design-tab-'+tab)
-  tapv(first,mode+'-design-select-'+tab)
-  node=find(first,mode+'-design-selected-'+tab);assert node.get('selected')=='true',(mode,tab,'missing selected')
-  # Exact actual neighboring button label and expected colors. Capture via UI hierarchy, no guessed taps.
-  find(second,mode+'-design-neighbor-'+tab)
+  select_design_option(first,mode+'-design-'+tab)
+  # Exact actual neighboring button label and expected colors. Capture current fully exposed row.
   for i in range(6):
    p=capture('design-contrast-'+mode+'-'+tab.lower()+'-seek-'+str(i));tree=hierarchy(p)
    chosen=next((n for n in tree.iter('node') if visible(n) and n.get('content-desc')==first and n.get('clickable')=='true'),None)
@@ -231,10 +248,10 @@ def design_proof(mode):
  # Six fonts and all three new labels present; exercise selection of new fonts.
  top();tapv('Type',mode+'-design-type-six')
  for font in ('Elegant Garamond','Classic Baskerville','Geometric Montserrat'):
-  tapv(font,mode+'-type-'+font);assert find(font,mode+'-type-selected-'+font).get('selected')=='true'
+  select_design_option(font,mode+'-type-'+font)
  capture('design-contrast-'+mode+'-new-typefaces')
  # Set modern header and check white paper remains distinctly rendered.
- top();tapv('Header',mode+'-design-modern-header');tapv('Reverent Classic',mode+'-design-modern-selected')
+ top();tapv('Header',mode+'-design-modern-header');select_design_option('Reverent Classic',mode+'-design-modern-selected')
  close_design();find('Fullscreen program',mode+'-paper-visible')
  p=capture('design-contrast-'+mode+'-paper');assert color_count(p,'ffffff')>1000
  print('PASS actual design colors and six fonts',mode,W,H,flush=True)
