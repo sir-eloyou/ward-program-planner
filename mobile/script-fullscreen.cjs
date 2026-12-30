@@ -11,14 +11,22 @@ function createScriptFullscreenReader(React,{View,Text,Pressable,ScrollView,Moda
  const {useState,useContext,useRef}=React;
  return function ScriptFullscreenReader({children,t,title,details,unit,attendance,notice,language,uiLanguage,rows}){
   const tr=s=>uiLanguage===3?(s.split('|')[3]||t(s)):t(s);
-  const theme=useContext(ThemeContext),{width,fontScale=1}=useWindowDimensions();
+  const theme=useContext(ThemeContext),{width,height:windowHeight,fontScale=1}=useWindowDimensions();
   const colors=COLORS[theme?.resolved==="dark"?"dark":"light"];
   const [open,setOpen]=useState(false),[scale,setScale]=useState(1);
+  const [measure,setMeasure]=useState({frame:0,toolbar:0,footer:0});
+  const measured=key=>({nativeEvent:{layout}})=>{const n=layout.height;if(n>0)setMeasure(old=>Math.abs((old[key]||0)-n)>.5?{...old,[key]:n}:old)};
   const scrollRef=useRef(null),offset=useRef(0);
-  const show=()=>{offset.current=0;setScale(1);setOpen(true)};
+  const show=()=>{offset.current=0;setScale(1);setMeasure({frame:0,toolbar:0,footer:0});setOpen(true)};
   const close=()=>setOpen(false);
   const change=delta=>setScale(n=>textScale(n,delta));
   const wide=width>=680,compact=width<355||fontScale>1.25;
+  // Android ModalHostView can initially give the flex-only ScrollView its full
+  // intrinsic content height; touch scrolling only starts after a later zoom
+  // relayout. Bound it on first paint and update from measured actual chrome.
+  const screenHeight=Number.isFinite(windowHeight)&&windowHeight>0?windowHeight:800;
+  const frame=Math.min(screenHeight,measure.frame||screenHeight);
+  const viewportHeight=Math.max(0,frame-(measure.toolbar||(compact?108:64))-(measure.footer||45));
   const bodySize=Math.round((wide?23:20)*scale),headSize=Math.round((wide?35:29)*scale);
   const text={fontFamily:"Source",includeFontPadding:false,color:colors.text,flexShrink:1,minWidth:0};
   const bold={...text,fontFamily:"SourceBold"};
@@ -38,12 +46,13 @@ function createScriptFullscreenReader(React,{View,Text,Pressable,ScrollView,Moda
    h(Action,{label:tr("Fullscreen script|Buong screen na iskrip|Tibuok screen nga iskrip|Bilog na screen na iskrip"),glyph:"maximize",onPress:show}),
    children,
    open&&h(Modal,{visible:true,animationType:"none",transparent:false,presentationStyle:"fullScreen",testID:"ward-script-fullscreen",onRequestClose:close,supportedOrientations:["portrait","landscape","landscape-left","landscape-right"]},
-    h(SafeAreaView,{style:{flex:1,backgroundColor:colors.bg},accessibilityViewIsModal:true,onAccessibilityEscape:close},
-     h(View,{style:{padding:10,gap:8,backgroundColor:colors.panel,borderBottomWidth:1,borderColor:colors.border}},
+    h(SafeAreaView,{style:{height:screenHeight,maxHeight:screenHeight,flexShrink:0,backgroundColor:colors.bg},accessibilityViewIsModal:true,onAccessibilityEscape:close},
+     h(View,{onLayout:measured("frame"),style:{flex:1,minHeight:0,overflow:"hidden"}},
+     h(View,{onLayout:measured("toolbar"),style:{flexShrink:0,padding:10,gap:8,backgroundColor:colors.panel,borderBottomWidth:1,borderColor:colors.border}},
       h(View,{style:{flexDirection:"row",gap:8,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}},
        headerTitle,!compact&&controls,closeButton),
       compact&&controls),
-     h(ScrollView,{ref:scrollRef,testID:"ward-script-scroll",style:{flex:1,minHeight:0},contentContainerStyle:{flexGrow:1,alignItems:"stretch",paddingHorizontal:wide?28:18,paddingTop:22,paddingBottom:34},scrollEnabled:true,nestedScrollEnabled:true,removeClippedSubviews:false,showsVerticalScrollIndicator:true,onScroll:e=>{offset.current=e.nativeEvent.contentOffset.y},scrollEventThrottle:32},
+     h(ScrollView,{ref:scrollRef,testID:"ward-script-scroll",style:{height:viewportHeight,maxHeight:viewportHeight,flexGrow:0,flexShrink:0,minHeight:0},contentContainerStyle:{flexGrow:1,alignItems:"stretch",paddingHorizontal:wide?28:18,paddingTop:22,paddingBottom:34},scrollEnabled:true,nestedScrollEnabled:true,removeClippedSubviews:false,showsVerticalScrollIndicator:true,onScroll:e=>{offset.current=e.nativeEvent.contentOffset.y},scrollEventThrottle:32},
       h(View,{collapsable:false,style:{width:"100%",maxWidth:800,minWidth:0,alignSelf:"center",flexShrink:0,gap:14}},
        unit&&h(Text,{style:small},unit),
        h(Text,{accessibilityRole:"header",style:{...text,fontFamily:"Lora",includeFontPadding:true,fontSize:headSize,lineHeight:Math.round(headSize*1.22)}},title),
@@ -60,9 +69,9 @@ function createScriptFullscreenReader(React,{View,Text,Pressable,ScrollView,Moda
         entry.notes&&h(Text,{style:small},entry.notes)
        ))
       )),
-     h(View,{style:{paddingVertical:10,paddingHorizontal:12,alignItems:"center",borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.panel}},
+     h(View,{onLayout:measured("footer"),style:{flexShrink:0,paddingVertical:10,paddingHorizontal:12,alignItems:"center",borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.panel}},
       h(Text,{style:{...small,textAlign:"center"}},tr("Scroll to read the full script|Mag-scroll para mabasa ang buong iskrip|I-scroll aron mabasa ang tibuok iskrip|Mag-scroll para mabasa an bilog na iskrip")))
-    ))
+    )))
   );
  };
 }

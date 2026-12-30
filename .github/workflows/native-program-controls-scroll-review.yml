@@ -104,3 +104,4 @@ jobs:
           path: out/
 
 # Exact review .19, signed universal.
+# Explicit measured reader viewport regression candidate.
