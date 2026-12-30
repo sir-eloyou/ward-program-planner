@@ -1,0 +1,116 @@
+name: Exact revised .17 compact header and Script native/print review (no publish)
+on:
+  push:
+    branches: [qa/v0217-script-compact-device-print]
+    paths: ['.github/workflows/v0217-compact-device-print.yml']
+permissions:
+  actions: read
+  contents: read
+env:
+  BUILD_RUN: '52656591233'
+  BUILD_SHA: '568343546bde63a7059850b642618948a06c477d'
+  ARTIFACT_ID: '18202630455'
+  ARCHIVE_SHA: 'c481b0edaf5ffacc8ebe53e96ce6d7ec7e3ab6331aed19254e38d9e70f58d0ad'
+  WARD_LAUNCHER_BASELINE_SHA256: 'c14c64486d1ad743d5d52d5cf5ae49084643f6443816bbeaeabd81cea1c4c7b5'
+  WARD_LAUNCHER_CANDIDATE_SHA256: '0c08253c67b79e1ad1d441d05ab2d9eb79da2dc9c8c4645897cdc91dab52ef46'
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 29, width: 360, height: 800, id: api29-phone}
+          - {api: 34, width: 768, height: 1024, id: api34-tablet}
+    env:
+      QA_WIDTH: ${{ matrix.width }}
+      QA_HEIGHT: ${{ matrix.height }}
+      QA_SCALE: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact published .16 and revised .17 signed review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" | jq -e --arg sha "$BUILD_SHA" '.head_sha==$sha and .conclusion=="success"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" | jq -e --arg d "sha256:$ARCHIVE_SHA" --arg sha "$BUILD_SHA" '.digest==$d and .workflow_run.head_sha==$sha and .expired==false'
+          curl --fail --silent --show-error --location --max-time 120 --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" -o exact.zip
+          echo "$ARCHIVE_SHA  exact.zip" | sha256sum -c
+          unzip -q exact.zip -d out
+          (cd out; sha256sum -c SHA256SUMS.txt; cat abi-verification.txt)
+          curl -fsSL --retry 3 --retry-all-errors https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.16-rn-preview.1/Ward-Planner-v0.2.16.apk -o out/baseline.apk
+          echo "$WARD_LAUNCHER_BASELINE_SHA256  out/baseline.apk" | sha256sum -c -
+          echo "$WARD_LAUNCHER_CANDIDATE_SHA256  out/Ward-Planner-React-Native.apk" | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in out/baseline.apk out/Ward-Planner-React-Native.apk; do "$tools/apksigner" verify --print-certs "$apk" | grep -F "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c"; done
+          "$tools/aapt" dump badging out/baseline.apk | grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='19' versionName='0.2.16'"
+          "$tools/aapt" dump badging out/Ward-Planner-React-Native.apk | grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='20' versionName='0.2.17'"
+          sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr
+          python -m pip install --disable-pip-version-check pillow==11.3.0 opencv-python-headless==4.12.0.88
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python qa/compact-native-device.py || (mkdir -p screens; adb logcat -d -s ReactNativeJS AndroidRuntime > screens/android-qa-log.txt; exit 1)
+      - name: Retain bounded actual synthetic-only device evidence
+        if: always()
+        run: |
+          mkdir -p evidence
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          p=Path("screens");q=Path("evidence")
+          names=["compact-before-","compact-after-","script-upgrade-","script-fullscreen-","script-preview-restored-","script-agenda-no-reader","script-handout-existing"]
+          selected={f for f in p.glob("*.png") if any(f.name.startswith(n) for n in names)}
+          selected.update(sorted(p.glob("*.png"),key=lambda f:f.stat().st_mtime)[-12:])
+          for f in selected:shutil.copy2(f,q/f.name)
+          for pattern in ["*.json","*.log","*.txt"]:
+           for f in p.glob(pattern):shutil.copy2(f,q/f.name)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-v0217-compact-device-${{ matrix.id }}
+          path: evidence/
+          retention-days: 3
+  print:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact native generated print fixture archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" | jq -e --arg sha "$BUILD_SHA" '.head_sha==$sha and .conclusion=="success"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" | jq -e --arg d "sha256:$ARCHIVE_SHA" --arg sha "$BUILD_SHA" '.digest==$d and .workflow_run.head_sha==$sha and .expired==false'
+          curl --fail --silent --show-error --location --max-time 120 --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" -o exact.zip
+          echo "$ARCHIVE_SHA  exact.zip" | sha256sum -c
+          unzip -q exact.zip -d out
+          (cd out; sha256sum -c SHA256SUMS.txt)
+          python -m pip install --disable-pip-version-check playwright pymupdf
+          python -m playwright install --with-deps chromium
+      - name: Actual PDF legibility and compact header geometry all 15 layouts
+        run: python qa/compact-header-print.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-v0217-compact-header-print-proof
+          path: print-evidence/
+          retention-days: 3
