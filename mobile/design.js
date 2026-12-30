@@ -20,7 +20,7 @@ const marks = [
   "Chapel outline", "Candle", "Wheat sprig", "Music note", "Peace dove",
 ];
 const headers=["Original layout","Reverent Classic","Modern Ward","Quiet Editorial","Compact Program","Program First"];
-const typographyOptions=["Classic Serif","Modern Sans","Editorial"];
+const typographyOptions=require("./paper-typefaces.cjs").labels;
 const columnOptions=["Auto","One column","Two columns"];
 const newPaperStyle=()=>({frame:7,mark:1,header:1,columns:0,typography:0});
 const churchName="The Church of Jesus Christ of Latter-day Saints";

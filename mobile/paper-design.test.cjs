@@ -15,7 +15,7 @@ assert.deepEqual(result.paperInfo,{ward:"Sample Ward",stake:"Example Stake",deta
 assert.equal(share.publicDocument({...doc,paperInfo:{ward:42,stake:"",details:""}}).paperInfo,undefined);
 assert.deepEqual(share.publicDocument({...doc,paperStyle:{frame:2,mark:1},paperInfo:undefined}).paperStyle,{frame:2,mark:1,header:0,columns:1,typography:0});
 assert.deepEqual(p.headers,["Original layout","Reverent Classic","Modern Ward","Quiet Editorial","Compact Program","Program First"]);
-assert.deepEqual(p.typographyOptions,["Classic Serif","Modern Sans","Editorial"]);
-for(let header=1;header<6;header++)for(let typography=0;typography<3;typography++){const style={...p.newPaperStyle(),header,typography};assert.deepEqual(p.styleOf({paperStyle:style}),style);assert.deepEqual(share.publicDocument({...doc,paperStyle:style}).paperStyle,style);}
+assert.deepEqual(p.typographyOptions,["Classic Serif","Modern Sans","Editorial","Elegant Garamond","Classic Baskerville","Geometric Montserrat"]);
+for(let header=1;header<6;header++)for(let typography=0;typography<6;typography++){const style={...p.newPaperStyle(),header,typography};assert.deepEqual(p.styleOf({paperStyle:style}),style);assert.deepEqual(share.publicDocument({...doc,paperStyle:style}).paperStyle,style);}
 assert.equal(p.churchLines(0).join(" ").toLowerCase(),p.churchName.toLowerCase());assert.equal(p.churchLines(2).join(" "),p.churchName);
 console.log("PASS 7 legacy IDs preserved / 5 additions / bounded shared style / private fields omitted / ordered auto and two-column rules");

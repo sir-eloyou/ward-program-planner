@@ -1,0 +1,79 @@
+# Signed review only: no publish or production metadata changes.
+name: Ward Planner six paper typefaces source review (no build or publish)
+on:
+  push:
+    branches: [review/native-additional-typography-v0220]
+    paths: ['.github/workflows/native-additional-typefaces-source-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      EXPO_NO_TELEMETRY: 1
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Recover original approved artwork and fonts
+        run: |
+          cp assets/{valley.webp,church-symbol.png} mobile/
+          git fetch --depth=1 origin e57e64f131d0f9b980ef9f54c483ff9eea296bd6
+          git archive FETCH_HEAD assets/fonts assets/Lucide-LICENSE.txt | tar -x -C mobile --strip-components=1
+          cp mobile/fonts/*.ttf mobile/
+          python -m pip install --disable-pip-version-check 'fonttools==4.61.1'
+          (cd mobile && python font_instances.py)
+          sudo apt-get update -qq && sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 1024 -h 1024 assets/icon.svg -o mobile/launcher.png
+      - name: Verify exact Script reader and previous paper/native regression
+        working-directory: mobile
+        run: |
+          npm ci --legacy-peer-deps --include=dev --no-audit
+          node notification-plan.test.cjs
+          NODE_ENV=test node notifications-ui.test.cjs
+          node prepare-assets.cjs
+          node responsive-scale.test.cjs
+          node verify.cjs
+          node web-scripts.cjs
+          node update-presentation.test.cjs
+          node handout-geometry.test.cjs
+          node hymn-official.test.cjs
+          node update-archive-flags.test.cjs
+          node update-check.test.cjs
+          NODE_ENV=test node update-controls.test.cjs
+          NODE_ENV=test node flow.cjs
+          NODE_ENV=test node native-smoke.cjs
+          NODE_ENV=test node extended.cjs
+          NODE_ENV=test node responsive-hymns.cjs
+          NODE_ENV=test node compact-review.cjs
+          node guided-tour.test.cjs
+          NODE_ENV=test node guided-tour-native.test.cjs
+          node ../qa/program-browser.test.cjs
+          NODE_ENV=test node program-browser-ui.test.cjs
+          node appearance.test.cjs
+          NODE_ENV=test node appearance-ui.test.cjs
+          NODE_ENV=test node share-controls.test.cjs
+          node share-link.test.cjs
+          node paper-design.test.cjs
+          node tests/script-fullscreen.cjs
+          node tests/compact-header.cjs
+          PDF_CAPTURE_DIR=/tmp/ward-native-paper-print NODE_ENV=test node pdf-proof.cjs
+      - name: Verify exact font weights and source notices
+        run: |
+          mkdir -p out
+          cp mobile/extra-paper-font-{manifest,licenses}.json out/
+          cp mobile/extra-*.ttf out/
+          cp -a /tmp/ward-native-paper-print out/print-fixtures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ward-six-typefaces-source-review
+          path: out/

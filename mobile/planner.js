@@ -2914,7 +2914,7 @@ ht.length === 0 &&
                     n.jsx(`small`,{children:F(`Program preview|Preview ng programa|Tan-aw sa programa`)}),
                     en,
                     n.jsx(runtime.PreviewTools,{
-                      program:I,save:P,t:F,langs:r,language:be,
+                      program:I,save:P,t:F,langs:r,language:be,showDesign:R,
                       setLanguage:value=>setOutputLanguage(R?"print":"read",value),
                       paperSize:j,setPaperSize:M,half:ge,setHalf:N,
                       share:()=>V(I),print:()=>runtime.print(on(),j,ge)
