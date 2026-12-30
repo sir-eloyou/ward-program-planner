@@ -32,18 +32,18 @@ with sync_playwright() as pw:
   ctx.route("**/*",intercept)
   return ctx,requests
  def settings(page):
-  page.locator("#root").wait_for()
+  page.locator("#root button").first.wait_for()
   advisory=page.get_by_role("button",name="Got it",exact=True)
   if advisory.count() and advisory.is_visible(): advisory.click()
   s=page.locator("#root .panel.settings")
   if s.count() and s.first.is_visible(): return
-  options=page.get_by_role("button",name=re.compile(r"^Settings$",re.I))
+  options=page.get_by_role("button",name=re.compile(r"^Settings$",re.I)).or_(page.get_by_role("menuitem",name=re.compile(r"^Settings$",re.I)))
   if not options.count() or not options.first.is_visible():
    menu=page.locator(".ward-mobile-menu button").first
    if menu.count() and menu.is_visible(): menu.click()
    else:
     page.get_by_role("button",name=re.compile("menu",re.I)).first.click()
-  options=page.get_by_role("button",name=re.compile(r"^Settings$",re.I))
+  options=page.get_by_role("button",name=re.compile(r"^Settings$",re.I)).or_(page.get_by_role("menuitem",name=re.compile(r"^Settings$",re.I)))
   for b in options.all():
    if b.is_visible(): b.click();break
   page.locator("#ward-analytics-card").wait_for(timeout=10000)
