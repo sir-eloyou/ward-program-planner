@@ -1,4 +1,4 @@
-name: Exact revised .17 compact header and Script native device retry (no publish)
+name: Exact revised .17 phone selected-option locator retry (no publish)
 on:
   push:
     branches: [qa/v0217-script-compact-device-print]
@@ -22,7 +22,6 @@ jobs:
       matrix:
         include:
           - {api: 29, width: 360, height: 800, id: api29-phone}
-          - {api: 34, width: 768, height: 1024, id: api34-tablet}
     env:
       QA_WIDTH: ${{ matrix.width }}
       QA_HEIGHT: ${{ matrix.height }}
