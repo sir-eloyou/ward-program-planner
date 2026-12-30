@@ -65,7 +65,13 @@ jobs:
               s=s.replace('v0.2.16','__FUTURE__').replace('v0.2.15','v0.2.16').replace('v0.2.14','v0.2.15').replace('__FUTURE__','v0.2.17')
               s=s.replace('publishedBytes=67133823','publishedBytes=67363299').replace('size="67.1 MB"','size="67.4 MB"')
               s=s.replace('335',str(floor+1)).replace('331','350')
-              s=s.replace("if(!navigator.serviceWorker.controller)return false;const c=await caches.open(rev);","if(!navigator.serviceWorker.controller)return false;const active=await (await fetch('/index.html')).text();if(!active.includes(rev))return false;const c=await caches.open(rev);")
+              # A completed cache is not enough: exact new active controller
+              # must return the new shell with the network physically disabled.
+              s=s.replace('def sw_cache(p,rev):','def sw_cache_legacy(p,rev):',1)
+              anchor='def check_guide(p,version='
+              pos=s.index(anchor)
+              worker="def sw_cache(p,rev):\n for attempt in range(6):\n  p.evaluate('''async()=>{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}''')\n  p.wait_for_function('''async rev=>{const r=await navigator.serviceWorker.getRegistration();if(!r?.active||r.installing||r.waiting||!navigator.serviceWorker.controller)return false;const c=await caches.open(rev),x=await c.match('/index.html');return x&&(await x.text()).includes(rev)}''',arg=rev,timeout=45000)\n  p.context.set_offline(True)\n  try:actual=p.evaluate('''async()=>{try{return await (await fetch('/index.html')).text()}catch{return ''}}''')\n  finally:p.context.set_offline(False)\n  if rev in actual:return\n  p.wait_for_timeout(1000)\n raise AssertionError('Exact active service worker did not serve revision offline: '+rev)\n"
+              s=s[:pos]+worker+s[pos:]
             (L/'browser-test.py').write_text(s)
             if kind=='paper':p=json.loads((R/'paper/proof'/proof).read_text())
             elif kind=='banner':p={'base':meta['base'],'revision':rev,'sourceMetadata':meta['counter']}

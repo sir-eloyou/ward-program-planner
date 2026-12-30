@@ -16,9 +16,16 @@ def ready(p,rev):
  if p.locator('.planner-advisory').count():p.locator('.planner-advisory').get_by_role('button',name='Got it',exact=True).click()
 def worker(p,rev):
  # Do not rely on cache creation: actual active worker must respond with this version's cached shell.
- p.evaluate('''async()=>{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}''')
- p.wait_for_function('''async rev=>{const reg=await navigator.serviceWorker.getRegistration();if(!reg?.active||reg.installing||reg.waiting||!navigator.serviceWorker.controller||reg.active.state!=="activated")return false;const r=await fetch('/index.html');return (await r.text()).includes('name="ward-release" content="'+rev+'"')}''',arg=rev,timeout=45000)
- print('active worker',rev,p.evaluate('''async()=>{const r=await navigator.serviceWorker.getRegistration();return [r.active.state,!!navigator.serviceWorker.controller,await caches.keys()]}'''),flush=True)
+ for attempt in range(6):
+  p.evaluate('''async()=>{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}''')
+  p.wait_for_function('''async rev=>{const reg=await navigator.serviceWorker.getRegistration();if(!reg?.active||reg.installing||reg.waiting||!navigator.serviceWorker.controller||reg.active.state!=="activated")return false;const c=await caches.open(rev),r=await c.match('/index.html');return r&&(await r.text()).includes(rev)}''',arg=rev,timeout=45000)
+  p.context.set_offline(True)
+  try:actual=p.evaluate('''async()=>{try{return await (await fetch('/index.html')).text()}catch{return ''}}''')
+  finally:p.context.set_offline(False)
+  if rev in actual:break
+  p.wait_for_timeout(1000)
+ else:raise AssertionError('Exact active service worker did not serve revision offline: '+rev)
+ print('active worker independently served offline',rev,flush=True)
 def nav(p,name):
  b=p.locator('.desktop-ward-nav').get_by_role('button',name=name,exact=True)
  if b.count() and b.first.is_visible():b.first.click()
