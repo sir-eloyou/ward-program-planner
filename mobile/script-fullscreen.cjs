@@ -22,7 +22,7 @@ function createScriptFullscreenReader(React,{View,Text,Pressable,ScrollView,Moda
   const text={fontFamily:"Source",includeFontPadding:false,color:colors.text,flexShrink:1,minWidth:0};
   const bold={...text,fontFamily:"SourceBold"};
   const small={...text,fontSize:Math.max(14,Math.round(14*scale)),lineHeight:Math.max(20,Math.round(20*scale)),color:colors.muted};
-  const control=(id,label,visual,action,disabled=false)=>h(Pressable,{key:id,testID:id,accessibilityRole:"button",accessibilityLabel:label,accessibilityState:{disabled},disabled,onPress:action,style:({pressed})=>({minWidth:44,minHeight:44,paddingHorizontal:10,borderWidth:1,borderColor:colors.border,borderRadius:8,backgroundColor:colors.bg,justifyContent:"center",alignItems:"center",opacity:disabled?.45:pressed?.78:1})},h(Text,{style:{...bold,fontSize:16,color:colors.accent,textAlign:"center"}},visual));
+  const control=(id,label,visual,action,disabled=false)=>h(Pressable,{key:id,testID:id,accessibilityRole:"button",accessibilityLabel:label,accessibilityState:{disabled},disabled,onPress:action,style:({pressed})=>({minWidth:44,minHeight:44,paddingHorizontal:10,borderWidth:1,borderColor:colors.border,borderRadius:8,backgroundColor:colors.bg,justifyContent:"center",alignItems:"center",opacity:disabled ? 0.45 : pressed ? 0.78 : 1})},h(Text,{style:{...bold,fontSize:16,color:colors.accent,textAlign:"center"}},visual));
   const controls=h(View,{style:{flexDirection:"row",gap:6,alignItems:"center",flexWrap:"wrap"}},
    control("ward-script-text-smaller",t("Decrease text size|Liitan ang teksto|Gamay nga teksto"),"A−",()=>change(-STEP),scale<=MIN_TEXT),
    h(Text,{testID:"ward-script-text-size",accessibilityLabel:t("Text size|Laki ng teksto|Gidak-on sa teksto")+" "+Math.round(scale*100)+"%",style:{...text,fontSize:14,color:colors.muted}},Math.round(scale*100)+"%"),
@@ -45,7 +45,7 @@ function createScriptFullscreenReader(React,{View,Text,Pressable,ScrollView,Moda
      h(ScrollView,{ref:scrollRef,testID:"ward-script-scroll",style:{flex:1},contentContainerStyle:{alignItems:"center",paddingHorizontal:wide?28:18,paddingTop:22,paddingBottom:34},showsVerticalScrollIndicator:true,onScroll:e=>{offset.current=e.nativeEvent.contentOffset.y},scrollEventThrottle:32},
       h(View,{style:{width:"100%",maxWidth:800,minWidth:0,gap:14}},
        unit&&h(Text,{style:small},unit),
-       h(Text,{accessibilityRole:"header",style:{...text,fontFamily:"LoraBold",fontSize:headSize,lineHeight:Math.round(headSize*1.22)}},title),
+       h(Text,{accessibilityRole:"header",style:{...text,fontFamily:"Lora",includeFontPadding:true,fontSize:headSize,lineHeight:Math.round(headSize*1.22)}},title),
        details&&h(Text,{style:{...small,fontSize:Math.max(16,Math.round(16*scale))}},details),
        attendance&&h(Text,{style:small},attendance),
        notice&&h(Text,{style:small},notice),
