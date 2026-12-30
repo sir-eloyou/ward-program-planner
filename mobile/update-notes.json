@@ -1,17 +1,15 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.16",
-  "versionCode": 19,
+  "versionName": "0.2.17",
+  "versionCode": 20,
   "notes": {
     "en": [
-      "Five selectable heading layouts with the full three-line Church name and ward or branch name. Original program choices are retained.",
-      "Five new borders and five new symbols, plus three independent typography choices, in compact design tabs.",
-      "Choose Auto, One column or Two columns for program handouts, with printable paper and shared view support."
+      "Fullscreen Script reading from Preview: larger reflowing text, adjustable size, continuous scroll and Back or Close.",
+      "Keeps the original Script headings, cues, notes, language, program data and existing Conduct, print and share workflows."
     ],
     "tl": [
-      "Limang disenyo ng heading na may buong pangalan ng Simbahan sa tatlong linya, at ward o branch. Nananatili ang lumang disenyo.",
-      "Limang bagong bordura, limang simbolo at tatlong pagpipilian ng tipo ng teksto sa compact na mga tab.",
-      "Pumili ng Auto, isang kolum o dalawang kolum sa handout."
+      "Buong screen na pagbasa ng Iskrip mula sa Preview: mas malaking teksto, adjustable na laki, tuloy-tuloy na scroll at Back o Close.",
+      "Nananatili ang mga heading, cue, notes, wika, programa at kasalukuyang Conduct, print at share."
     ]
   }
 }
