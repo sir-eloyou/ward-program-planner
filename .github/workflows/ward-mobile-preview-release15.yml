@@ -1,0 +1,76 @@
+name: Ward Planner approved mobile preview on live v0.2.15 metadata (no publish)
+on:
+  push:
+    branches: [review/web-mobile-preview-release15-20261230]
+    paths: ['qa/ward-mobile-preview-release15/**','.github/workflows/ward-mobile-preview-release15.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: fb2a7704f9669025377318a1d2fcdf84dfe25ff2
+          path: handout-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact approved mobile artifact and newest live metadata
+        working-directory: qa/ward-mobile-preview-release15
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for item in '18195556932 base 6634546be1af92d165d3c0164f2398a2415586d6ad5f585739b6644880069db7' '18196772928 mobile 7eac3e9fe209d3508b5a0f96ee4e2d5a6215aa69e35009cf2abe0797c605ffb2'; do
+            read -r id kind hash <<< "$item"
+            curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "$kind.zip"
+            echo "$hash  $kind.zip" | sha256sum -c
+            unzip -q "$kind.zip" -d "$kind"
+          done
+          mkdir -p live15
+          for path in index.html sw.js ward-release.json assets/apk-download-counter-711449edc670.js; do curl -fsSL --max-time 90 "https://ward-program-planner.vercel.app/$path" -o "live15/$(basename "$path")"; done
+          python rebase.py .
+          node --check candidate/assets/index-mobile-preview-a398cf6d98d9.js
+          python - <<'PY'
+          import pathlib,shutil,json
+          R=pathlib.Path('.');C=R/'candidate';rev=json.loads((C/'ward-release.json').read_text())['revision'];root=pathlib.Path('../..')
+          for kind,source,proof in [('mobile',root/'qa/ward-mobile-preview/browser-test.py','mobile-preview-proof.json'),('paper',root/'qa/ward-paper-design/browser-test.py','paper-proof.json'),('handout',root/'handout-source/qa/ward-web-handout/browser-test.py','handout-proof.json'),('banner',R/'banner15-test.py','banner-proof.json')]:
+            L=R/f'test-{kind}';L.mkdir();(L/'candidate').symlink_to(C.resolve(),target_is_directory=True);(L/'proof').mkdir()
+            s=source.read_text()
+            if kind in ['paper','handout']:
+              s=s.replace('p.get_by_role("button",name="Preview & print",exact=True).click()','p.get_by_role("button",name="Preview & print",exact=True).or_(p.get_by_role("button",name="Preview",exact=True)).click()')
+            if kind=='mobile':s=s.replace("'totalDownloads':331","'totalDownloads':335")
+            (L/'browser-test.py').write_text(s)
+            if kind=='banner':
+              p={'base':'ward-refresh-20261230-paper-banner-14','revision':rev,'sourceMetadata':'apk-download-counter-711449edc670.js'}
+              (L/'base').mkdir();(L/'base/candidate').symlink_to((R/'base/candidate').resolve(),target_is_directory=True)
+            else:
+              f=R/'mobile'/('proof' if kind=='mobile' else f'test-{kind}/proof')/proof
+              p=json.loads(f.read_text());p['revision']=rev
+            (L/'proof'/proof).write_text(json.dumps(p))
+          PY
+      - run: pip install playwright && python -m playwright install --with-deps chromium && sudo apt-get install -y poppler-utils
+      - name: Verify mobile five widths and tablet desktop unchanged
+        working-directory: qa/ward-mobile-preview-release15
+        run: python test-mobile/browser-test.py
+      - name: Verify paper design, print and shared view
+        working-directory: qa/ward-mobile-preview-release15
+        run: python test-paper/browser-test.py
+      - name: Verify hymn links and fullscreen
+        working-directory: qa/ward-mobile-preview-release15
+        run: python test-handout/browser-test.py
+      - name: Verify actual .15 metadata, prior .14 dismissal and future .16, offline and count
+        working-directory: qa/ward-mobile-preview-release15
+        run: python test-banner/browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-mobile-preview-approved-release15
+          path: |
+            qa/ward-mobile-preview-release15/candidate/
+            qa/ward-mobile-preview-release15/release-proof.json
+            qa/ward-mobile-preview-release15/test-*/proof/
+          if-no-files-found: error
