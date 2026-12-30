@@ -1,0 +1,78 @@
+name: Ward Planner approved .18 release banner and exact current web regression
+on:
+  push:
+    branches: [review/web-android-v0218-release]
+    paths: ['qa/ward-android18-web/**', '.github/workflows/ward-android18-web.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  browser-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: c452a80d6d30b5038992b812a9c5a4b2b41309c3
+          path: actions-source
+      - uses: actions/checkout@v4
+        with:
+          ref: 12f4ceda07838a33a11047a97dd09741092a9bea
+          path: script-source
+      - uses: actions/checkout@v4
+        with:
+          ref: fb2a7704f9669025377318a1d2fcdf84dfe25ff2
+          path: handout-source
+      - uses: actions/checkout@v4
+        with:
+          ref: bb56656342170c4fb95f2a2f8152cde40929ccfa
+          path: mobile-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download exact currently live opt-in GA artifact and public .18 manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/18204455116/zip" -o base.zip
+          echo "0d4967f127a56ffaf41491e96163c66c0880c6f1b2e5e2e986a078b9564d0b87  base.zip" | sha256sum -c
+          unzip -q base.zip -d base
+          curl -fLsS --retry 3 --retry-all-errors https://github.com/sir-eloyou/ward-program-planner/releases/download/v0.2.18-rn-preview.1/ward-planner-update.json -o manifest18.json
+          echo "934af84bd33ff8ebe4a7ed2a0d6e4bd8315ee789d453514221aab6a5ac251a31  manifest18.json" | sha256sum -c
+          cp qa/ward-android18-web/count.json count.json
+          python qa/ward-android18-web/patch.py .
+          python qa/ward-android18-web/prepare.py
+          python - <<'PY'
+          import json,subprocess
+          p=json.load(open('android18-web-proof.json'))
+          for x in ['counter','banner']:subprocess.run(['node','--check','candidate/assets/'+p[x]],check=True)
+          PY
+      - name: Browser and PDF tools
+        run: |
+          google-chrome --version
+          sudo apt-get install -y -o Acquire::Retries=1 -o Acquire::http::Timeout=25 poppler-utils
+          pip install --timeout 25 --retries 1 playwright
+      - name: Opt-in analytics privacy and mock provider
+        run: python qa/ward-web-analytics/test.py candidate analytics-evidence
+      - name: Full existing web, paper, mobile, actions, script, handout and hymn tests
+        run: |
+          python test-program/browser-test.py
+          python test-paper/browser-test.py
+          python test-mobile/browser-test.py
+          python test-actions/browser-test.py
+          python test-script/browser-test.py
+          python test-handout/browser-test.py
+          python test-offline/browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-android18-web-exact-reviewed
+          path: |
+            candidate/
+            android18-web-proof.json
+            manifest18.json
+            count.json
+            analytics-evidence/
+            test-*/proof/
+          if-no-files-found: warn
