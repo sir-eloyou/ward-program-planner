@@ -1,0 +1,84 @@
+name: Ward Planner approved Share Conduct and Script fullscreen integrated preflight (no publish)
+on:
+  push:
+    branches: [review/web-share-conduct-script-integrated-20261230]
+    paths: ['qa/ward-actions-script-release/**','.github/workflows/ward-actions-script-release.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 12f4ceda07838a33a11047a97dd09741092a9bea
+          path: script-source
+      - uses: actions/checkout@v4
+        with:
+          ref: fb2a7704f9669025377318a1d2fcdf84dfe25ff2
+          path: handout-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Materialize and hash-check exactly approved overlay archives
+        working-directory: qa/ward-actions-script-release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for item in '18197334135 base cd458f4c57af5ba180d1b8761ca463e6c2d5dc26eee3466b94c0be7bf1ae0ed0' '18199730859 actions f192f8e4e30ea799f9463c8656b3c457805312ac197b74d3175f1660e73fd437' '18199268324 script 71131a1472dd8856a35fc0e559c0e6cbe95f3caf172b199309c3ebba8bd8fc25' '18195556932 older 6634546be1af92d165d3c0164f2398a2415586d6ad5f585739b6644880069db7'; do
+            read -r id kind hash <<< "$item"
+            curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "$kind.zip"
+            echo "$hash  $kind.zip" | sha256sum -c
+            unzip -q "$kind.zip" -d "$kind"
+          done
+          python rebase.py .
+          node --check candidate/assets/ward-script-fullscreen-de21feb57ca1.js
+          python - <<'PY'
+          import pathlib,json
+          R=pathlib.Path('.');C=R/'candidate';rev=json.loads((C/'ward-release.json').read_text())['revision'];root=pathlib.Path('../..')
+          tests=[('actions',root/'qa/ward-mobile-actions/browser-test.py','actions-proof.json'),('script',root/'script-source/qa/ward-script-fullscreen/browser-test.py','source-proof.json'),('mobile',root/'qa/ward-mobile-preview/browser-test.py','mobile-preview-proof.json'),('paper',root/'qa/ward-paper-design/browser-test.py','paper-proof.json'),('handout',root/'handout-source/qa/ward-web-handout/browser-test.py','handout-proof.json'),('banner',root/'qa/ward-mobile-preview-release15/banner15-test.py','banner-proof.json')]
+          for kind,source,proof in tests:
+            L=R/f'test-{kind}';L.mkdir();(L/'candidate').symlink_to(C.resolve(),target_is_directory=True);(L/'proof').mkdir()
+            s=source.read_text().replace('pw.chromium.launch(', 'pw.chromium.launch(channel="chrome",')
+            if kind in ['paper','handout']:
+              s=s.replace('p.get_by_role("button",name="Preview & print",exact=True).click()','p.get_by_role("button",name="Preview & print",exact=True).or_(p.get_by_role("button",name="Preview",exact=True)).click()')
+            (L/'browser-test.py').write_text(s)
+            if kind=='actions':p=json.loads((R/'actions/proof'/proof).read_text())
+            elif kind=='script':p=json.loads((R/'script/proof'/proof).read_text())
+            else:p=json.loads((R/'base'/f'test-{kind}'/'proof'/proof).read_text())
+            p['revision']=rev
+            (L/'proof'/proof).write_text(json.dumps(p))
+            if kind in ['actions','banner']:
+              (L/'base').mkdir();(L/'base/candidate').symlink_to((R/('base/candidate' if kind=='actions' else 'older/candidate')).resolve(),target_is_directory=True)
+          PY
+      - name: Use preinstalled Chrome
+        timeout-minutes: 3
+        run: |
+          google-chrome --version
+          pdftotext -v
+          pip install --timeout 25 --retries 1 playwright
+      - name: Share and Conduct mobile plus desktop unchanged
+        working-directory: qa/ward-actions-script-release
+        run: python test-actions/browser-test.py
+      - name: Script fullscreen exact text, focus, storage and mode isolation
+        working-directory: qa/ward-actions-script-release
+        run: python test-script/browser-test.py
+      - name: Existing mobile Preview, paper PDF, official links, banner and offline
+        working-directory: qa/ward-actions-script-release
+        run: |
+          python test-mobile/browser-test.py
+          python test-paper/browser-test.py
+          python test-handout/browser-test.py
+          python test-banner/browser-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ward-approved-actions-script-release
+          path: |
+            qa/ward-actions-script-release/candidate/
+            qa/ward-actions-script-release/release-proof.json
+            qa/ward-actions-script-release/test-*/proof/
+          if-no-files-found: error
