@@ -1,0 +1,41 @@
+/* Dedicated Script preview reader; scope all selectors to our own modal and trigger. */
+#root .preview-control-card > .ward-script-fullscreen-trigger {
+ width:100%; min-height:48px; font-weight:700; padding:12px; border-radius:10px;
+ color:white; background:#195176; border:1px solid #195176; text-align:center; margin:5px 0;
+}
+#root .preview-control-card > .ward-script-fullscreen-trigger::before {content:"⛶";font-size:1.15em;margin-right:8px}
+html[data-ward-theme=dark] #root .preview-control-card > .ward-script-fullscreen-trigger {background:#265578;border-color:#8ab7d5}
+dialog.ward-script-reader {
+ --rs-bg:#f5f8fa;--rs-panel:#ffffff;--rs-text:#173750;--rs-muted:#537183;--rs-accent:#1c6388;--rs-gold:#80601c;--rs-border:#cbd9e2;--ward-script-scale:1;
+ box-sizing:border-box;position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;height:100%;
+ max-width:none;max-height:none;overflow:hidden;background:var(--rs-bg);color:var(--rs-text);color-scheme:light;
+ font-family:inherit;z-index:10000;line-height:1.5;
+}
+dialog.ward-script-reader[open]{display:flex;flex-direction:column;height:100dvh}
+html[data-ward-theme=dark] dialog.ward-script-reader{--rs-bg:#142536;--rs-panel:#203448;--rs-text:#eef4f8;--rs-muted:#b5c8d8;--rs-accent:#9fd4f7;--rs-gold:#ead19b;--rs-border:#496277;color-scheme:dark}
+dialog.ward-script-reader::backdrop{background:#132635}
+.ward-script-toolbar,.ward-script-footer{box-sizing:border-box;background:var(--rs-panel);padding:10px 14px;flex:none;gap:8px;border-color:var(--rs-border);border-style:solid;border-width:0 0 1px}
+.ward-script-toolbar{display:flex;align-items:center;justify-content:space-between;padding-top:max(10px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));flex-wrap:wrap}
+.ward-script-left,.ward-script-size-group{display:flex;align-items:center;gap:7px;min-width:0}
+.ward-script-toolbar .ward-script-toolbar-title{color:var(--rs-text);font-size:1.12rem;line-height:1.4;margin:0;font-weight:700;overflow-wrap:anywhere}
+.ward-script-reader button.ward-script-control{box-sizing:border-box;min-height:44px;min-width:44px;padding:9px 12px;border:1px solid var(--rs-border);border-radius:8px;background:var(--rs-bg);color:var(--rs-accent);font-weight:700;font-size:1rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere;display:inline-flex;align-items:center;justify-content:center;gap:5px;box-shadow:none}
+.ward-script-reader button.ward-script-control:disabled{opacity:.45}
+.ward-script-reader button.ward-script-control:focus-visible,.ward-script-stage:focus-visible{outline:3px solid var(--rs-accent);outline-offset:-2px}
+.ward-script-scale{font-size:.86rem;color:var(--rs-muted);min-width:38px;text-align:center}
+.ward-script-stage{box-sizing:border-box;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;padding:24px max(20px,env(safe-area-inset-right)) 40px max(20px,env(safe-area-inset-left))}
+.ward-script-content{box-sizing:border-box;margin:0 auto;max-width:800px;width:100%;min-width:0;overflow-wrap:anywhere}
+.ward-script-reader .ward-script-heading{padding:0 0 10px;background:none;border:0;position:static;display:block;margin:0;color:var(--rs-text)}
+.ward-script-heading h1{font-size:calc(clamp(1.8rem,3.5vw,2.5rem) * var(--ward-script-scale));line-height:1.25;color:var(--rs-text);margin:0 0 8px;font-weight:700}
+.ward-script-meta{font-size:calc(1rem * var(--ward-script-scale));color:var(--rs-muted);margin:3px 0;white-space:pre-wrap}
+.ward-script-eyebrow{font-size:.83rem;font-weight:700;letter-spacing:.055em;text-transform:uppercase;color:var(--rs-accent);margin:15px 0 0}
+.ward-script-row{border:none;border-bottom:1px solid var(--rs-border);padding:20px 0 24px;margin:0;display:block;background:none;color:var(--rs-text);break-inside:auto}
+.ward-script-row-heading{display:flex;align-items:flex-start;gap:13px;margin:0 0 9px}
+.ward-script-number{flex:none;min-width:34px;min-height:32px;border:1px solid var(--rs-border);border-radius:8px;background:var(--rs-panel);color:var(--rs-accent);font-size:.75rem;line-height:30px;text-align:center;font-weight:bold}
+.ward-script-row-heading h2{font-size:calc(clamp(1.14rem,2vw,1.5rem) * var(--ward-script-scale));line-height:1.35;color:var(--rs-gold);margin:1px 0 0;border:0;background:none}
+.ward-script-body{white-space:pre-wrap;color:var(--rs-text);font-size:calc(clamp(1.25rem,2.3vw,1.55rem) * var(--ward-script-scale));line-height:1.52;margin:8px 0}
+.ward-script-cue,.ward-script-notes{white-space:pre-wrap;font-size:calc(.94rem * var(--ward-script-scale));color:var(--rs-muted);line-height:1.4;margin:7px 0 4px}
+.ward-script-cue{font-style:italic}
+.ward-script-footer{text-align:center;font-size:.875rem;color:var(--rs-muted);padding-bottom:max(10px,env(safe-area-inset-bottom));border-width:1px 0 0}
+@media(max-width:420px){.ward-script-toolbar{column-gap:5px;padding-inline:10px}.ward-script-left{gap:5px}.ward-script-size-group{gap:4px}.ward-script-reader button.ward-script-control{padding-inline:8px}.ward-script-stage{padding-inline:17px}.ward-script-toolbar .ward-script-toolbar-title{font-size:1rem}}
+@media(max-width:355px){.ward-script-size-group{order:3;flex-basis:100%;justify-content:center}.ward-script-stage{padding-inline:15px}}
+@media print{.ward-script-reader,.ward-script-fullscreen-trigger{display:none!important}}
