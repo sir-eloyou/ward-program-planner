@@ -104,12 +104,27 @@ def capture_header(tag):
  # Android doesn't expose the parent header resource ID.
  find('The Church of Jesus Christ of Latter-day Saints',tag+'-church',partial=True)
  capture(tag);return measured
+def require_selected(caption,tag):
+ # The Design summary repeats the selected option name. Check the actual
+ # selected option tile, not the duplicate summary text.
+ for i in range(20):
+  t=hierarchy(capture('compact-selected-'+tag+'-'+str(i)))
+  matches=[n for n in t.iter('node') if visible(n) and n.get('selected')=='true' and any((n.get(k)or'').strip().casefold()==caption.casefold() for k in ('text','content-desc'))]
+  if matches:return matches[0]
+  forward=i<10
+  sc=next((n for n in t.iter('node') if n.get('class')=='android.widget.ScrollView' and n.get('scrollable')=='true'),None)
+  if sc is not None:
+   x,y,x2,y2=rect(sc);cx=x+24;start=min(y2-75,H*2-(180 if W>=700 else 90));end=y+75
+   if not forward:start,end=end,start
+   sh('input','swipe',str(cx),str(start),str(cx),str(end),'450')
+  else:scroll(forward)
+ raise AssertionError('Missing actual selected option '+caption+' at '+tag)
 def close_design():
  top();tapv('Program design','toggle-design-closed')
 def choose_header(header,type_name,tag):
  top();tapv('Program design',tag+'-open-design');top();tapv('Header',tag+'-header-tab')
- tapv(header,tag+'-header-choice');assert find(header,tag+'-header-selected').get('selected')=='true'
- top();tapv('Type',tag+'-type-tab');tapv(type_name,tag+'-type-choice');assert find(type_name,tag+'-type-selected').get('selected')=='true'
+ tapv(header,tag+'-header-choice');require_selected(header,tag+'-header-selected')
+ top();tapv('Type',tag+'-type-tab');tapv(type_name,tag+'-type-choice');require_selected(type_name,tag+'-type-selected')
  close_design()
 def open_paper_from_programs(tag):
  route('Programs');tapv('Sacrament Meeting',tag+'-program',partial=True)
@@ -184,8 +199,8 @@ print('PASS exact direct signed .16→.17 in-place OS upgrade retains sample pro
 # The compact refinement must not migrate any saved paper design choice.
 open_paper_from_programs('revised-header')
 top();tapv('Program design','revised-custom-open-design');top();tapv('Header','revised-custom-header-tab')
-assert find('Program First','revised-custom-header-preserved').get('selected')=='true'
-top();tapv('Type','revised-custom-type-tab');assert find('Modern Sans','revised-custom-type-preserved').get('selected')=='true'
+require_selected('Program First','revised-custom-header-preserved')
+top();tapv('Type','revised-custom-type-tab');require_selected('Modern Sans','revised-custom-type-preserved')
 close_design()
 after_custom=capture_header('compact-after-header5-modern')
 choose_header('Reverent Classic','Classic Serif','revised-default')
