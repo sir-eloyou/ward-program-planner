@@ -1,0 +1,26 @@
+/* Print-only frame repair. Keep the selected on-screen artwork unchanged.
+   Explicit strokes survive Android/Chromium print without relying on outlines. */
+@media print {
+  article:has(.folio) .folio {
+    position: fixed !important;
+    inset: 3mm !important;
+    border: 1.1pt solid #294e63 !important;
+    outline: none !important;
+    box-sizing: border-box !important;
+    pointer-events: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  article.half:has(.folio) .folio { right: 52% !important; }
+  article:has(.folio) .folio:not(.frame-1):not(.frame-8):not(.frame-9):not(.frame-10):after {
+    content: "" !important;
+    position: absolute !important;
+    inset: 4px !important;
+    border: .65pt solid #a37b36 !important;
+    background: none !important;
+  }
+  article:has(.folio) .folio.frame-9:after,
+  article:has(.folio) .folio.frame-10:after {
+    border-block-color: #a37b36 !important;
+  }
+}
