@@ -25,6 +25,10 @@ jobs:
         run: |
           node mobile/print-frame.test.cjs
           node mobile/download-count.test.cjs
+      - name: Check native physical-page PDF ornaments
+        run: |
+          node mobile/print-frame-pdf.browser.cjs
+          python mobile/print-frame-pdf-check.py
       - name: Prepare isolated web snapshot
         run: |
           python web-preview/prepare_border_review.py
@@ -38,6 +42,8 @@ jobs:
         if: always()
         with:
           name: ward-print-review-proof
-          path: /tmp/ward-border-choice-proof/
+          path: |
+            /tmp/ward-border-choice-proof/
+            /tmp/ward-native-frame-proof/
           if-no-files-found: warn
           retention-days: 7
