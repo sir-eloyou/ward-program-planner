@@ -2,6 +2,7 @@
 // Counts public APK downloads, not unique people or installations.
 const URL="https://ward-program-planner.vercel.app/api/apk-download-count";
 const RELEASES="https://api.github.com/repos/sir-eloyou/ward-program-planner/releases";
+const snapshot=require("./download-count-snapshot.json");
 const TTL=60*60*1000;
 function parseCount(value){
  if(!value||!["ok","stale"].includes(value.status)||value.scope!=="public-primary-apk-downloads"||
@@ -50,7 +51,7 @@ async function bounded(fn,ms){
  ]);}finally{clearTimeout(timer);}
 }
 async function json(fetchImpl,url,signal,accept){
- const r=await fetchImpl(url,{method:"GET",credentials:"omit",cache:"no-store",headers:{Accept:accept},...(signal?{signal}:{})});
+ const r=await fetchImpl(url,{method:"GET",headers:{Accept:accept},...(signal?{signal}:{})});
  if(!r.ok)throw Error("unavailable");
  const text=await r.text();if(text.length>4*1024*1024)throw Error("invalid");
  return JSON.parse(text);
@@ -81,4 +82,4 @@ async function fetchCount(fetchImpl=global.fetch){
   throw Error("Count unavailable");
  }
 }
-module.exports={URL,RELEASES,TTL,parseCount,mergeCount,fresh,countPublicReleases,fetchGithubCount,fetchCount};
+module.exports={snapshot,URL,RELEASES,TTL,parseCount,mergeCount,fresh,countPublicReleases,fetchGithubCount,fetchCount};

@@ -1,0 +1,49 @@
+name: Ward border print and count review
+on:
+  push:
+    branches: [review/ward-borders-print-count-20270102]
+    paths: [.github/workflows/ward-border-print-count-review.yml]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install pymupdf
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+      - name: Check native frame and count logic
+        run: |
+          node mobile/print-frame.test.cjs
+          node mobile/download-count.test.cjs
+      - name: Check native physical-page PDF ornaments
+        run: |
+          node mobile/print-frame-pdf.browser.cjs
+          python mobile/print-frame-pdf-check.py
+      - name: Prepare isolated web snapshot
+        run: |
+          python web-preview/prepare_border_review.py
+          node --check web-preview/public/assets/index-print-border-cc1c436d7e64.js
+          python -m http.server 8765 --directory web-preview/public > /tmp/ward-server.log 2>&1 &
+      - name: Test web print choice and PDF download
+        run: |
+          node web-preview/test_border_print_choice.browser.cjs
+          python web-preview/check_border_pdfs.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-print-review-proof
+          path: |
+            /tmp/ward-border-choice-proof/
+            /tmp/ward-native-frame-proof/
+          if-no-files-found: warn
+          retention-days: 7

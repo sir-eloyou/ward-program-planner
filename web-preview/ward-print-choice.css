@@ -1,0 +1,11 @@
+@media screen{
+ .ward-paper-modern .folio.frame-9,.folio.frame-6,.folio.frame-9{border-inline:1px solid #b58a46!important}
+ #ward-print-choice{box-sizing:border-box;width:min(440px,calc(100vw - 28px));max-height:85vh;overflow:auto;border:1px solid #8299aa;border-radius:16px;padding:20px;color:#173651;background:#fff}
+ #ward-print-choice::backdrop{background:#10233999}
+ #ward-print-choice h2{margin:0 0 10px}
+ #ward-print-choice .ward-print-actions{display:grid;gap:9px}
+ #ward-print-choice :is(a,button){box-sizing:border-box;text-align:center;padding:12px;border:1px solid #9bb0bd;border-radius:9px;font:inherit;cursor:pointer;text-decoration:none}
+ #ward-print-choice a.primary{color:white;background:#245c7b}
+ #ward-print-choice [hidden]{display:none!important}
+}
+@media print{#ward-print-choice{display:none!important}}
