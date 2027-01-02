@@ -2352,29 +2352,7 @@ async function printable(content, size = "A4", half = false, program,modernData)
   // Bundled Android drawables are not file URIs. This module is generated
   // from the exact approved PNG during build and is available offline.
   const img = require("./print-logo"), printFonts=require("./print-fonts");
-  const style=styleOf(program),{frame,mark}=style,corner=frame?corners[frame]:original;
-  const pieces = corner
-    ? [0, 1, 2, 3]
-        .map(
-          (i) =>
-            '<span style="position:absolute;' +
-            (i % 2 ? "right" : "left") +
-            ":6px;" +
-            (i < 2 ? "top" : "bottom") +
-            ":6px;transform:scale(" +
-            (i % 2 ? -1 : 1) +
-            "," +
-            (i < 2 ? 1 : -1) +
-            ')">' +
-            corner.replace(
-              'width="82" height="82"',
-              'width="37" height="37"' +
-                (corner.includes("viewBox") ? "" : ' viewBox="0 0 82 82"'),
-            ) +
-            "</span>",
-        )
-        .join("")
-    : "";
+  const style=styleOf(program),{frame,mark}=style;
   const borderStyle =
     [1,6,8,9,10].includes(frame)
         ? "border-color:#244a61"
@@ -2386,7 +2364,6 @@ async function printable(content, size = "A4", half = false, program,modernData)
     '<article class="'+(useModern?'paper-modern':'paper-legacy')+(style.header&&style.typography>=3?' paper-type-'+style.typography:'')+'" style="position:relative;padding:38px 24px;' +
     borderStyle +
     '">' +
-    pieces +
     (useModern?modernContent:"<center>"+markHtml+"</center>"+content) +
     "</article>";
   const included=new Set(style.header?PaperTypefaces.extraFor(style.typography):[]);
@@ -2396,7 +2373,7 @@ async function printable(content, size = "A4", half = false, program,modernData)
     size +
     (half ? " landscape" : " portrait") +
     ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:WardSans,Arial,sans-serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{color:#173651;line-height:1.3;min-width:0}.paper-church-line{display:block;font:10.5pt WardSemi,Arial,sans-serif}.paper-church-line.line-2{font:20pt WardLora,Georgia,serif}.paper-type-1 .paper-church-line{font-family:WardSans,Arial,sans-serif}.paper-type-1 .line-2{font-family:WardBold,Arial,sans-serif}.paper-type-2 .paper-church-line{font-family:WardLora,Georgia,serif}.paper-unit{font:19pt WardLora,Georgia,serif;line-height:1.3}.paper-stake,.paper-meta{font:10pt WardSans,Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font:16pt WardLora,Georgia,serif;margin:8px 0}.paper-type-1 .paper-title,.paper-type-1 .paper-unit{font-family:WardBold,Arial,sans-serif}.paper-head-split,.paper-head-first{display:flex;align-items:center;gap:12px}.paper-head-split>.paper-head-horizontal,.paper-head-split>.paper-meta-block,.paper-head-first>.paper-church,.paper-head-first>.paper-unit-block{flex:1;min-width:0}.paper-head-split>.paper-meta-block{text-align:right;border-left:1px solid #b58a46;padding-left:10px}.paper-head-4 .paper-church,.paper-head-4 .paper-unit-block,.paper-head-5 .paper-church,.paper-head-5 .paper-unit-block{text-align:left}.paper-head-4 .line-2,.paper-head-5 .line-2{font-size:15pt}.paper-head-5 .paper-title{font-size:22pt}.paper-head-5 hr{width:100%}body.paper-half .paper-head-split,body.paper-half .paper-head-first{display:block;text-align:center}body.paper-half .paper-head-split>.paper-meta-block{border-left:0;padding-left:0;text-align:center}body.paper-half .paper-head-4 .paper-church,body.paper-half .paper-head-4 .paper-unit-block,body.paper-half .paper-head-5 .paper-church,body.paper-half .paper-head-5 .paper-unit-block{text-align:center}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}"+compactHeaderCss()+PaperTypefaces.printExtraCss+PrintFrame.printFrameCss+"</style></head><body class='" + (half ? "paper-half" : "") + "'>" +
-    PrintFrame.printFrames(frame,half) + copy +
+    PrintFrame.printFrames(frame,half,size) + copy +
     (half ? copy : "") +
     "</body></html>";
   const [width, height] = size === "Letter" ? [612, 792] : [595, 842];
