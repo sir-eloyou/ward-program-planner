@@ -1,0 +1,13 @@
+/* SVG strokes survive print modes that omit backgrounds and outlines. */
+#ward-print-vector-frames,#ward-print-half-copies{display:none}
+@media print{
+ body:has(>#ward-print-half-copies) #root{display:none!important}
+ body>#ward-print-half-copies{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:3%;width:100%;align-items:start}
+ #ward-print-half-copies>article{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;box-sizing:border-box}
+ body>#ward-print-vector-frames{position:fixed!important;inset:2mm!important;display:flex!important;gap:3%!important;z-index:2147483647!important;pointer-events:none!important}
+ #ward-print-vector-frames>svg{display:block!important;flex:1!important;min-width:0!important;width:100%!important;height:100%!important;overflow:visible!important}
+ article:has(.folio),article:has(.folio) .folio{border:0!important;outline:0!important}
+ article:has(.folio) .folio{position:absolute!important;inset:11px!important}
+ article.half:has(.folio) .folio{right:52%!important}
+ article:has(.folio) .folio:after{border:0!important}
+}

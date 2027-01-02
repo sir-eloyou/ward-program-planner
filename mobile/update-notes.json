@@ -1,17 +1,15 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.21",
-  "versionCode": 24,
+  "versionName": "0.2.22",
+  "versionCode": 25,
   "notes": {
     "en": [
-      "Compact Upcoming, Past and Archived filters with fixed-size controls on tablets.",
-      "Responsive two-row controls on smaller screens, with readable status labels and the program count aligned.",
-      "Existing programs, attendance and members stay on your device."
+      "Print borders with visible vector strokes on every PDF page.",
+      "Show total public APK downloads in Settings, including repeat downloads."
     ],
     "tl": [
-      "Mas compact na Upcoming, Past at Archived na mga filter sa tablet.",
-      "Maayos na dalawang hanay sa maliliit na screen, malinaw na label at bilang ng mga programa.",
-      "Nananatili sa device ang mga programa, attendance at members."
+      "Mas malinaw ang border sa bawat PDF page.",
+      "Makikita sa Settings ang kabuuang APK downloads, kasama ang paulit-ulit."
     ]
   }
 }
