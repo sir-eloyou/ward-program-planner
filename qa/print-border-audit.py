@@ -19,7 +19,8 @@ for f in files:
             if x<0 or y<0 or x>=pix.width or y>=pix.height:return False
             n=y*stride+x*pix.n
             r,g,b=data[n:n+3]
-            return abs(r-41)+abs(g-78)+abs(b-99)<72
+            target=(163,123,54) if frame=='6' else (41,78,99)
+            return abs(r-target[0])+abs(g-target[1])+abs(b-target[2])<72
         # The SVG frame is inset from the 10 mm page margin by 2 mm,
         # and its outer rectangle is another 1% inside the SVG.
         left=12*mm;top=12*mm;aw=w-24*mm;ah=h-24*mm
