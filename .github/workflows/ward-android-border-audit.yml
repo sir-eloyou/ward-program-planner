@@ -1,0 +1,45 @@
+name: Ward Android WebView border audit (review only)
+on:
+  push:
+    branches: [review/ward-pdf-border-audit-20270102]
+    paths: [.github/workflows/ward-android-border-audit.yml]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Prepare synthetic print cases
+        run: |
+          python -m pip install 'pymupdf==1.26.7'
+          node qa/android-border-assets.cjs
+          gradle -p qa/android-border-probe :app:assembleDebug --no-daemon
+      - name: Verify Android WebView PDF output
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          script: bash qa/run-android-border.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-android-webview-border-audit
+          path: border-evidence/
+          retention-days: 7
