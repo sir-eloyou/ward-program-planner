@@ -65,7 +65,7 @@ class WardDocumentSaver(private val context: ReactApplicationContext) : ReactCon
             require(source.path.startsWith(cache.path + File.separator) && source.isFile) { "Invalid cache file." }
             require(mime in setOf("application/pdf", "image/png", "application/json")) { "Unsupported document type." }
             require(name.isNotBlank() && !name.contains('/') && !name.contains('\\')) { "Invalid filename." }
-            val activity = currentActivity ?: throw IllegalStateException("No foreground activity.")
+            val activity = context.currentActivity ?: throw IllegalStateException("No foreground activity.")
             val request = Request(source, promise)
             if (!pending.compareAndSet(null, request)) {
                 promise.reject("E_BUSY", "A save dialog is already open.")
