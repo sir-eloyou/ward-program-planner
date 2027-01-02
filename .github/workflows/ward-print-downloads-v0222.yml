@@ -38,6 +38,7 @@ jobs:
           node prepare-assets.cjs
           node download-count.test.cjs
           node print-frame.test.cjs
+          NODE_ENV=test node native-smoke.cjs
           node update-check.test.cjs
           NODE_ENV=test node update-controls.test.cjs
           PDF_CAPTURE_DIR=/tmp/ward-print-review NODE_ENV=test node pdf-proof.cjs
@@ -84,3 +85,4 @@ jobs:
           server=$!; trap 'kill $server' EXIT
           sleep 2
           node web-preview/test_print_frames.browser.cjs
+          node web-preview/test_compact_icons.browser.cjs

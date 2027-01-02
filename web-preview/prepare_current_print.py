@@ -32,10 +32,13 @@ def main():
  js='/assets/ward-print-vector-v2.js';css='/assets/ward-print-vector-v2.css'
  (ROOT/js.lstrip('/')).write_bytes((HERE/'print-frame-overlay.js').read_bytes())
  (ROOT/css.lstrip('/')).write_bytes((HERE/'print-frame-overlay.css').read_bytes())
- html=index.decode().replace('</html>','<link rel="stylesheet" href="'+css+'"><script defer src="'+js+'"></script>\n</html>')
+ iconjs='/assets/ward-compact-icon-actions.js';iconcss='/assets/ward-compact-icon-actions.css'
+ (ROOT/iconjs.lstrip('/')).write_bytes((HERE/'compact-icon-actions.js').read_bytes())
+ (ROOT/iconcss.lstrip('/')).write_bytes((HERE/'compact-icon-actions.css').read_bytes())
+ html=index.decode().replace('</html>','<link rel="stylesheet" href="'+css+'"><script defer src="'+js+'"></script><link rel="stylesheet" href="'+iconcss+'"><script defer src="'+iconjs+'"></script>\n</html>')
  (ROOT/'index.html').write_text(html)
  swtext=sw.decode().replace('const version="','const version="print-vector-v2-')
- swtext=swtext.replace('const assets=[','const assets=["'+js+'","'+css+'",',1)
+ swtext=swtext.replace('const assets=[','const assets=["'+js+'","'+css+'","'+iconjs+'","'+iconcss+'",',1)
  (ROOT/'sw.js').write_text(swtext)
  print('Prepared reviewed web snapshot with print-only SVG frames')
 if __name__=='__main__':main()

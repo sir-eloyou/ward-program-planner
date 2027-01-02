@@ -148,7 +148,7 @@ const askYes = (title) =>
       { text: "OK", onPress: () => done(true) },
     ]),
   );
-function Action({ label, onPress, disabled = false, outline = false, glyph, layout, selected }) {
+function Action({ label, onPress, disabled = false, outline = false, glyph, layout, selected, iconOnly=false }) {
   const scale=tabletScale(usePlannerDimensions()),theme=useContext(ThemeContext),night=useContext(Night);
   const palette=DesignContrast.palette(night||theme.paint),foreground=disabled?palette.disabledText:outline?palette.text:palette.solidText;
   return (
@@ -162,16 +162,17 @@ function Action({ label, onPress, disabled = false, outline = false, glyph, layo
         primary,
         scale>1&&{minHeight:dp(48,scale),paddingHorizontal:dp(14,scale),paddingVertical:dp(10,scale)},
         glyph && { flexDirection: "row", gap: dp(8,scale) },
+        iconOnly&&{width:dp(48,scale),height:dp(48,scale),paddingHorizontal:0,paddingVertical:0},
         layout,
         {backgroundColor:disabled?palette.disabled:outline?(pressed?palette.pressed:palette.control):(pressed?palette.solidPressed:palette.solid),borderWidth:1,borderColor:outline||disabled?palette.controlBorder:palette.solid},
       ]}
     >
       {glyph && <View accessible={false} importantForAccessibility="no"><Glyph name={glyph} size={dp(20,scale)} color={foreground} /></View>}
-      <Text
+      {!iconOnly&&<Text
         style={[base, { color:foreground, fontFamily: "SourceSemibold", fontSize:dp(16,scale),lineHeight:dp(22,scale), textAlign:"center", textAlignVertical:"center" }]}
       >
         {label}
-      </Text>
+      </Text>}
     </Pressable></PaintScope>
   );
 }
@@ -595,7 +596,7 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
     <Text style={heading}>{ulabel("notes",locale)}</Text>
     <Text style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{ulabel("installed",locale)} · {current.versionName}</Text>
     <NoteList notes={installedNotes} locale={locale}/>
-    <Action label={ulabel("close",locale)} onPress={dismissInstalled}/>
+    <Action label={ulabel("close",locale)} glyph="x" iconOnly outline onPress={dismissInstalled}/>
   </Dialog>}
   {allowNotice&&!showInstalled&&showOffer&&prefs.offer&&<Dialog testID="ward-update-notice-dialog" accessibilityLabel={ulabel("available",locale)} close={()=>{if(!transferRef.current||!["downloading","verifying","cancelling"].includes(transferRef.current.stage))setShowOffer(false);}}>
     <UpdateOffer offer={prefs.offer} locale={locale} download={download} insideModal/>
@@ -1169,7 +1170,7 @@ function HandoutPreview({children:paper,t}){
       <View style={{paddingHorizontal:10,paddingTop:8,paddingBottom:5,gap:6,backgroundColor:"#153650"}}>
        <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
         <Text accessibilityRole="header" style={[base,{color:"white",fontFamily:"SourceBold",fontSize:18}]}>{t("Program|Programa|Programa")}</Text>
-        <Action label={closeLabel} glyph="x" outline layout={{minHeight:44,paddingHorizontal:10}} onPress={close}/>
+        <Action label={closeLabel} glyph="x" iconOnly outline onPress={close}/>
        </View>
        <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",justifyContent:"center",gap:6}}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("Zoom out|Liitan|Gamay")} disabled={pose.zoom<=1} onPress={()=>setZoom(pose.zoom/1.30)} style={{borderRadius:8,minHeight:44,minWidth:44,justifyContent:"center",alignItems:"center",backgroundColor:pose.zoom<=1?"#31516a":"white"}}><Text style={[base,{fontSize:22,color:pose.zoom<=1?"white":navy}]}>−</Text></Pressable>
@@ -1697,6 +1698,12 @@ function HostContent(p) {
         onError(e);
       }
     };
+    // The two toolbar slots are navigation only. Keep the full localized
+    // accessible name while using a single, generously sized arrow.
+    if(parent==="workspace-back"||parent==="compact-toolbar-back")
+      return <Action label={label} glyph="arrow-left" iconOnly outline disabled={!!p.disabled} onPress={run}/>;
+    if(/^(Close|Isara|Sirad-i|Sirado)$/i.test(label.trim()))
+      return <Action label={label} glyph="x" iconOnly outline disabled={!!p.disabled} onPress={run}/>;
     if(parent==="desc")return <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={run} style={{minHeight:44,width:"100%",justifyContent:"center",gap:4}}>
       <Text style={[heading,{fontSize:22,lineHeight:31,color:night?"#f4f7fa":ink}]}>{textOf(items.filter(x=>!["draft","ready"].includes(x?.props?.className)))}</Text>
       <View style={{alignSelf:"flex-start"}}>{mix(items.filter(x=>["draft","ready"].includes(x?.props?.className)),txt,"entry-status")}</View>
@@ -2471,7 +2478,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
     <Dialog close={close}>
       <View style={[row, { justifyContent: "space-between" }]}>
         <Text style={heading}>{t("Share|Ibahagi|Ipaambit")}</Text>
-        <Action label={t("Close|Isara|Sirad-i")} glyph="x" outline onPress={close} />
+        <Action label={t("Close|Isara|Sirad-i")} glyph="x" iconOnly outline onPress={close} />
       </View>
       <View style={row}>
         {[

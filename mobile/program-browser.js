@@ -108,6 +108,7 @@ module.exports = function createProgramBrowser(React, RN) {
     selected,
     disabled = false,
     solid = false,
+    iconOnly = false,
     testID,
     style,
     accessibilityRole = "button"
@@ -140,8 +141,8 @@ module.exports = function createProgramBrowser(React, RN) {
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? .55 : pressed ? .72 : 1
-      }, style]
-    }, /*#__PURE__*/React.createElement(Text, {
+      }, iconOnly&&{width:dp(48,scale),height:dp(48,scale),paddingHorizontal:0,paddingVertical:0}, style]
+    }, iconOnly?glyph("x",dp(20,scale),ink): /*#__PURE__*/React.createElement(Text, {
       style: [strong, {
         fontSize: dp(13,scale),
         textAlign: "center",
@@ -199,6 +200,7 @@ module.exports = function createProgramBrowser(React, RN) {
       }
     }, children), /*#__PURE__*/React.createElement(Action, {
       testID: "ward-program-sheet-close",
+      iconOnly: true,
       style:{minHeight:48,flexShrink:0},
       onPress: onClose
     }, closeLabel))));
