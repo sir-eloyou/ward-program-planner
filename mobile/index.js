@@ -427,7 +427,7 @@ function UpdateOffer({offer,locale,download,insideModal=false,cached=false}){
  </View>;
 }
 function DownloadCountPanel({locale}){
- const [count,setCount]=useState(null),[state,setState]=useState("loading"),[attempt,retry]=useState(0);
+ const [count,setCount]=useState(()=>DownloadCount.parseCount(DownloadCount.snapshot)),[state,setState]=useState("loading"),[attempt,retry]=useState(0);
  useEffect(()=>{
   let live=true;
   if(process.env.NODE_ENV==="test"){setState("stale");return ()=>{live=false};}
@@ -436,7 +436,7 @@ function DownloadCountPanel({locale}){
    db.execSync("CREATE TABLE IF NOT EXISTS prefs (id INTEGER PRIMARY KEY,data TEXT NOT NULL)");
    return {db,value:DownloadCount.parseCount(JSON.parse(db.getFirstSync("SELECT data FROM prefs WHERE id=2")?.data||"null"))};
   }catch{return {db:null,value:null};}};
-  const {db,value}=read();
+  const stored=read(),db=stored.db,value=stored.value?DownloadCount.mergeCount(DownloadCount.snapshot,stored.value):DownloadCount.parseCount(DownloadCount.snapshot);
   if(value)setCount(value);
   if(!attempt&&DownloadCount.fresh(value)){setState("ready");return ()=>{live=false};}
   setState("loading");
@@ -2201,8 +2201,8 @@ function Paper({ children, program, modern=false }) {
           borderWidth: 1,
           borderColor: frame === 6 ? gold : navy,
           borderRadius: 0,
-          borderLeftWidth: frame === 6 || frame===9 ? 0 : 1,
-          borderRightWidth: frame === 6 || frame===9 ? 0 : 1,
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
           paddingHorizontal: modern?Math.max(19,frame>6?24:19):14,
           paddingVertical: modern?28:22,
           backgroundColor: modern?"white":night ? "#192c3d" : "white",
@@ -2256,7 +2256,7 @@ function Design({ program, save, t, expanded, hideTrigger=false }) {
   if(tab==="header")return <View style={{width:44,height:46,borderColor:palette.paperBorder,borderWidth:1,backgroundColor:palette.paper,padding:4,gap:3,alignItems:[2,4].includes(i)?"flex-start":"center",justifyContent:"center"}}>{(i===5?[32,17,24,20]:i===4?[17,30,20,27]:[26,17,30,21]).map((w,j)=><View key={j} style={{width:w,height:j===(i===5?0:1)?3:1,backgroundColor:j===1?palette.paperInk:palette.paperGold}}/>)}</View>;
   if(tab==="columns")return <View style={{width:44,height:46,borderColor:palette.paperBorder,borderWidth:1,backgroundColor:palette.paper,padding:4,gap:3,flexDirection:"row",justifyContent:"center"}}>{Array.from({length:i===2?2:1},(_,k)=><View key={k} style={{flex:1,gap:4,justifyContent:"center"}}>{[1,2,3,4].map(j=><View key={j} style={{height:1,backgroundColor:palette.paperInk}}/>)}</View>)}</View>;
   const a=tab==="mark"?logos[i]:(i?corners[i]:original),isMark=tab==="mark";
-  return <View style={{width:42,height:48,alignItems:"center",justifyContent:"center",backgroundColor:palette.paper,borderWidth:isMark?0:1,borderColor:palette.paperBorder,borderLeftWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1,borderRightWidth:!isMark&&[6,9].includes(i)?0:isMark?0:1}}>
+  return <View style={{width:42,height:48,alignItems:"center",justifyContent:"center",backgroundColor:palette.paper,borderWidth:isMark?0:1,borderColor:palette.paperBorder,borderLeftWidth:isMark?0:1,borderRightWidth:isMark?0:1}}>
    {!isMark&&![1,6,8,9,10].includes(i)&&<View style={{position:"absolute",inset:3,borderWidth:1,borderColor:palette.paperGold}}/>}
    {a?<SvgXml xml={a} width={isMark?35:25} height={isMark?40:25}/>:isMark&&i===0?<Image source={require("./church-symbol.png")} style={{width:32,height:42}} resizeMode="contain"/>:isMark?<Text style={[base,{color:palette.paperInk}]}>—</Text>:<View style={{width:28,height:1,backgroundColor:palette.paperGold}}/>}
   </View>;
@@ -2376,9 +2376,7 @@ async function printable(content, size = "A4", half = false, program,modernData)
         .join("")
     : "";
   const borderStyle =
-    frame === 6 || frame===9
-      ? "border-inline:0"
-      : [1,8,10].includes(frame)
+    [1,6,8,9,10].includes(frame)
         ? "border-color:#244a61"
         : "border-color:#244a61;outline:1px solid #bb924d;outline-offset:-5px";
   const markHtml=mark===6?"":mark?logos[mark]:'<img height="66" src="data:image/png;base64,'+img+'"/>';

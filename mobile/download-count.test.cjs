@@ -7,6 +7,9 @@ const releases=[
  {tag_name:"v0.2.22-rn-preview.1",draft:true,assets:[{name:"Ward-Planner-React-Native.apk",download_count:100}]}
 ];
 (async()=>{
+ assert.equal(c.parseCount(c.snapshot).status,"stale");
+ assert(!c.fresh(c.snapshot,now));
+ assert.equal(c.parseCount({...sample,totalDownloads:0}).totalDownloads,0);
  assert.equal(c.parseCount({...sample,totalDownloads:-1}),null);
  assert.equal(c.parseCount({...sample,scope:"unique-installs"}),null);
  assert.equal(c.parseCount({...sample,checkedAt:"bad"}),null);
