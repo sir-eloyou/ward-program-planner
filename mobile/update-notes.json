@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.22",
-  "versionCode": 25,
+  "versionName": "0.2.23",
+  "versionCode": 26,
   "notes": {
     "en": [
-      "Print borders with visible vector strokes on every PDF page.",
-      "Show total public APK downloads in Settings, including repeat downloads."
+      "Use Android's Save As picker for PDF, QR and backup files.",
+      "Offer system sharing if a chosen location cannot be written."
     ],
     "tl": [
-      "Mas malinaw ang border sa bawat PDF page.",
-      "Makikita sa Settings ang kabuuang APK downloads, kasama ang paulit-ulit."
+      "Gamitin ang Save As ng Android para sa PDF, QR at backup.",
+      "May opsyong magbahagi kung hindi masulatan ang napiling lokasyon."
     ]
   }
 }

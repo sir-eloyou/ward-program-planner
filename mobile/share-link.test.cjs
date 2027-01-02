@@ -84,7 +84,9 @@ const opts={randomBytes:async n=>new Uint8Array(randomBytes(n)),digest:key=>webc
       "/assets/index-bikol-refined-41bc7ba8b3f0.js":"953f53b6052debcc533d4229a774d559fac158b04f92ebf4a58e9602b6bbe55a",
       "/assets/index-bikol-preview-79c24debb5fc.js":"732143a551affb37739bac2abcb6a3733b6b75b8e11b53dcb30c9ba788469820",
       "/assets/index-bikol-planner-37e75b7d3007.js":"63f77b280a46d0586546416420bbfef0adf728b189089b4b635135a57852992b",
-      "/assets/index-bikol-nav-2f6b5ad5eab7.js":"360aad09a6122819d18d04fa4d78e4c6fc1b0e386a39c34ebef1cfa21821591a"
+      "/assets/index-bikol-nav-2f6b5ad5eab7.js":"360aad09a6122819d18d04fa4d78e4c6fc1b0e386a39c34ebef1cfa21821591a",
+      // v0.2.22 web deployment; exact live reader bytes verified before adding.
+      "/assets/index-print-border-cc1c436d7e64.js":"fc1ec5d4478118a5e352b580bc22661806929210f31953259b6e99eff45acaf9"
     };
     assert.equal(readerAsset.origin,SHARE_ORIGIN);
     assert(approvedReaders[readerAsset.pathname],"Production reader changed; refresh exact deployment evidence before claiming compatibility.");
