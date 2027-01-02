@@ -37,6 +37,7 @@ jobs:
           npm ci --legacy-peer-deps --include=dev --no-audit
           node prepare-assets.cjs
           node document-save.test.cjs
+          node download-count.test.cjs
           node design-contrast.test.cjs
           NODE_ENV=test node share-controls.test.cjs
           npx expo prebuild -p android --no-install

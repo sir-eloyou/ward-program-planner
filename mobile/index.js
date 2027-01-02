@@ -462,7 +462,7 @@ function DownloadCountPanel({locale}){
   <Text accessibilityLiveRegion="polite" style={[base,{fontFamily:"SourceBold",fontSize:22,color:blue}]}>{count?new Intl.NumberFormat().format(count.totalDownloads):state==="loading"?l(5):l(4)}</Text>
   {!!count&&state==="stale"&&<Text style={[base,{fontSize:13}]}>{l(2)}</Text>}
   <Text style={[base,{fontSize:13,lineHeight:19}]}>{l(1)}</Text>
-  {state==="stale"&&<Action outline label={l(3)} glyph="globe" onPress={()=>retry(n=>n+1)}/>}
+  <Action outline label={l(3)} glyph="globe" disabled={state==="loading"} onPress={()=>retry(n=>n+1)}/>
  </View>;
 }
 function UpdatePanel({locale}){
