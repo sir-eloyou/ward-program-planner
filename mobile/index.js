@@ -58,6 +58,7 @@ const UpdateDiagnostics=require("./update-diagnostics.cjs");
 const UpdatePresentation=require("./update-presentation.cjs");
 const HandoutGeometry=require("./handout-geometry.cjs");
 const PrintFrame=require("./print-frame.cjs");
+const {saveDocument}=require("./document-save.cjs");
 const DownloadCount=require("./download-count.cjs");
 const OfficialHymns=require("./hymn-official.cjs");
 const GuidedTour=require("./guided-tour.cjs");
@@ -2277,16 +2278,25 @@ function Design({ program, save, t, expanded, hideTrigger=false }) {
  </View>;
 }
 async function saveFile(name, uri, mime) {
-  const saf = FS.StorageAccessFramework,
-    permission = await saf.requestDirectoryPermissionsAsync();
-  if (!permission.granted) return;
-  const to = await saf.createFileAsync(permission.directoryUri, name, mime);
-  await FS.writeAsStringAsync(
-    to,
-    await FS.readAsStringAsync(uri, { encoding: "base64" }),
-    { encoding: "base64" },
-  );
+  // Keep the temporary file alive until the user finishes the optional share sheet.
+  let fallbackDone;
+  const fallback=()=>{fallbackDone=new Promise(resolve=>{
+    Alert.alert("Ward Planner",
+      "This location could not be saved to. Try another location using the system share options.",
+      [
+        {text:"Cancel",style:"cancel",onPress:()=>resolve()},
+        {text:"Share options",onPress:async()=>{
+          try{await Sharing.shareAsync(uri,{mimeType:mime});}
+          catch{Alert.alert("Ward Planner","No app is available to save this file.");}
+          finally{resolve();}
+        }},
+      ],{cancelable:true,onDismiss:()=>resolve()});
+  });};
+  const result=await saveDocument({native:NativeModules?.WardDocumentSaver,uri,name,mime,onFailure:fallback});
+  if(result==="busy")Alert.alert("Ward Planner","A save dialog is already open.");
+  if(fallbackDone)await fallbackDone;
 }
+
 async function link(p) {
   if (p.download === "ward-backup.json") {
     const uri = FS.cacheDirectory + p.download;
