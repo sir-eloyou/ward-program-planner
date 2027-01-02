@@ -15,6 +15,24 @@ const out=process.env.PROOF_DIR||"/tmp/ward-border-choice-proof";fs.mkdirSync(ou
    await page.setViewportSize({width,height:900});
    await page.getByRole("button",{name:"Design",exact:true}).click();
    await page.getByRole("tab",{name:"Border"}).click();
+   if(width===390){
+    const options=page.locator(".paper-picker-grid button");
+    assert.equal(await options.count(),12);
+    for(let frame=0;frame<12;frame++){
+     await options.nth(frame).click();
+     const side=await page.locator("#root .folio.frame-"+frame).evaluate(el=>{
+      const s=getComputedStyle(el);return [s.borderLeftWidth,s.borderRightWidth,s.borderLeftStyle,s.borderRightStyle];
+     });
+     assert.notEqual(side[0],"0px","left "+frame);assert.notEqual(side[1],"0px","right "+frame);
+     assert.equal(side[2],"solid","left "+frame);assert.equal(side[3],"solid","right "+frame);
+     await page.getByRole("button",{name:/Print \/ PDF/}).click();
+     const d=page.getByRole("dialog",{name:"Print or save PDF"}),a=d.getByRole("link",{name:"Download PDF"});
+     await a.waitFor({timeout:60000});const downloading=page.waitForEvent("download");await a.click();
+     await (await downloading).saveAs(out+"/frame-"+frame+".pdf");
+     await d.getByRole("button",{name:"Close"}).click();
+    }
+    console.log("PASS all 12 screen borders and downloadable PDFs");
+   }
    await page.getByRole("button",{name:/Gold ribbon/i}).click();
    const borders=await page.locator("#root .folio.frame-9").evaluate(el=>{
     const s=getComputedStyle(el);return [s.borderLeftWidth,s.borderRightWidth,s.borderLeftStyle,s.borderRightStyle];
