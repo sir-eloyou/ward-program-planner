@@ -35,6 +35,10 @@ def tap(label,name):
   if n is not None:
    tap_node(n);time.sleep(1);return
   ls=[v for n in tree.iter("node") for v in (n.get("text"),n.get("content-desc")) if v]
+  if any("what's new" in v.casefold() for v in ls):
+   close=find(tree,"Close")
+   if close is None:raise AssertionError("What's new dialog has no Close control")
+   tap_node(close);time.sleep(1);continue
   if "Skip for now" in ls:tap_node(find(tree,"Skip for now"));continue
   if "Got it" in ls:tap_node(find(tree,"Got it"));continue
   sh("input","swipe","360","1250","360","450","400")
