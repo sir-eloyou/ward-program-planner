@@ -1,0 +1,37 @@
+name: Ward print fidelity review
+on:
+  push:
+    branches: [review/ward-print-fidelity-20270102]
+    paths: [.github/workflows/ward-print-fidelity.yml]
+permissions:
+  contents: read
+jobs:
+  fidelity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test tools
+        run: |
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+          python -m pip install 'pymupdf==1.26.7'
+      - name: Check distinct design geometry
+        run: node mobile/print-frame.test.cjs
+      - name: Render synthetic PDFs
+        run: node qa/print-border-audit.cjs
+      - name: Inspect printed edges
+        if: always()
+        run: python qa/print-border-audit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ward-print-fidelity-evidence
+          path: border-evidence/
+          retention-days: 7
