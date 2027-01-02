@@ -1,0 +1,57 @@
+name: Publish approved Ward Planner v0.2.24
+on:
+  push:
+    branches: [release/ward-v0224]
+    paths: [.github/workflows/publish-ward-v0224.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: sir-eloyou/ward-program-planner
+      REVIEW_SHA: eeb5bf2db8005a0a440541332a0e1d7772a72f88
+      REVIEW_RUN: '53254843200'
+      TAG: v0.2.24-rn-preview.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and publish the exact approved APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$REVIEW_RUN" --json headSha --jq .headSha)" = "$REVIEW_SHA"
+          test "$(gh run view "$REVIEW_RUN" --json conclusion --jq .conclusion)" = success
+          test "$(gh run view "$REVIEW_RUN" --json jobs --jq '[.jobs[]|select((.name=="android-review" or .name=="dark-device") and .conclusion=="success")]|length')" = 2
+          git diff --exit-code "$REVIEW_SHA" "$GITHUB_SHA" -- mobile qa/share-dark-layout.py
+          test "$(gh repo view --json visibility --jq .visibility)" = PUBLIC
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "Release or tag already exists; refusing to overwrite"; exit 1
+          fi
+          mkdir out
+          gh run download "$REVIEW_RUN" -n ward-v0224-share-dark-review -D out
+          sha256sum -c out/SHA256SUMS.txt
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs out/Ward-Planner-Review-v0.2.24.apk | tee /tmp/signer.txt
+          grep -F 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' /tmp/signer.txt
+          "$tools/aapt" dump badging out/Ward-Planner-Review-v0.2.24.apk > /tmp/manifest.txt
+          grep -F "name='com.angelocaringal.wardplanner.nativepreview' versionCode='27' versionName='0.2.24'" /tmp/manifest.txt
+          cp out/Ward-Planner-Review-v0.2.24.apk out/Ward-Planner-React-Native.apk
+          cp out/Ward-Planner-React-Native.apk out/Ward-Planner-v0.2.24.apk
+          node mobile/generate-update-manifest.cjs out/Ward-Planner-React-Native.apk out/ward-planner-update.json
+          (cd out && sha256sum Ward-Planner-React-Native.apk Ward-Planner-v0.2.24.apk ward-planner-update.json > SHA256SUMS.txt)
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "Ward Planner Android v0.2.24" \
+            --notes "Improves dark-mode Share language borders and tab sizing. Fixes total app download count recovery. Back up before updating; do not uninstall the current app." \
+            out/Ward-Planner-React-Native.apk out/Ward-Planner-v0.2.24.apk out/ward-planner-update.json out/SHA256SUMS.txt
+          mkdir downloaded
+          gh release download "$TAG" -D downloaded
+          (cd downloaded && sha256sum -c SHA256SUMS.txt)
+          test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
+          gh release view "$TAG" --json url,assets --jq '{url,assets:[.assets[]|{name,size,url}]}'
