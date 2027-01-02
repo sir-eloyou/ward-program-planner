@@ -1054,9 +1054,12 @@ function Picker({
   testID,
   hideTitle = false,
   compact = false,
+  framed = false,
   cancelLabel = "Cancel",
 }) {
   const [open, set] = useState(false);
+  const theme=useContext(ThemeContext),night=useContext(Night);
+  const palette=DesignContrast.palette(night||theme.paint);
   const list = React.Children.toArray(options).map((item) => item.props);
   const current = list.find((item) => item.value === selectedValue) || list[0];
   return (
@@ -1079,10 +1082,12 @@ function Picker({
             padding: 10,
           },
           compact&&{width:"100%",flexGrow:1,minWidth:0,minHeight:50,paddingHorizontal:6,paddingVertical:7,gap:3},
+          framed&&{width:"100%",minWidth:0,minHeight:52,paddingHorizontal:14,paddingVertical:10,
+            borderWidth:2,borderColor:palette.controlBorder,borderRadius:10,backgroundColor:palette.control},
         ]}
       >
         <Text style={[base,compact&&{fontFamily:"SourceSemibold",textAlign:"center",flex:1,lineHeight:20}]}>{compact&&current?.displayLabel?current.displayLabel:current?.label}</Text>
-        <Glyph name="chevron-down" size={compact?15:18} color={blue} />
+        <Glyph name="chevron-down" size={compact?15:18} color={framed?palette.link:blue} />
       </Pressable>
       {open && (
         <Dialog close={() => set(false)} accessibilityLabel={hideTitle?accessibilityLabel:undefined} testID={hideTitle?"ward-live-language-dialog":undefined}>
@@ -2490,7 +2495,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
         <Text style={heading}>{t("Share|Ibahagi|Ipaambit")}</Text>
         <Action label={t("Close|Isara|Sirad-i")} glyph="x" iconOnly outline onPress={close} />
       </View>
-      <View style={row}>
+      <View testID="ward-share-tabs" style={{width:"100%",flexDirection:width<330||fontScale>1.35?"column":"row",alignItems:"stretch",gap:8}}>
         {[
           "Program|Programa|Programa",
           "Conductor’s script|Iskrip ng nangangasiwa|Iskrip sa tigpahigayon",
@@ -2499,6 +2504,8 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
             key={i}
             label={t(l)}
             disabled={busy}
+            selected={script===!!i}
+            layout={width<330||fontScale>1.35?{width:"100%",minWidth:0}:{flex:i?1.65:1,minWidth:0}}
             outline={script !== !!i}
             onPress={() => {
               set(!!i);
@@ -2508,7 +2515,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
           />
         ))}
       </View>
-      <Picker enabled={!busy} cancelLabel={t("Cancel|Kanselahin|Kanselahon")} selectedValue={lang} onValueChange={v=>{choose(v);toggle("");notify("");}}>
+      <Picker framed testID="ward-share-language" enabled={!busy} cancelLabel={t("Cancel|Kanselahin|Kanselahon")} selectedValue={lang} onValueChange={v=>{choose(v);toggle("");notify("");}}>
         {langs.map((l, i) => (
           <Picker.Item value={i} key={i} label={l} />
         ))}
