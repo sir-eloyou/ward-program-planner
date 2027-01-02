@@ -57,6 +57,8 @@ const UpdateCheck=require("./update-check.cjs");
 const UpdateDiagnostics=require("./update-diagnostics.cjs");
 const UpdatePresentation=require("./update-presentation.cjs");
 const HandoutGeometry=require("./handout-geometry.cjs");
+const PrintFrame=require("./print-frame.cjs");
+const DownloadCount=require("./download-count.cjs");
 const OfficialHymns=require("./hymn-official.cjs");
 const GuidedTour=require("./guided-tour.cjs");
 const TourContext=React.createContext(null);
@@ -146,7 +148,7 @@ const askYes = (title) =>
       { text: "OK", onPress: () => done(true) },
     ]),
   );
-function Action({ label, onPress, disabled = false, outline = false, glyph, layout, selected }) {
+function Action({ label, onPress, disabled = false, outline = false, glyph, layout, selected, iconOnly=false }) {
   const scale=tabletScale(usePlannerDimensions()),theme=useContext(ThemeContext),night=useContext(Night);
   const palette=DesignContrast.palette(night||theme.paint),foreground=disabled?palette.disabledText:outline?palette.text:palette.solidText;
   return (
@@ -160,16 +162,17 @@ function Action({ label, onPress, disabled = false, outline = false, glyph, layo
         primary,
         scale>1&&{minHeight:dp(48,scale),paddingHorizontal:dp(14,scale),paddingVertical:dp(10,scale)},
         glyph && { flexDirection: "row", gap: dp(8,scale) },
+        iconOnly&&{width:dp(48,scale),height:dp(48,scale),paddingHorizontal:0,paddingVertical:0},
         layout,
         {backgroundColor:disabled?palette.disabled:outline?(pressed?palette.pressed:palette.control):(pressed?palette.solidPressed:palette.solid),borderWidth:1,borderColor:outline||disabled?palette.controlBorder:palette.solid},
       ]}
     >
       {glyph && <View accessible={false} importantForAccessibility="no"><Glyph name={glyph} size={dp(20,scale)} color={foreground} /></View>}
-      <Text
+      {!iconOnly&&<Text
         style={[base, { color:foreground, fontFamily: "SourceSemibold", fontSize:dp(16,scale),lineHeight:dp(22,scale), textAlign:"center", textAlignVertical:"center" }]}
       >
         {label}
-      </Text>
+      </Text>}
     </Pressable></PaintScope>
   );
 }
@@ -422,6 +425,45 @@ function UpdateOffer({offer,locale,download,insideModal=false,cached=false}){
   {notesOpen&&<NoteList notes={offer.notes} locale={locale}/>}
  </View>;
 }
+function DownloadCountPanel({locale}){
+ const [count,setCount]=useState(null),[state,setState]=useState("loading"),[attempt,retry]=useState(0);
+ useEffect(()=>{
+  let live=true;
+  if(process.env.NODE_ENV==="test"){setState("stale");return ()=>{live=false};}
+  const read=()=>{try{
+   const db=DB.openDatabaseSync("ward-update-preferences.db");
+   db.execSync("CREATE TABLE IF NOT EXISTS prefs (id INTEGER PRIMARY KEY,data TEXT NOT NULL)");
+   return {db,value:DownloadCount.parseCount(JSON.parse(db.getFirstSync("SELECT data FROM prefs WHERE id=2")?.data||"null"))};
+  }catch{return {db:null,value:null};}};
+  const {db,value}=read();
+  if(value)setCount(value);
+  if(!attempt&&DownloadCount.fresh(value)){setState("ready");return ()=>{live=false};}
+  setState("loading");
+  DownloadCount.fetchCount().then(result=>{
+   if(!live)return;
+   const merged=DownloadCount.mergeCount(value,result);
+   if(merged){setCount(merged);try{db?.runSync("INSERT OR REPLACE INTO prefs (id,data) VALUES (2,?)",JSON.stringify(merged));}catch{}}
+   setState(merged?.status==="ok"?"ready":"stale");
+  }).catch(()=>{if(live)setState("stale");});
+  return ()=>{live=false};
+ },[attempt]);
+ const labels=[
+  ["Total app downloads","Kabuuang downloads ng app","Kinatibuk-ang app downloads","Kabuuan na downloads kan app"],
+  ["All versions · Includes repeat downloads, not unique installs.","Lahat ng bersyon · Kasama ang paulit-ulit na download, hindi bilang ng natatanging install.","Tanang bersyon · Apil ang balik nga download, dili ihap sa lahi nga install.","Gabos na bersyon · Kaiba an paurout na download, bako an bilang nin install."],
+  ["Last known count","Huling naitalang bilang","Kataposang ihap","Huring bilang"],
+  ["Refresh","I-refresh","I-refresh","I-refresh"],
+  ["Count unavailable","Hindi makuha ang bilang","Dili makuha ang ihap","Dai makua an bilang"],
+  ["Checking downloads…","Tinitingnan ang downloads…","Gitan-aw ang downloads…","Hinihiling an downloads…"]
+ ];
+ const l=i=>labels[i][locale]||labels[i][0];
+ return <View testID="ward-download-count" style={{gap:5,padding:10,borderWidth:1,borderColor:border,borderRadius:8,backgroundColor:"white"}}>
+  <Text style={[base,{fontFamily:"SourceSemibold",fontSize:15}]}>{l(0)}</Text>
+  <Text accessibilityLiveRegion="polite" style={[base,{fontFamily:"SourceBold",fontSize:22,color:blue}]}>{count?new Intl.NumberFormat().format(count.totalDownloads):state==="loading"?l(5):l(4)}</Text>
+  {!!count&&state==="stale"&&<Text style={[base,{fontSize:13}]}>{l(2)}</Text>}
+  <Text style={[base,{fontSize:13,lineHeight:19}]}>{l(1)}</Text>
+  {state==="stale"&&<Action outline label={l(3)} glyph="globe" onPress={()=>retry(n=>n+1)}/>}
+ </View>;
+}
 function UpdatePanel({locale}){
  const updates=useContext(UpdateContext);
  if(!updates)return null;
@@ -433,6 +475,7 @@ function UpdatePanel({locale}){
     <Text testID="ward-installed-version" style={[base,{fontFamily:"SourceBold",fontSize:17}]}>{ulabel("version",locale)} {current?.versionName||"—"}</Text>
     {!!current&&<Text style={[base,{fontSize:14,color:"#526d7d"}]}>{ulabel("build",locale)} {current.versionCode}</Text>}
    </View>
+   <DownloadCountPanel locale={locale}/>
    <Action label={ulabel(checking?"checking":"check",locale)} glyph="globe" outline disabled={checking||!current||["downloading","verifying","cancelling","permission","ready","installer"].includes(updates.transfer?.stage)} onPress={()=>check(false)}/>
    {checking?<View style={row}><ActivityIndicator color={blue}/><Text style={base}>{ulabel("checking",locale)}</Text></View>:!!message&&<Text accessibilityLiveRegion="polite" style={[base,{fontSize:14,lineHeight:20,color:status==="none"?"#215b48":"#526d7d"}]}>{message}</Text>}
    {prefs.offer&&<UpdateOffer offer={prefs.offer} locale={locale} download={download} cached={status!=="update"}/>}
@@ -553,7 +596,7 @@ function UpdateProvider({children,localeSource,advisoryAccepted,conducting,promp
     <Text style={heading}>{ulabel("notes",locale)}</Text>
     <Text style={[base,{fontFamily:"SourceSemibold",color:blue}]}>{ulabel("installed",locale)} · {current.versionName}</Text>
     <NoteList notes={installedNotes} locale={locale}/>
-    <Action label={ulabel("close",locale)} onPress={dismissInstalled}/>
+    <Action label={ulabel("close",locale)} glyph="x" iconOnly outline onPress={dismissInstalled}/>
   </Dialog>}
   {allowNotice&&!showInstalled&&showOffer&&prefs.offer&&<Dialog testID="ward-update-notice-dialog" accessibilityLabel={ulabel("available",locale)} close={()=>{if(!transferRef.current||!["downloading","verifying","cancelling"].includes(transferRef.current.stage))setShowOffer(false);}}>
     <UpdateOffer offer={prefs.offer} locale={locale} download={download} insideModal/>
@@ -1127,7 +1170,7 @@ function HandoutPreview({children:paper,t}){
       <View style={{paddingHorizontal:10,paddingTop:8,paddingBottom:5,gap:6,backgroundColor:"#153650"}}>
        <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
         <Text accessibilityRole="header" style={[base,{color:"white",fontFamily:"SourceBold",fontSize:18}]}>{t("Program|Programa|Programa")}</Text>
-        <Action label={closeLabel} glyph="x" outline layout={{minHeight:44,paddingHorizontal:10}} onPress={close}/>
+        <Action label={closeLabel} glyph="x" iconOnly outline onPress={close}/>
        </View>
        <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",justifyContent:"center",gap:6}}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("Zoom out|Liitan|Gamay")} disabled={pose.zoom<=1} onPress={()=>setZoom(pose.zoom/1.30)} style={{borderRadius:8,minHeight:44,minWidth:44,justifyContent:"center",alignItems:"center",backgroundColor:pose.zoom<=1?"#31516a":"white"}}><Text style={[base,{fontSize:22,color:pose.zoom<=1?"white":navy}]}>−</Text></Pressable>
@@ -1655,6 +1698,12 @@ function HostContent(p) {
         onError(e);
       }
     };
+    // The two toolbar slots are navigation only. Keep the full localized
+    // accessible name while using a single, generously sized arrow.
+    if(parent==="workspace-back"||parent==="compact-toolbar-back")
+      return <Action label={label} glyph="arrow-left" iconOnly outline disabled={!!p.disabled} onPress={run}/>;
+    if(/^(Close|Isara|Sirad-i|Sirado)$/i.test(label.trim()))
+      return <Action label={label} glyph="x" iconOnly outline disabled={!!p.disabled} onPress={run}/>;
     if(parent==="desc")return <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={run} style={{minHeight:44,width:"100%",justifyContent:"center",gap:4}}>
       <Text style={[heading,{fontSize:22,lineHeight:31,color:night?"#f4f7fa":ink}]}>{textOf(items.filter(x=>!["draft","ready"].includes(x?.props?.className)))}</Text>
       <View style={{alignSelf:"flex-start"}}>{mix(items.filter(x=>["draft","ready"].includes(x?.props?.className)),txt,"entry-status")}</View>
@@ -2333,8 +2382,8 @@ async function printable(content, size = "A4", half = false, program,modernData)
     '<!doctype html><html><head><meta charset="utf-8"><style>'+fontCss+'@page{size:' +
     size +
     (half ? " landscape" : " portrait") +
-    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:WardSans,Arial,sans-serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{color:#173651;line-height:1.3;min-width:0}.paper-church-line{display:block;font:10.5pt WardSemi,Arial,sans-serif}.paper-church-line.line-2{font:20pt WardLora,Georgia,serif}.paper-type-1 .paper-church-line{font-family:WardSans,Arial,sans-serif}.paper-type-1 .line-2{font-family:WardBold,Arial,sans-serif}.paper-type-2 .paper-church-line{font-family:WardLora,Georgia,serif}.paper-unit{font:19pt WardLora,Georgia,serif;line-height:1.3}.paper-stake,.paper-meta{font:10pt WardSans,Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font:16pt WardLora,Georgia,serif;margin:8px 0}.paper-type-1 .paper-title,.paper-type-1 .paper-unit{font-family:WardBold,Arial,sans-serif}.paper-head-split,.paper-head-first{display:flex;align-items:center;gap:12px}.paper-head-split>.paper-head-horizontal,.paper-head-split>.paper-meta-block,.paper-head-first>.paper-church,.paper-head-first>.paper-unit-block{flex:1;min-width:0}.paper-head-split>.paper-meta-block{text-align:right;border-left:1px solid #b58a46;padding-left:10px}.paper-head-4 .paper-church,.paper-head-4 .paper-unit-block,.paper-head-5 .paper-church,.paper-head-5 .paper-unit-block{text-align:left}.paper-head-4 .line-2,.paper-head-5 .line-2{font-size:15pt}.paper-head-5 .paper-title{font-size:22pt}.paper-head-5 hr{width:100%}body.paper-half .paper-head-split,body.paper-half .paper-head-first{display:block;text-align:center}body.paper-half .paper-head-split>.paper-meta-block{border-left:0;padding-left:0;text-align:center}body.paper-half .paper-head-4 .paper-church,body.paper-half .paper-head-4 .paper-unit-block,body.paper-half .paper-head-5 .paper-church,body.paper-half .paper-head-5 .paper-unit-block{text-align:center}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}"+compactHeaderCss()+PaperTypefaces.printExtraCss+"</style></head><body class='" + (half ? "paper-half" : "") + "'>" +
-    copy +
+    ";margin:10mm}body{font-family:serif;color:#173651;margin:0;display:" + (half?"flex":"block") + ";gap:3%}article{flex:1;min-width:0;overflow-wrap:anywhere}body>article{border:2px solid #be9e62;padding:18px}section{break-inside:avoid;margin:14px 0}div,p,em{white-space:pre-wrap;display:block}em{color:#796330}h2{margin:8px}.paper-modern{display:block;background:#fffefa;break-inside:auto;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:28px 25px!important}.paper-head{font-family:WardSans,Arial,sans-serif;text-align:center;border-bottom:1px solid #d7c399;padding-bottom:10px;margin-bottom:10px;break-inside:avoid}.paper-head-2{text-align:left}.paper-head-horizontal{display:flex;align-items:center;gap:14px}.paper-head-horizontal>div{flex:1;min-width:0}.paper-head svg,.paper-head img{width:52px;height:52px;object-fit:contain;margin:auto}.paper-head-2 svg,.paper-head-2 img{margin:0}.paper-head hr{width:24%;border:0;border-top:1px solid #b58a46}.paper-church{color:#173651;line-height:1.3;min-width:0}.paper-church-line{display:block;font:10.5pt WardSemi,Arial,sans-serif}.paper-church-line.line-2{font:20pt WardLora,Georgia,serif}.paper-type-1 .paper-church-line{font-family:WardSans,Arial,sans-serif}.paper-type-1 .line-2{font-family:WardBold,Arial,sans-serif}.paper-type-2 .paper-church-line{font-family:WardLora,Georgia,serif}.paper-unit{font:19pt WardLora,Georgia,serif;line-height:1.3}.paper-stake,.paper-meta{font:10pt WardSans,Arial,sans-serif;line-height:1.4;color:#52697a}.paper-title{font:16pt WardLora,Georgia,serif;margin:8px 0}.paper-type-1 .paper-title,.paper-type-1 .paper-unit{font-family:WardBold,Arial,sans-serif}.paper-head-split,.paper-head-first{display:flex;align-items:center;gap:12px}.paper-head-split>.paper-head-horizontal,.paper-head-split>.paper-meta-block,.paper-head-first>.paper-church,.paper-head-first>.paper-unit-block{flex:1;min-width:0}.paper-head-split>.paper-meta-block{text-align:right;border-left:1px solid #b58a46;padding-left:10px}.paper-head-4 .paper-church,.paper-head-4 .paper-unit-block,.paper-head-5 .paper-church,.paper-head-5 .paper-unit-block{text-align:left}.paper-head-4 .line-2,.paper-head-5 .line-2{font-size:15pt}.paper-head-5 .paper-title{font-size:22pt}.paper-head-5 hr{width:100%}body.paper-half .paper-head-split,body.paper-half .paper-head-first{display:block;text-align:center}body.paper-half .paper-head-split>.paper-meta-block{border-left:0;padding-left:0;text-align:center}body.paper-half .paper-head-4 .paper-church,body.paper-half .paper-head-4 .paper-unit-block,body.paper-half .paper-head-5 .paper-church,body.paper-half .paper-head-5 .paper-unit-block{text-align:center}.paper-head-3 svg,.paper-head-3 img{display:block;margin:9px auto}.paper-body{font:10.5pt Arial,sans-serif;line-height:1.35}.paper-two{columns:2;column-gap:20px;column-rule:1px solid #d7c399;column-fill:balance}.paper-row{break-inside:avoid;margin:0 0 8pt;overflow-wrap:anywhere}.paper-row section,.paper-row p{margin:0}.paper-row b{color:#173651}.paper-row div{white-space:pre-wrap}"+compactHeaderCss()+PaperTypefaces.printExtraCss+PrintFrame.printFrameCss+"</style></head><body class='" + (half ? "paper-half" : "") + "'>" +
+    PrintFrame.printFrames(frame,half) + copy +
     (half ? copy : "") +
     "</body></html>";
   const [width, height] = size === "Letter" ? [612, 792] : [595, 842];
@@ -2429,7 +2478,7 @@ function SharePanel({ t, langs, initial, makeDoc, close }) {
     <Dialog close={close}>
       <View style={[row, { justifyContent: "space-between" }]}>
         <Text style={heading}>{t("Share|Ibahagi|Ipaambit")}</Text>
-        <Action label={t("Close|Isara|Sirad-i")} glyph="x" outline onPress={close} />
+        <Action label={t("Close|Isara|Sirad-i")} glyph="x" iconOnly outline onPress={close} />
       </View>
       <View style={row}>
         {[

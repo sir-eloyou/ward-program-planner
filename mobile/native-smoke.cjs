@@ -83,6 +83,7 @@ function compile(path) {
 mock["./art"] = compile("art.js");
 compile("index.js");
 let tree;
+const iconNavigationSeen=new Set();
 const act = test.act;
 function tap(label) {
   let buttons = tree.root.findAllByType("Pressable");
@@ -98,6 +99,8 @@ function tap(label) {
   }
   let b = buttons.find((b) => b.props.accessibilityLabel === label);
   if (!b) console.log(JSON.stringify(tree.toJSON()).slice(0, 350));
+  if(b&&["Back","Close"].includes(label)&&b.findAllByType("SvgXml").length&&b.findAllByType("Text").length===0)
+    iconNavigationSeen.add(label);
   assert.ok(
     b,
     label +
@@ -143,3 +146,5 @@ tap("Home");
 tap("Settings");
 act(() => tree.unmount());
 console.log("Native component tree navigation passed using mocked OS services");
+
+assert(iconNavigationSeen.has("Back")&&iconNavigationSeen.has("Close"),"Accessible Back and Close use icons without visible text");
