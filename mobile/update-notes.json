@@ -1,15 +1,9 @@
 {
   "schemaVersion": 1,
-  "versionName": "0.2.23",
-  "versionCode": 26,
+  "versionName": "0.2.24",
+  "versionCode": 27,
   "notes": {
-    "en": [
-      "Use Android's Save As picker for PDF, QR and backup files.",
-      "Offer system sharing if a chosen location cannot be written."
-    ],
-    "tl": [
-      "Gamitin ang Save As ng Android para sa PDF, QR at backup.",
-      "May opsyong magbahagi kung hindi masulatan ang napiling lokasyon."
-    ]
+    "en": ["Make the Share language selector clearly outlined in dark mode.", "Fit Program and Conductor’s script tabs across the available width.", "Refresh total APK downloads and use a public fallback if the counter service is unavailable."],
+    "tl": ["Mas malinaw ang border ng language selector sa dark mode.", "Sakupin ng Program at Conductor’s script ang lapad ng Share screen.", "May refresh at fallback ang kabuuang APK downloads kapag hindi makuha sa server."]
   }
 }

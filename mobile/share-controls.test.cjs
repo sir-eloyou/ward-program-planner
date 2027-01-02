@@ -5,7 +5,7 @@ const babel = require("@babel/core"),
 global.IS_REACT_ACT_ENVIRONMENT = true;
 let reducedListener, appListener;
 let dims={width:390,height:844,fontScale:1};
-let App, saved, clipboard='', shared='', rejectUpload=false; const posts=[],barCalls=[];
+let App, saved, clipboard='', shared='', rejectUpload=false, scheme='light'; const posts=[],barCalls=[];
 const {randomBytes,webcrypto}=require('node:crypto');
 const originalFetch=global.fetch;
 global.fetch=async(url,init)=>{assert.match(url,/https:\/\/ward-program-planner\.vercel\.app\/\.netlify\/functions\/program\?id=[a-f0-9]{64}/);assert.equal(init.method,'POST');assert.equal(init.headers.Origin,'https://ward-program-planner.vercel.app');posts.push(Buffer.from(init.body));return {status:rejectUpload?403:201};};
@@ -14,6 +14,7 @@ const mock = {
   react: React,
   "react-native": {
     useWindowDimensions: () => dims,
+    useColorScheme: () => scheme,
     AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:(_,fn)=>{reducedListener=fn;return {remove(){}}}},
     AppState:{currentState:"active",addEventListener:(_,fn)=>{appListener=fn;return {remove(){}}}},
     View: "View",
@@ -143,6 +144,30 @@ function allText(){return tree.root.findAllByType("Text").map(x=>React.Children.
  if(originalProgramData)assert.deepEqual(JSON.parse(saved).list,originalProgramData.list);
  console.log("PASS native fixed four primary destinations, active state, language selector Cancel and preserved Settings utility links");
  await tap("Sacrament Meeting");await tap("Preview");await tap("Share");
+ // The actual Share controls must remain framed and fit at phone/tablet widths.
+ const flatten=style=>Array.isArray(style)?Object.assign({},...style.map(flatten)):style||{};
+ for(const dark of [false,true]){
+  scheme=dark?"dark":"light";
+  for(const [width,height,fontScale] of [[320,740,1],[360,800,1],[390,844,1],[768,1024,1],[390,844,1.4]]){
+   dims={width,height,fontScale};await act(async()=>tree.update(React.createElement(App)));
+   const picker=tree.root.findAllByType("Pressable").find(n=>n.props.testID==="ward-share-language");
+   assert(picker,"Share language selector missing");
+   const ps=flatten(typeof picker.props.style==="function"?picker.props.style({pressed:false}):picker.props.style);
+   assert.equal(ps.borderWidth,2);assert.equal(ps.width,"100%");assert.equal(ps.borderColor,dark?"#85a0b6":"#7a90a2");
+   const tabs=tree.root.findAllByType("View").find(n=>n.props.testID==="ward-share-tabs");
+   assert.equal(tabs.props.style.width,"100%");
+   assert.equal(tabs.props.style.flexDirection,width<330||fontScale>1.35?"column":"row");
+   const buttons=tabs.findAllByType("Pressable");
+   assert.equal(buttons.length,2);assert.equal(buttons[0].props.accessibilityState.selected,true);
+   const sizes=buttons.map(b=>flatten(b.props.style({pressed:false})));
+   if(tabs.props.style.flexDirection==="row")assert.ok(sizes[1].flex>sizes[0].flex);
+   else assert.ok(sizes.every(x=>x.width==="100%"));
+  }
+ }
+ scheme="light";dims={width:390,height:844,fontScale:1};await act(async()=>tree.update(React.createElement(App)));
+ await tap("English");await tap("Tagalog");await tap("Tagalog");await tap("English");
+ await tap("Conductor’s script");await tap("Program");
+ console.log("PASS Share language border and responsive tabs in light/dark, including language selection");
  await tap("Copy link");
  assert.match(clipboard,/^https:\/\/ward-program-planner\.vercel\.app\/#s[A-Za-z0-9_-]{22}$/);
  assert(allText().includes("Secure link copied"));
